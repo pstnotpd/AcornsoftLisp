@@ -66,9 +66,10 @@ Inefficient check for escape
 Changes in version 5.10
 
 Version number
- Changed to 5.10 (ROM version byte 6), as this has the 4.07 and 4.08
- fixes and also the shadow mode fix from 5.01, which no earlier ROM has
- together.
+ Changed to 5.10, as this has the 4.07 and 4.08 fixes and also the
+ shadow mode fix from 5.01, which no earlier ROM has together, and
+ comments.  The ROM version byte is 5, as in 5.0x, so *ROMS shows
+ LISP 05, and VERSION (set in init.lsp) is 5.
 
 Shadow screen modes
  MODE kept only the bottom 3 bits of the mode number and used bit 7 of

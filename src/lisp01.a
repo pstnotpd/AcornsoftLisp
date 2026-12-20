@@ -10,7 +10,7 @@ ROMHDR
     jmp INITSE                                     ; Service entry
     !byte $e2                                      ; Language, service & tube
     !byte CPYOFF-ROMHDR
-    !byte 6                                        ; ROM version (5.01 is 5)
+    !byte 5                                        ; ROM version (*ROMS shows 05, as 5.0x)
 TITLE
     !text "LISP"
     !byte 0
