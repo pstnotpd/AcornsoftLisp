@@ -61,8 +61,8 @@ SUPER
     sta SP+1
     ldx #$ff                                       ; Reset hardware stack
     txs
-    lda MODEF                                      ; Check mode flag
-    bpl EVPR
+    bit MODEF                                      ; Check mode flag (bit 6)
+    bvc EVPR
     jsr MODCHN                                     ;  Change mode
 EVPR
     ldx #EVOFF

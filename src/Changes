@@ -60,3 +60,22 @@ Inefficient check for escape
  escape flag at 00FF in the i/o processor.  This is unnecessary as the
  value is copied to tube memory.  Checking directly speeds things up
  especially in the tube.
+
+====================
+
+Changes in version 5.10
+
+Version number
+ Changed to 5.10 (ROM version byte 6), as this has the 4.07 and 4.08
+ fixes and also the shadow mode fix from 5.01, which no earlier ROM has
+ together.
+
+Shadow screen modes
+ MODE kept only the bottom 3 bits of the mode number and used bit 7 of
+ MODEF to flag a pending mode change, so on a Master (MODE 128) etc.
+ selected the ordinary mode and ARETOP stayed below the screen memory.
+ Changed as in version 5.01: MODE and MODCHN keep bit 7 (AND #$87),
+ bit 6 is the pending flag, and SUPER tests it with BIT/BVC.  In a
+ shadow mode ARETOP is now $80, e.g. 20K more heap in MODE 128 than in
+ MODE 0.  The result of MODE now includes bit 7, so (MODE 128) returns
+ 128, as in 5.01; on a Model B the OS still gives the ordinary mode.

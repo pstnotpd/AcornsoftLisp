@@ -24,6 +24,9 @@
 
     ;; Version 4.08
     ;; Simplify escape checking 20/11/24
+
+    ;; Version 5.10: 4.08 plus the shadow mode fix from 5.01
+    ;; Shadow screen modes as in 5.01 20/12/26
     
     ;; *******************************
 

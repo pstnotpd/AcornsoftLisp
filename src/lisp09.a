@@ -5,16 +5,16 @@
     ; ******************************
 
 				; **** MODE
-				; XXX apply changes from v5.01 here and in lisp03.a to
-				; XXX handle shadow modes (use bit 6 instead of 7 for flag)
+				; Shadow modes (128-135) as in v5.01: bit 7 of
+				; the mode is kept, bit 6 of MODEF is the flag
 MODE
     jsr ALLNUM
     jsr ALNUM
     ldy #2
     lda (ARGA),y                                   ; Get mode
-    and #7                                         ; Mod 8
+    and #$87                                       ; Mod 8, keep shadow bit
     sta (POINT),y
-    ora #$80                                       ; Flag bit
+    ora #$40                                       ; Flag bit
     sta MODEF
     iny
     lda #0
@@ -25,7 +25,7 @@ MODE
     ; **** Actually change mode
 MODCHN
     lda MODEF
-    and #7
+    and #$87
     sta MODEF                                      ; Clear flag bit
     pha
     lda #osbyte_read_high_order_address

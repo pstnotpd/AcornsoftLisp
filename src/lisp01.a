@@ -10,12 +10,12 @@ ROMHDR
     jmp INITSE                                     ; Service entry
     !byte $e2                                      ; Language, service & tube
     !byte CPYOFF-ROMHDR
-    !byte 1                                        ; ROM version
+    !byte 6                                        ; ROM version (5.01 is 5)
 TITLE
     !text "LISP"
     !byte 0
 VERSN
-    !text "4.07"
+    !text "5.10"
 CPYOFF
     !byte 0
     !text "(C)1983 Acornsoft/1979 Owl Computers"
