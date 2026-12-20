@@ -709,3 +709,400 @@ The file is called `LETFINAL` in the repository's [`src/lispsrc`](../src/lispsrc
 - Write a macro `LET*` in which each value can use the variables bound before it, so that `(LET* ((X 1) (Y X)) Y)` gives `1`. It can be built from nested `LET2`s, one for each binding.
 - Allow a binding to be just a variable, as in `(LET2 (X (Y 2)) …)`, with `X` starting as `NIL`.
 - Rewrite some of the functions from earlier chapters that use the `(W)` trick for local variables, using `LET2` instead, and compare the two styles.
+
+## 23.16 Drawing with whole numbers: SHAPES
+
+The `GRAPH` program of section 23.9 builds pictures out of boxes and circles. Its circles are really octagons, worked out with 7/10 as an approximation to the cosine of 45 degrees. Round circles, and shapes that turn round a point, need sines and cosines, and Acornsoft LISP has only whole numbers between −32768 and 32767. This section shows that whole numbers are enough. It builds a small collection of drawing functions, kept on the disc in the file `SHAPES`, which draw circles in two ways and turn any shape through any whole number of degrees. The file can be loaded with
+
+```lisp
+(* 'EXEC! SHAPES)
+```
+
+The drawings need a graphics mode. On a Model B use `(MODE 4)`. On a Master, `(MODE 1)` stops with the error "No room for MODE", as the screen would overlap LISP's memory, so use a shadow mode such as `(MODE 129)`. With a second processor any mode can be used.
+
+### Plotting a point
+
+Every drawing comes down to the operating system's `PLOT` command, which BBC BASIC writes as `PLOT k,x,y`. In LISP it is sent with `VDU 25`, followed by `k` and then each coordinate as two bytes, the low byte first. `VDU` sends only the low byte of each number it is given, so what is needed is a function that gives the high byte:
+
+```lisp
+(DEFUN GPLOT (K X Y)
+   (VDU 25 K X (HIGH-BYTE X) Y (HIGH-BYTE Y)))
+
+(DEFUN HIGH-BYTE (N)
+   (QUOTIENT (DIFFERENCE N (BAND N 255)) 256))
+```
+
+`GRAPH` has a function `PLOT` that does the same job, by adding 16384 to each coordinate so that it is never negative. `SHAPES` uses a different name, `GPLOT`, so that both files can be loaded together. `HIGH-BYTE` takes away the low byte first, so that the division is exact. `(HIGH-BYTE 1000)` is `3`, since 1000 is 3 × 256 + 232, and `(HIGH-BYTE -191)` is `-1`, which `VDU` sends as 255: negative coordinates, just off the screen, work as they should. `(GPLOT 4 X Y)` moves to a point and `(GPLOT 5 X Y)` draws a line to it, in the screen's coordinates, from 0 to 1279 across and 0 to 1023 up.
+
+### Circles drawn by the operating system
+
+The Master's operating system, and a Model B with the Graphics Extension ROM, can draw circles by themselves. After a move to the centre, `PLOT` 145 draws a circle and `PLOT` 153 a filled disc, through a point whose position is given relative to the centre:
+
+```lisp
+(DEFUN OS-CIRCLE (X Y R)
+   (GPLOT 4 X Y)
+   (GPLOT 145 R 0))
+
+(DEFUN OS-DISC (X Y R)
+   (GPLOT 4 X Y)
+   (GPLOT 153 R 0))
+```
+
+`(OS-CIRCLE 640 512 300)` draws a circle of radius 300 in the middle of the screen. This is the quickest way to draw a circle, about three hundredths of a second, as nearly all the work is done in machine code. On a Model B without the extra ROM, though, the two codes are ignored and nothing appears.
+
+### Sines as whole numbers
+
+To draw a circle on any BBC Micro, or to turn a shape, LISP must work out sines and cosines itself. A sine lies between −1 and 1, so it is kept as a whole number 10000 times larger: 5000 stands for 0.5, and 7071 for 0.7071. Four decimal places are more than the screen can show.
+
+Working the sine out from a series would need many multiplications and divisions. It is quicker, and easier, to look it up. The file holds the sines of 0, 5, 10 … 90 degrees in a list:
+
+```lisp
+(SETQ SIN-TABLE '(0 872 1736 2588 3420 4226 5000 5736 6428 7071 7660 8192 8660 9063 9397 9659 9848 9962 10000))
+```
+
+and finds the sines of the angles in between by drawing a straight line between neighbouring entries:
+
+```lisp
+(DEFUN SIN-0-90 (D (L) (I))
+   (SETQ L SIN-TABLE)
+   (SETQ I (QUOTIENT D 5))
+   (LOOP
+      (UNTIL (ZEROP I))
+      (SETQ L (CDR L))
+      (SETQ I (SUB1 I)))
+   (COND
+      ((ZEROP (REMAINDER D 5)) (CAR L))
+      (T (PLUS (CAR L)
+         (QUOTIENT
+            (TIMES (DIFFERENCE (CADR L) (CAR L)) (REMAINDER D 5))
+            5)))))
+```
+
+The loop steps along the list to the entry for the multiple of 5 just below `D`. For 47 degrees this is the entry for 45, 7071. The next entry, for 50, is 7660, and 47 is two fifths of the way between them, so the result is 7071 + 589 × 2 ÷ 5, which is 7306. The true value is 0.7314. Between entries the error is never more than about 0.001, which is less than one screen unit for any circle that fits on the screen.
+
+Every other angle can be brought into the range 0 to 90 degrees. The sine of 150 degrees is the same as that of 30, the sine of 210 degrees is minus that of 30, and so on round the circle:
+
+```lisp
+(DEFUN SIN (D)
+   (COND
+      ((MINUSP D) (MINUS (SIN (MINUS D))))
+      (T (SIN-0-360 (REMAINDER D 360)))))
+
+(DEFUN SIN-0-360 (D)
+   (COND
+      ((LESSP D 91) (SIN-0-90 D))
+      ((LESSP D 181) (SIN-0-90 (DIFFERENCE 180 D)))
+      ((LESSP D 271) (MINUS (SIN-0-90 (DIFFERENCE D 180))))
+      (T (MINUS (SIN-0-90 (DIFFERENCE 360 D))))))
+
+(DEFUN COS (D) (SIN (PLUS D 90)))
+```
+
+`REMAINDER` takes care of angles of a whole turn or more, so `(SIN 400)` is the same as `(SIN 40)`, 6428. It cannot be trusted with a negative angle, though: `(REMAINDER -30 360)` gives `30`, as the sign is lost. `SIN` therefore deals with negative angles first, using the fact that the sine of −30 degrees is minus the sine of 30. Now `(SIN 30)`, `(SIN 150)` and `(COS 60)` all give 5000, and `(SIN 210)` and `(SIN -30)` both give −5000.
+
+### Multiplying without overflow
+
+To use a sine, a length must be multiplied by it and the result divided by 10000. The obvious way fails at once:
+
+```lisp
+(TIMES 400 7071)
+```
+
+gives error 18, "Arithmetic overflow", since the answer, 2828400, is far larger than 32767. The way round this is the one used for long multiplication by hand: split each number into hundreds and units, and multiply the pieces separately. Each piece is small enough to fit:
+
+```lisp
+(DEFUN SMUL (X S (XH) (SH))
+   (SETQ XH (QUOTIENT X 100))
+   (SETQ SH (QUOTIENT S 100))
+   (PLUS
+      (TIMES XH SH)
+      (QUOTIENT (TIMES XH (DIFFERENCE S (TIMES SH 100))) 100)
+      (QUOTIENT (TIMES (DIFFERENCE X (TIMES XH 100)) SH) 100)))
+```
+
+`(SMUL X S)` works out `X` × `S` ÷ 10000. For 400 and 7071, `XH` is 4 and `SH` is 70. The hundreds multiplied together give 280, and the hundreds of each multiplied by the units of the other give 4 × 71 ÷ 100 and 0, so the answer is 282, close to the true 282.84. The units multiplied together would add less than 1, so they are left out.
+
+The units are found with `DIFFERENCE` rather than `REMAINDER`, again because of the sign. `QUOTIENT` gives `(QUOTIENT -7071 100)` as −70, and −7071 take away −7000 leaves −71, so the units keep the sign of the number. That is why `(SMUL -400 7071)` gives −282 and `(SMUL 300 -5000)` gives −150, with no special care for negative numbers.
+
+### A circle as a polygon
+
+A circle can now be drawn as a polygon with many sides. Its points are at `X` + `R` × cos *a* and `Y` + `R` × sin *a* for angles *a* of 0, 10, 20 … 360 degrees, which gives 36 sides. With so many sides the corners cannot be seen.
+
+Working out 37 sines and cosines, and twice as many `SMUL`s, for every circle would be slow. There is a better way. The cosines and sines of a single quarter, 0 to 90 degrees, are worked out once, when the file is loaded:
+
+```lisp
+(DEFUN MAKE-QUARTER ((A) (L))
+   (SETQ A 90)
+   (LOOP
+      (UNTIL (MINUSP A) L)
+      (SETQ L (CONS (CONS (COS A) (SIN A)) L))
+      (SETQ A (DIFFERENCE A 10))))
+
+(SETQ QUARTER (MAKE-QUARTER))
+```
+
+`QUARTER` is a list of dotted pairs, starting `((10000 . 0) (9848 . 1736) …`. `POLY-CIRCLE` multiplies them by the radius, which takes only 20 `SMUL`s, and then draws the same quarter four times, each time turned through a further 90 degrees:
+
+```lisp
+(DEFUN POLY-CIRCLE (X Y R (Q))
+   (SETQ Q (MAPC '(LAMBDA (P) (CONS (SMUL R (CAR P)) (SMUL R (CDR P))))
+                 QUARTER))
+   (GPLOT 4 (PLUS X R) Y)
+   (ARC 1 0 0 1)
+   (ARC 0 -1 1 0)
+   (ARC -1 0 0 -1)
+   (ARC 0 1 -1 0))
+
+(DEFUN ARC (A B C D (L))
+   (SETQ L Q)
+   (LOOP
+      (SETQ L (CDR L))
+      (WHILE L)
+      (GPLOT 5
+         (PLUS X (TIMES A (CAAR L)) (TIMES B (CDAR L)))
+         (PLUS Y (TIMES C (CAAR L)) (TIMES D (CDAR L))))))
+```
+
+Turning a point (*x*, *y*) through 90 degrees gives (−*y*, *x*), and through 180 degrees gives (−*x*, −*y*). Each call of `ARC` is given the four numbers `A`, `B`, `C` and `D` that turn a point by the right amount. Each is 0, 1 or −1, so `TIMES` cannot overflow. `ARC` skips the first point of the quarter, since each arc starts where the last one finished.
+
+Note that `ARC` uses the variables `Q`, `X` and `Y`, which are the parameters and local variable of `POLY-CIRCLE`. This works because Acornsoft LISP binds variables dynamically: while `POLY-CIRCLE` is running, its values of `X`, `Y` and `Q` are the ones that any function sees. It saves passing seven arguments to `ARC`, but it means that `ARC` only makes sense when it is called from `POLY-CIRCLE`.
+
+`(POLY-CIRCLE 640 512 400)` takes about 1.2 seconds on a Model B. It works on every BBC Micro, but where `OS-CIRCLE` is available it is forty times faster.
+
+### Turning shapes
+
+A shape is described as a list of points, each a dotted pair of coordinates measured from the shape's own centre. The file defines two:
+
+```lisp
+(SETQ SQUARE '((-200 . -200) (200 . -200) (200 . 200) (-200 . 200)))
+
+(SETQ ARROW '((0 . 300) (150 . 0) (50 . 0) (50 . -300)
+              (-50 . -300) (-50 . 0) (-150 . 0)))
+```
+
+Turning a point (*x*, *y*) through an angle *a* moves it to
+
+  (*x* cos *a* − *y* sin *a*,  *x* sin *a* + *y* cos *a*)
+
+so a shape can be drawn turned through `A` degrees and moved to the point (`CX`, `CY`) by working out the sine and cosine once, and then turning each point in turn:
+
+```lisp
+(DEFUN DRAW-SHAPE (PTS CX CY A (S) (C) (P))
+   (SETQ S (SIN A))
+   (SETQ C (COS A))
+   (SETQ P (CAR PTS))
+   (GPLOT 4 (TURN-X P) (TURN-Y P))
+   (LOOP
+      (SETQ PTS (CDR PTS))
+      (WHILE PTS)
+      (GPLOT 5 (TURN-X (CAR PTS)) (TURN-Y (CAR PTS))))
+   (GPLOT 5 (TURN-X P) (TURN-Y P)))
+
+(DEFUN TURN-X (P)
+   (PLUS CX (DIFFERENCE (SMUL (CAR P) C) (SMUL (CDR P) S))))
+
+(DEFUN TURN-Y (P)
+   (PLUS CY (PLUS (SMUL (CAR P) S) (SMUL (CDR P) C))))
+```
+
+The first point, `P`, is kept so that the shape can be closed with a line back to it. `TURN-X` and `TURN-Y` again rely on dynamic binding, for `CX`, `CY`, `S` and `C`. Now
+
+```lisp
+(DRAW-SHAPE ARROW 640 512 30)
+```
+
+draws an arrow in the middle of the screen, pointing 30 degrees anticlockwise from straight up, in about 0.8 seconds.
+
+Drawing a shape at several angles makes a pattern:
+
+```lisp
+(DEFUN ROSETTE (PTS STEP (A))
+   (SETQ A 0)
+   (LOOP
+      (UNTIL (NOT (LESSP A 360)))
+      (DRAW-SHAPE PTS 640 512 A)
+      (SETQ A (PLUS A STEP))))
+```
+
+`(ROSETTE ARROW 45)` draws eight arrows like the points of a compass, in about 8 seconds. `(ROSETTE SQUARE 15)` draws 24 squares, but a square looks the same after a quarter turn, so these are only six different squares, each drawn four times. The same picture could be drawn four times as fast by stopping at 90 degrees.
+
+### Making a shape spin
+
+To make a shape move, it must be drawn, then rubbed out, and drawn again in its new position. The simplest way to rub a shape out is to draw it in *exclusive-or*. `VDU 18 3 1` is BASIC's `GCOL 3,1`: each point drawn changes the colour that is already there, so drawing the same line twice leaves the screen as it was. Anything else on the screen is not harmed.
+
+```lisp
+(DEFUN SPIN (PTS STEP N (A))
+   (VDU 18 3 1)
+   (SETQ A 0)
+   (LOOP
+      (UNTIL (ZEROP N))
+      (DRAW-SHAPE PTS 640 512 A)
+      (DRAW-SHAPE PTS 640 512 A)
+      (SETQ A (PLUS A STEP))
+      (SETQ N (SUB1 N)))
+   (VDU 18 0 1))
+```
+
+`(SPIN ARROW 10 36)` turns the arrow once round, 10 degrees at a time, and then sets the plotting back to normal with `GCOL 0,1`. Each step draws the arrow twice, and takes about 2 seconds on a Model B, so the movement is far from smooth. LISP is doing a great deal of work for every point: two `SMUL`s for each coordinate, each with its divisions, all of it interpreted. The time is only partly spent in the drawing itself.
+
+### Points to remember
+
+- Whole numbers can stand for fractions when they are all multiplied by the same scale, here 10000. Adding and comparing them needs no change; multiplying needs care to avoid overflow.
+- A table and a little arithmetic are often quicker than a calculation, and symmetry keeps the table short.
+- `REMAINDER` loses the sign of a negative number, but `QUOTIENT` keeps it, so `DIFFERENCE` and `QUOTIENT` together split a number into parts with the right signs.
+- Work that does not change, such as the points of a quarter circle, can be done once, when the file is loaded.
+- Dynamic binding lets a helper function such as `ARC` or `TURN-X` use the variables of the function that called it. It is convenient in a small program, but such helpers cannot be used on their own.
+
+### Suggestions for further work
+
+- Add a function `ELLIPSE` that draws an ellipse with different radii across and up, by using two radii in `POLY-CIRCLE`.
+- Write `(POLYGON N R)` to draw a regular polygon with `N` sides, such as a pentagon or a hexagon, using `SIN` and `COS` of multiples of 360 ÷ `N` degrees.
+- Make `SPIN` smoother by working out the turned points once and drawing them twice, instead of turning them all again to rub the shape out.
+- Make the `CIRCLE` of section 23.9 draw with `POLY-CIRCLE`, and add a picture `TURN` to `GRAPH`, so that a picture can be turned through any angle, using the formula of `DRAW-SHAPE`.
+- Measure how much time goes in `SMUL`, using `(RESET)` and `(TIME)`, by drawing the same shape with `SMUL` replaced by a function that simply returns 0.
+
+### The complete listing
+
+The file `SHAPES` contains the definitions exactly as given above, with comments:
+
+```lisp
+; SHAPES - fast circles and rotating shapes, LISP 5.10
+; Sines are kept at scale 10000: 7071 means 0.7071
+
+; (GPLOT k x y) is BASIC's PLOT k,x,y
+(DEFUN GPLOT (K X Y)
+   (VDU 25 K X (HIGH-BYTE X) Y (HIGH-BYTE Y)))
+
+(DEFUN HIGH-BYTE (N)
+   (QUOTIENT (DIFFERENCE N (BAND N 255)) 256))
+
+; Circles drawn by the OS: Master, or Model B with GXR
+(DEFUN OS-CIRCLE (X Y R)
+   (GPLOT 4 X Y)
+   (GPLOT 145 R 0))
+
+(DEFUN OS-DISC (X Y R)
+   (GPLOT 4 X Y)
+   (GPLOT 153 R 0))
+
+; Sine of 0, 5, 10 ... 90 degrees
+(SETQ SIN-TABLE '(0 872 1736 2588 3420 4226 5000 5736 6428 7071 7660 8192 8660 9063 9397 9659 9848 9962 10000))
+
+; (SIN d) for any whole number of degrees.  REMAINDER drops
+; the sign, so negative angles are handled first
+(DEFUN SIN (D)
+   (COND
+      ((MINUSP D) (MINUS (SIN (MINUS D))))
+      (T (SIN-0-360 (REMAINDER D 360)))))
+
+(DEFUN SIN-0-360 (D)
+   (COND
+      ((LESSP D 91) (SIN-0-90 D))
+      ((LESSP D 181) (SIN-0-90 (DIFFERENCE 180 D)))
+      ((LESSP D 271) (MINUS (SIN-0-90 (DIFFERENCE D 180))))
+      (T (MINUS (SIN-0-90 (DIFFERENCE 360 D))))))
+
+(DEFUN COS (D) (SIN (PLUS D 90)))
+
+; Look up the table and interpolate between entries
+(DEFUN SIN-0-90 (D (L) (I))
+   (SETQ L SIN-TABLE)
+   (SETQ I (QUOTIENT D 5))
+   (LOOP
+      (UNTIL (ZEROP I))
+      (SETQ L (CDR L))
+      (SETQ I (SUB1 I)))
+   (COND
+      ((ZEROP (REMAINDER D 5)) (CAR L))
+      (T (PLUS (CAR L)
+         (QUOTIENT
+            (TIMES (DIFFERENCE (CADR L) (CAR L)) (REMAINDER D 5))
+            5)))))
+
+; (SMUL x s) is x times s/10000, without overflow.  It splits
+; both into hundreds and units; DIFFERENCE, unlike REMAINDER,
+; keeps the sign of the units
+(DEFUN SMUL (X S (XH) (SH))
+   (SETQ XH (QUOTIENT X 100))
+   (SETQ SH (QUOTIENT S 100))
+   (PLUS
+      (TIMES XH SH)
+      (QUOTIENT (TIMES XH (DIFFERENCE S (TIMES SH 100))) 100)
+      (QUOTIENT (TIMES (DIFFERENCE X (TIMES XH 100)) SH) 100)))
+
+; (COS . SIN) of 0, 10 ... 90 degrees, made once
+(DEFUN MAKE-QUARTER ((A) (L))
+   (SETQ A 90)
+   (LOOP
+      (UNTIL (MINUSP A) L)
+      (SETQ L (CONS (CONS (COS A) (SIN A)) L))
+      (SETQ A (DIFFERENCE A 10))))
+
+(SETQ QUARTER (MAKE-QUARTER))
+
+; A circle as a 36-sided polygon: works on any BBC Micro.
+; One quarter is worked out and turned to make the others
+(DEFUN POLY-CIRCLE (X Y R (Q))
+   (SETQ Q (MAPC '(LAMBDA (P) (CONS (SMUL R (CAR P)) (SMUL R (CDR P))))
+                 QUARTER))
+   (GPLOT 4 (PLUS X R) Y)
+   (ARC 1 0 0 1)
+   (ARC 0 -1 1 0)
+   (ARC -1 0 0 -1)
+   (ARC 0 1 -1 0))
+
+; Draw the quarter Q turned by the matrix (A B) (C D)
+(DEFUN ARC (A B C D (L))
+   (SETQ L Q)
+   (LOOP
+      (SETQ L (CDR L))
+      (WHILE L)
+      (GPLOT 5
+         (PLUS X (TIMES A (CAAR L)) (TIMES B (CDAR L)))
+         (PLUS Y (TIMES C (CAAR L)) (TIMES D (CDAR L))))))
+
+; Draw a shape, a list of (x . y) points round (0 . 0),
+; turned through A degrees and moved to (CX, CY)
+(DEFUN DRAW-SHAPE (PTS CX CY A (S) (C) (P))
+   (SETQ S (SIN A))
+   (SETQ C (COS A))
+   (SETQ P (CAR PTS))
+   (GPLOT 4 (TURN-X P) (TURN-Y P))
+   (LOOP
+      (SETQ PTS (CDR PTS))
+      (WHILE PTS)
+      (GPLOT 5 (TURN-X (CAR PTS)) (TURN-Y (CAR PTS))))
+   (GPLOT 5 (TURN-X P) (TURN-Y P)))
+
+(DEFUN TURN-X (P)
+   (PLUS CX (DIFFERENCE (SMUL (CAR P) C) (SMUL (CDR P) S))))
+
+(DEFUN TURN-Y (P)
+   (PLUS CY (PLUS (SMUL (CAR P) S) (SMUL (CDR P) C))))
+
+(SETQ SQUARE '((-200 . -200) (200 . -200) (200 . 200) (-200 . 200)))
+
+(SETQ ARROW '((0 . 300) (150 . 0) (50 . 0) (50 . -300)
+              (-50 . -300) (-50 . 0) (-150 . 0)))
+
+; A rosette: the shape drawn at every STEP degrees
+(DEFUN ROSETTE (PTS STEP (A))
+   (SETQ A 0)
+   (LOOP
+      (UNTIL (NOT (LESSP A 360)))
+      (DRAW-SHAPE PTS 640 512 A)
+      (SETQ A (PLUS A STEP))))
+
+; Spin a shape: draw it in exclusive-or, then draw it again to
+; rub it out, turning it STEP degrees each time
+(DEFUN SPIN (PTS STEP N (A))
+   (VDU 18 3 1)
+   (SETQ A 0)
+   (LOOP
+      (UNTIL (ZEROP N))
+      (DRAW-SHAPE PTS 640 512 A)
+      (DRAW-SHAPE PTS 640 512 A)
+      (SETQ A (PLUS A STEP))
+      (SETQ N (SUB1 N)))
+   (VDU 18 0 1))
+```
