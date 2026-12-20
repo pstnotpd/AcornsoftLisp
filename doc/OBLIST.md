@@ -50,7 +50,7 @@ The **Source** column in the [Alphabetical index](#alphabetical-index) says wher
 | Source | Meaning |
 |---|---|
 | ROM | Machine code in the LISP 5.10 ROM |
-| image | Defined by `init.lsp` in the image that the ROM starts with |
+| image | Defined by [`init.lsp`](../src/init.lsp) in the image that the ROM starts with |
 | UTILS | Defined by the book's `UTILS` file |
 
 **Optional parameters.** In a parameter list, `(N . 0)` gives `N` a default value of 0 when the argument is left out, and `(W)` means `W` defaults to NIL. Parameters like these are also how a function gets local variables. `SPRINT`, `REVERSE` and others use them.

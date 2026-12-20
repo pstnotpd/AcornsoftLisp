@@ -702,7 +702,7 @@ The macro is shorter than the function version, needs no helper functions, and c
 
 ### The file LETFINL
 
-The file is called `LETFINAL` in the repository's `lispsrc` folder, and `LETFINL` on the disc, since DFS file names are limited to seven characters. It uses comments starting with `;`, including one at the end of a line, so it can be read only by LISP 5.10. Besides the definitions above it contains, commented out, an unfinished second version called `LET2`. That version collects the variables and the values in a single pass, and keeps its working list in a variable whose name comes from `GENSYM`. It is not needed now that `LET` can be written as a macro, and it shares its name with the macro version above, so it should be left commented out if both are to be used.
+The file is called `LETFINAL` in the repository's [`src/lispsrc`](../src/lispsrc) folder, and `LETFINL` on the disc, since DFS file names are limited to seven characters. It uses comments starting with `;`, including one at the end of a line, so it can be read only by LISP 5.10. Besides the definitions above it contains, commented out, an unfinished second version called `LET2`. That version collects the variables and the values in a single pass, and keeps its working list in a variable whose name comes from `GENSYM`. It is not needed now that `LET` can be written as a macro, and it shares its name with the macro version above, so it should be left commented out if both are to be used.
 
 ### Suggestions for further work
 

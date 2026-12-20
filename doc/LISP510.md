@@ -5,7 +5,7 @@ LISP 5.10 is Acornsoft LISP 4.08 with the shadow screen mode fix from 5.01. It a
 - **read macros** for quasiquote;
 - **macros**.
 
-This guide explains how to use them. `Changes` describes how they are implemented.
+This guide explains how to use them. [Changes](../src/Changes) describes how they are implemented.
 
 `*HELP LISP` shows `LISP 5.10`. `*ROMS` shows `LISP 05`, the same as 5.00 and 5.01, and `VERSION` is 5.
 
@@ -59,7 +59,7 @@ A quasiquoted expression is a template. It's copied as it stands, except for the
 ~(SUM ,(PLUS X 2)) ; (SUM 3)
 ```
 
-`QUASIQUOTE` is defined in LISP in the ROM image (`init.lsp`). It turns the template into code made of `CONS`, `APPEND` and `QUOTE`, then evaluates that code where the `~` was used. Because of that:
+`QUASIQUOTE` is defined in LISP in the ROM image ([`init.lsp`](../src/init.lsp)). It turns the template into code made of `CONS`, `APPEND` and `QUOTE`, then evaluates that code where the `~` was used. Because of that:
 - **Unquoted expressions see the variables of the function that uses `~`,** including its parameters.
 - **Avoid a variable called `X_` inside an unquote.** It's `QUASIQUOTE`'s own parameter and would hide yours. Names ending in `_` are used by the built-in LISP definitions for this reason.
 - **Nested quasiquotes (`~` inside `~`) are not supported.**
@@ -141,11 +141,11 @@ The new LISP definitions make the image in the ROM 737 bytes longer, which means
 | Master, MODE 7 | 23,084 |
 | Second processor | 47,916 |
 
-On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes (see `Changes`).
+On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes (see [Changes](../src/Changes)).
 
 ## Loading the ROM in an emulator
 
-`make-ssd.py` puts the ROM on a DFS disc image:
+[`make-ssd.py`](../src/make-ssd.py), in the `src` folder, puts the ROM on a DFS disc image. Run it in `src`, where the ROM is built:
 
 ```
 python3 make-ssd.py LISP510.ssd "LISP 5.10" LISP510=LISP510.rom

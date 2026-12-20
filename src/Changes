@@ -87,8 +87,7 @@ Comments
    (DEFUN SQ (X) ; square
      (TIMES X X))
  A comment ends only at CR (as BBC files are written); a semicolon
- inside an atom is still part of the atom.  Cost 13 bytes (based on the
- LISP600 branch, without its LF check).
+ inside an atom is still part of the atom.  Cost 13 bytes.
 
 Read macros for quasiquote
  ~x reads as (QUASIQUOTE x), ,x as (UNQUOTE x) and ,@x as
