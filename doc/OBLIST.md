@@ -1,9 +1,9 @@
 # LISP 5.10 reference: every OBLIST entry
 
-This guide describes every identifier that `(OBLIST)` returns in LISP 5.10 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 150 entries:
+This guide describes every identifier that `(OBLIST)` returns in LISP 5.10 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 155 entries:
 
 - 137 come with LISP 5.10 itself, from the ROM and its built-in image.
-- 13 are added by `UTILS`, from Appendix B of *LISP on the BBC Microcomputer*.
+- 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
 
 The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)** or **(not in book)**.
 
@@ -95,6 +95,9 @@ These return T for true and NIL for false.
 | `(NUMBERP x)` | Subr | `x` is a number. A string of digits that is too long to be a number reads as an identifier, so it gives NIL. |
 | `(SUBRP x)` | Subr | `x` is a Subr. `(SUBRP CAR)` gives T; `(SUBRP 'CAR)` gives NIL, because the argument is the name, not the code. `(SUBRP DEFUN)` gives NIL, as `DEFUN` is written in LISP. |
 | `(FSUBRP x)` | Subr | `x` is an Fsubr. `(FSUBRP COND)` gives T. |
+| `(LAMBDAP x)` | Expr, UTILS **(5.10)** | `x` is a LAMBDA whose arguments are evaluated: its parameter part is a list or NIL. `(LAMBDAP SUBST)` gives T, once `UTILS` is loaded. |
+| `(FLAMBDAP x)` | Expr, UTILS **(5.10)** | `x` is a LAMBDA with a single atom as its parameter, a Fexpr, which is given its arguments unevaluated. `(FLAMBDAP TRACE)` gives T. |
+| `(MACROP x)` | Expr, UTILS **(5.10)** | `x` is a macro, a list that starts with `MACRO`. |
 | `(EQ x y)` | Subr | `x` and `y` are the same identifier, equal numbers, or the same pair in memory. Two lists that look the same are usually not `EQ`. |
 | `(EQUAL x y)` | Expr, UTILS | `x` and `y` print the same: `(EQUAL '(A (B)) '(A (B)))` gives T. |
 | `(ZEROP n)` | Subr | `n` is 0. |
@@ -342,8 +345,10 @@ To time a function `TEDIUM`:
 
 | Call | Kind | What it does |
 |---|---|---|
-| `(TRACE name)` | Fexpr, UTILS | Makes the function `name` (not quoted) print its arguments when it is called and its value when it returns. |
-| `(UNTRACE name)` | Fexpr, UTILS | Puts the original definition back. |
+| `(TRACE name)` | Fexpr, UTILS | Makes the function `name` (not quoted) print its arguments when it is called and its value when it returns. Gives `(name ALREADY-TRACED)` or `(name NOT-A-FUNCTION)` and changes nothing if it can't. |
+| `(UNTRACE name)` | Fexpr, UTILS | Puts the original definition back. Gives `(name NOT-TRACED)` if `name` isn't traced. |
+| `(TRACER def)` | Expr, UTILS **(5.10)** | The template of the tracing function `TRACE` uses for `def`, or NIL if `def` isn't a function. |
+| `(EXPANSION macro args)` | Expr, UTILS **(5.10)** | What `macro` expands into for the unevaluated arguments `args`. `(EXPANSION INC '(N))` gives (SETQ N (ADD1 N)) for the `INC` of [LISP510.md](LISP510.md). |
 
 ```
 Evaluate : (TRACE CONCAT)
@@ -354,7 +359,22 @@ CONCAT=AB
 Value is : AB
 ```
 
-`TRACE` works on functions written in LISP; it keeps the old definition under the property `OLDDEF`.
+`TRACE` keeps the old definition under the property `OLDDEF`. It works on every kind of function, using `TRACER` to choose how:
+
+- **A Subr, or a LAMBDA:** the arguments are evaluated and shown, as above.
+- **An Fsubr, or a Fexpr:** the arguments are shown as they were written, and passed on unevaluated. `(TRACE COND)` then shows each `COND`'s clauses.
+- **A macro (5.10):** the arguments are shown unevaluated, and the value shown is the expansion, which is then evaluated as usual:
+
+```
+Evaluate : (TRACE INC)
+Value is : INC
+Evaluate : (INC N)
+INC (N)
+INC=(SETQ N (ADD1 N))
+Value is : 42
+```
+
+Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsubr, Fexpr or macro got the wrong arguments. Tracing a function that `TRACE` itself uses, such as `CAR` or `COND`, works but also shows those calls.
 
 ## Constants and variables
 
@@ -422,8 +442,10 @@ Value is : AB
 | `ERRORCOUNT` | Subr | ROM | [Errors](#errors-and-messages) |
 | `ERRORSET` | Fsubr | ROM | [Errors](#errors-and-messages) |
 | `EVAL` | Subr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `EXPANSION` | Expr | UTILS | [Tracing](#tracing) |
 | `EXPLODE` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
 | `F` | Variable | ROM | [Constants](#constants-and-variables) |
+| `FLAMBDAP` | Expr | UTILS | [Predicates](#predicates-and-tests) |
 | `FLATTEN` | Expr | UTILS | [Lists](#lists) |
 | `FSUBRP` | Subr | ROM | [Predicates](#predicates-and-tests) |
 | `GCTIME` | Subr | ROM | [Timing](#timing) |
@@ -434,6 +456,7 @@ Value is : AB
 | `IMPLODE` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
 | `INKEY` | Subr | ROM | [Input](#keyboard-input) |
 | `LAMBDA` | Variable | ROM | [Defining](#defining-functions-and-macros) |
+| `LAMBDAP` | Expr | UTILS | [Predicates](#predicates-and-tests) |
 | `LAST` | Expr | UTILS | [Lists](#lists) |
 | `LESSP` | Subr | ROM | [Predicates](#predicates-and-tests) |
 | `LINEWIDTH` | Variable | image | [Editor](#editor-and-pretty-printer) |
@@ -443,6 +466,7 @@ Value is : AB
 | `LOOP` | Fsubr | ROM | [Logic](#logic-and-control) |
 | `LPAR` | Variable | ROM | [Constants](#constants-and-variables) |
 | `MACRO` | Variable | ROM | [Defining](#defining-functions-and-macros) |
+| `MACROP` | Expr | UTILS | [Predicates](#predicates-and-tests) |
 | `MAP` | Subr | ROM | [Lists](#lists) |
 | `MAPC` | Subr | ROM | [Lists](#lists) |
 | `MEMBER` | Expr | UTILS | [Lists](#lists) |
@@ -501,6 +525,7 @@ Value is : AB
 | `TIME` | Subr | ROM | [Timing](#timing) |
 | `TIMES` | Subr | ROM | [Arithmetic](#arithmetic) |
 | `TRACE` | Fexpr | UTILS | [Tracing](#tracing) |
+| `TRACER` | Expr | UTILS | [Tracing](#tracing) |
 | `UNDEFINED` | Variable | ROM | [Constants](#constants-and-variables) |
 | `UNQUOTE` | Variable | ROM | [Quasiquote](#quasiquote-510) |
 | `UNQUOTE-SPLICING` | Variable | ROM | [Quasiquote](#quasiquote-510) |

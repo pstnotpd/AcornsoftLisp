@@ -51,7 +51,8 @@ LISP reads the file as if it were being typed, and shows `Value is :` and the na
 - `REVERSE`, `LAST` and `FLATTEN`;
 - `CONCAT`, `DIGIT` and `NUMOB` for working with names and digits;
 - `RDF`, which reads and evaluates a file without showing each value;
-- `TRACE` and `UNTRACE`, which show the arguments and value of every call to a function.
+- `TRACE` and `UNTRACE`, which show the arguments and value of every call to a function. In 5.10 they also work on Fexprs, Fsubrs and macros, showing a macro's expansion;
+- `LAMBDAP`, `FLAMBDAP` and `MACROP`, which tell what kind of function a value is.
 
 ```lisp
 (* 'EXEC! UTILS)
