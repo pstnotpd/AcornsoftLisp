@@ -107,13 +107,22 @@ Macros
  can.  L is bound to the unevaluated arguments, the body is
  evaluated to give an expansion, L is unbound again, and then the
  expansion is evaluated in place of the call, so it cannot see L.
- The parameter must be a single atom.  The macro is expanded again
+ The parameter can also be a list (see below).  The macro is expanded again
  each time the call is evaluated.  DEFMACRO, defined in init.lsp
  like DEFUN, sets up a macro, e.g.
    (DEFMACRO INC L ~(SETQ ,(CAR L) (ADD1 ,(CAR L))))
  The read macros and MACRO cost 48 bytes of code; the new symbols
  and definitions make the image 737 bytes longer, so there is 694
  bytes less free heap.
+
+Macro parameter lists
+ A macro can have a parameter list, as a LAMBDA can, e.g.
+   (DEFMACRO INC (V) ~(SETQ ,V (ADD1 ,V)))
+ Each parameter is bound to one unevaluated argument, and defaults
+ such as (K . 1) work as for a LAMBDA.  MACEX sets bit 7 of MACFLG
+ ($27), LAMOK clears it, and the argument loop at MORFAG skips EVALU
+ while it is set.  APPLY joins the binding code after that loop, so
+ it is not affected.  This costs 12 bytes of code.
 
 Longer image
  The cold start copied only 16 pages of image (IMALEN $12 with the

@@ -64,6 +64,8 @@ LISP
 	YSAV	=	$22
 	REP	=	$23
 	LINENO	=	$25
+	MACFLG	=	$27	; Bit 7 set: bind a macro's arguments
+				; without evaluating them
 	TVS	=	$30
 	ARG	=	$30
 	BINDER	=	$32

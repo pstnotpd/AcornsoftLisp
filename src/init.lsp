@@ -66,8 +66,10 @@
 
 (defun quasiquote x_ (eval (qq_ (car x_))))
 
-; (defmacro name l body): l is bound to the unevaluated arguments,
-; and the value of body is evaluated in place of the call
+; (defmacro name l body): l is bound to the list of unevaluated
+; arguments; (defmacro name (a b) body): a and b are bound to one
+; unevaluated argument each.  The value of body is evaluated in
+; place of the call
 (setq defmacro
   '(lambda x_ (set (car x_) (cons (quote macro) (cdr x_))) (car x_)))
 

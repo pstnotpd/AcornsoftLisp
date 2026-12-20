@@ -107,9 +107,10 @@ NOTLAM
     cpx #<s_MACRO
     bne EVARTS
 
-    ; **** (MACRO L body): L is bound to the unevaluated
-    ; arguments, the body's value is the expansion, which
-    ; is then evaluated after L has been unbound
+    ; **** (MACRO L body) or (MACRO (A B ...) body): the
+    ; parameters are bound to the unevaluated arguments, the
+    ; body's value is the expansion, which is then evaluated
+    ; after the parameters have been unbound
 MACOK
     pla
     pla
@@ -119,7 +120,9 @@ MACOK
 
 MACEX
     jsr STACK                                      ; Own frame, so POP
-    jmp LAMOK2                                     ; returns to MACOK
+    sec                                            ; returns to MACOK
+    ror MACFLG                                     ; Don't evaluate args
+    jmp LAMOK2
 
 ENT
     tay                                            ; Probably entry
@@ -217,6 +220,7 @@ GOSUB
 LAMOK
     pla
     pla
+    lsr MACFLG                                     ; Lambda: evaluate args
 LAMOK2
     ldy #4
     lda (ARG),y
@@ -262,7 +266,11 @@ ISFXP1
     jmp ISFXPR
 
 MORFAG
-    jsr NXEVAM
+    jsr NXTARH                                     ; Next arg in ARG
+    bit MACFLG                                     ; Macro: leave it
+    bmi MACARG                                     ; unevaluated
+    jsr EVALU
+MACARG
     ldx TVSEXT                                     ; Spread args for expr
     cpx #$42
     bcc GODARG

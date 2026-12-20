@@ -72,43 +72,60 @@ A macro is a function that receives its arguments **unevaluated** and returns an
 
 ### Defining macros with DEFMACRO
 
-`DEFMACRO` works like `DEFUN` with a single parameter. That parameter gets the whole list of unevaluated arguments:
+`DEFMACRO` works like `DEFUN`, but the arguments are **not evaluated**. With a parameter list, each parameter gets one unevaluated argument:
 
 ```lisp
-(DEFMACRO INC L ~(SETQ ,(CAR L) (ADD1 ,(CAR L))))
+(DEFMACRO INC (V) ~(SETQ ,V (ADD1 ,V)))
 (SETQ N 1)
 (INC N)            ; evaluates (SETQ N (ADD1 N)), giving 2
 
+(DEFMACRO MYIF (C A B) ~(COND (,C ,A) (T ,B)))
+(MYIF T 'YES (CAR 'X))   ; YES: (CAR 'X) is never evaluated
+```
+
+For `(INC N)`, `V` is bound to the atom `N`, not to its value. The body builds `(SETQ N (ADD1 N))`, and LISP then evaluates that.
+
+Default values work as they do for `DEFUN`:
+
+```lisp
+(DEFMACRO ADDN (X (K . 1)) ~(PLUS ,X ,K))
+(ADDN 5)           ; 6
+(ADDN 5 10)        ; 15
+```
+
+With a single atom instead of a parameter list, that atom gets the whole list of unevaluated arguments. Use this for a macro that takes any number of arguments:
+
+```lisp
 (DEFMACRO UNLESS L ~(COND (,(CAR L) NIL) (T ,@(CDR L))))
 (UNLESS NIL 'YES)  ; YES
 (UNLESS T 'NO)     ; NIL
 ```
 
-For `(INC N)`, `L` is bound to `(N)`. The body builds `(SETQ N (ADD1 N))`, and LISP then evaluates that.
+Here `L` is bound to `(NIL (QUOTE YES))`.
 
 ### How a macro is called
 
-`DEFMACRO` sets the name to a list `(MACRO L body …)`, as `DEFUN` sets one to `(LAMBDA …)`. You can also write one directly:
+`DEFMACRO` sets the name to a list `(MACRO params body …)`, as `DEFUN` sets one to `(LAMBDA …)`. You can also write one directly:
 
 ```lisp
-(SETQ INC '(MACRO L (LIST 'SETQ (CAR L) (LIST 'ADD1 (CAR L)))))
+(SETQ INC '(MACRO (V) (LIST 'SETQ V (LIST 'ADD1 V))))
 ```
 
 When LISP evaluates a call whose function is a `MACRO` list:
-1. The parameter is bound to the unevaluated argument list.
+1. The parameters are bound to the unevaluated arguments.
 2. The body is evaluated. The value of its last expression is the **expansion**.
-3. The parameter is unbound again.
+3. The parameters are unbound again.
 4. The expansion is evaluated, and its value is the value of the call.
 
-Step 3 comes before step 4, so the expansion **cannot see the macro's own parameter.** For example:
+Step 3 comes before step 4, so the expansion **cannot see the macro's own parameters.** For example:
 
 ```lisp
 (DEFUN F (L) (INC L) L)
-(F 41)             ; 42: the L in (SETQ L (ADD1 L)) is F's L
+(F 41)             ; 42: the L in (SETQ L (ADD1 L)) is F's L, not INC's V
 ```
 
 ### Things to know about macros
-- **The parameter must be a single atom,** as in `(MACRO L …)`. A parameter list such as `(MACRO (A B) …)` would make LISP evaluate the arguments like a normal function. Take the arguments apart with `CAR`, `CDR` and `CADR` instead.
+- **Argument counts work as for a function.** A missing argument with no default gives error 6, "Wrong number of arguments"; extra arguments are ignored.
 - **The macro is expanded again every time the call is evaluated.** A macro inside a loop is slower than writing the expansion out.
 - **A macro must be defined before a call to it is evaluated,** but it can be defined after a function that uses it.
 - **Macros aren't hygienic.** Like classic LISP macros, an expansion can refer to, or clash with, the caller's variables.

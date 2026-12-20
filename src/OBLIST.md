@@ -42,7 +42,7 @@ The **Kind** column in each table says what the identifier's value is:
 | Fsubr | Machine-code function with special argument handling. Some arguments may be left unevaluated. | `(FSUBRP COND)` gives T |
 | Expr | Function written in LISP, `(LAMBDA (params) body …)`. Its arguments are evaluated. | value starts with `LAMBDA` |
 | Fexpr | Function written in LISP, `(LAMBDA name body …)`, with a single atom as its parameter. That atom is bound to the whole list of **unevaluated** arguments. | value starts with `LAMBDA`, then an atom |
-| Macro | `(MACRO name body …)`. The body builds an expression, which is then evaluated in place of the call. **(5.10)** | value starts with `MACRO` |
+| Macro | `(MACRO (params) body …)` or `(MACRO name body …)`. The arguments are not evaluated: each parameter gets one, or `name` gets the whole list. The body builds an expression, which is then evaluated in place of the call. **(5.10)** | value starts with `MACRO` |
 | Variable | An identifier whose value is data rather than a function. | |
 
 The **Source** column in the [Alphabetical index](#alphabetical-index) says where an entry comes from:
@@ -151,7 +151,7 @@ The loop ends at the point where the `UNTIL` or `WHILE` is: the rest of the `LOO
 | Call | Kind | What it does |
 |---|---|---|
 | `(DEFUN name params body …)` | Fexpr, image | Defines a function by setting `name` to `(LAMBDA params body …)`, and returns `name`. Nothing is evaluated. `(DEFUN ADD2 (X) (PLUS X 2))`. If `params` is a single atom, the function is an Fexpr. (The book describes `DEFUN` as an Expr; in 5.10 it is an Fexpr, and it is used in the same way.) |
-| `(DEFMACRO name param body …)` | Fexpr, image **(5.10)** | Defines a macro: sets `name` to `(MACRO param body …)` and returns `name`. `param` must be a single atom, which is bound to the unevaluated argument list. `(DEFMACRO INC L ~(SETQ ,(CAR L) (ADD1 ,(CAR L))))`, after which `(INC N)` adds 1 to N. |
+| `(DEFMACRO name params body …)` | Fexpr, image **(5.10)** | Defines a macro: sets `name` to `(MACRO params body …)` and returns `name`. Each parameter is bound to one **unevaluated** argument: after `(DEFMACRO INC (V) ~(SETQ ,V (ADD1 ,V)))`, `(INC N)` adds 1 to N. With a single atom instead of a list, the atom gets the whole argument list. |
 | `LAMBDA` | Variable (marker) | A list that starts with `LAMBDA` is a function: `(LAMBDA (X) (TIMES 2 X))`. Such a list can be stored by `DEFUN` or passed to `MAPC`, `MAP` or `APPLY`. The value of `LAMBDA` is `LAMBDA`. |
 | `MACRO` | Variable (marker) **(5.10)** | A list that starts with `MACRO` is a macro, which `DEFMACRO` creates. When it is called, its body's value is evaluated in place of the call. The value of `MACRO` itself is NIL. Macros can't be passed to `APPLY`, `MAP` or `MAPC`. |
 | `(GENSYM)` | Subr **(not in book)** | Returns a new identifier, G0001, G0002 and so on, skipping any name that already has a value or properties. Useful for a macro that needs a variable name of its own. |
