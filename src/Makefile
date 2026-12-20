@@ -32,10 +32,10 @@ INIT:	init.lsp
 	tr '\012a-z' '\015A-Z' <init.lsp >INIT
 
 reltab.bin:	tlisp tlisphigh build-reltab
-	./build-reltab -b -e a400 -h d700 tlisp tlisphigh >reltab.bin
+	./build-reltab -b -e a400 -h d600 tlisp tlisphigh >reltab.bin
 
 reltab.asm:	tlisp tlisphigh build-reltab
-	./build-reltab -a -e a400 -h d700 tlisp tlisphigh >reltab.asm
+	./build-reltab -a -e a400 -h d600 tlisp tlisphigh >reltab.asm
 
 build-reltab:	build-reltab.o
 

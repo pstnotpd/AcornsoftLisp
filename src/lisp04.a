@@ -24,9 +24,9 @@ NXEVAM
 
     ; **** Main evaluator
 EVALU
-    jsr KBCHK                                      ; Main entry
-    beq EVAL1
-    brk                                            ; Escape
+    bit KBD                                        ; Main entry: escape
+    bpl EVAL1                                      ; check inline (was
+    brk                                            ; jsr KBCHK : beq)
 
     !byte 4
     !text "Escape"
@@ -46,7 +46,8 @@ EVAL1
     lda (ARG),y                                    ; Check type
     bmi EVLIST
     bne EVARTS
-    ldy #2
+EVALAT
+    ldy #2                                         ; Also called by EVLIST
     lda (ARG),y
     tax
     iny                                            ; Get value cell
@@ -70,9 +71,14 @@ EVLIST
     lda (ARG),y
     stx ARG+1
     sta ARG
-    jsr FUN
-    jsr EVALU
-    jsr FUN
+    txa                                            ; Head a symbol (not
+    beq EVLSLO                                     ; NIL)? Then take its
+    ldy #0                                         ; value at once,
+    lda (ARG),y                                    ; instead of FUN and
+    bne EVLSLO                                     ; EVALU; the stack is
+    jsr EVALAT                                     ; as for the first
+EVLFUN                                             ; jsr FUN, which
+    jsr FUN                                        ; MACOK relies on
     jsr EVALU
     jsr FUN
 FUNERR
@@ -81,6 +87,11 @@ FUNERR
     !byte 5					   ; corrected (was 6)
     !text "Function expected"
     !byte 0
+
+EVLSLO
+    jsr FUN                                        ; Head is a list
+    jsr EVALU
+    jmp EVLFUN
 
 EVARTS
     rts
@@ -140,7 +151,21 @@ ENT
     beq ISSUBR
     bne FUNERR                                     ; Oops a number!
 MORAG
-    jsr NXEVAM
+    jsr NXTARH                                     ; Next arg; a symbol,
+    lda ARG+1                                      ; NIL or number is
+    beq MAGOT                                      ; evaluated here, only
+    ldy #0                                         ; a list by EVALU
+    lda (ARG),y
+    bmi MAGLIS
+    bne MAGOT
+    ldy #2
+    lda (ARG),y
+    tax
+    iny
+    lda (ARG),y
+    stx ARG
+    sta ARG+1
+MAGOT
     ldx TVSEXT
     cpx #$42
     bcs NARGER
@@ -170,6 +195,10 @@ NARGER
     !byte 6
     !text "Wrong number of arguments"
     !byte 0
+
+MAGLIS
+    jsr EVALU                                      ; List argument of a
+    jmp MAGOT                                      ; SUBR
 
 ISFSBR
     ldy #3
@@ -269,12 +298,31 @@ MORFAG
     jsr NXTARH                                     ; Next arg in ARG
     bit MACFLG                                     ; Macro: leave it
     bmi MACARG                                     ; unevaluated
-    jsr EVALU
+    lda ARG+1                                      ; A symbol, NIL or
+    beq MACARG                                     ; number is evaluated
+    ldy #0                                         ; here, only a list
+    lda (ARG),y                                    ; by EVALU
+    bmi MFGLIS
+    bne MACARG
+    ldy #2
+    lda (ARG),y
+    tax
+    iny
+    lda (ARG),y
+    stx ARG
+    sta ARG+1
 MACARG
     ldx TVSEXT                                     ; Spread args for expr
     cpx #$42
     bcc GODARG
     jmp NARGER
+
+MFGLIS
+    jsr EVALU                                      ; List argument of a
+    jmp MACARG                                     ; LAMBDA
+
+LAMER2
+    jmp LAMERR                                     ; In branch range
 
 GODARG
     lda ARG
@@ -288,14 +336,10 @@ ISEXPR
     lda WSA+1
     bne MORFAG
 RADON
-    ldx #$0a
+    lda #$70			; ensure space for all bindings (at most
+    jsr RESERV			; 28 x 4 bytes) once, as GC in BIND might
+    ldx #$0a			; move symbol (was 4 bytes per parameter)
 XENON
-    txa
-    pha
-    lda #4			; ensure space for binding as GC
-    jsr RESERV			; in BIND might move symbol
-    pla
-    tax
     ldy #2
     lda (WSB),y
     beq LAMERR
@@ -321,7 +365,7 @@ XENON
 NOD
     ldy #2
     lda (WSD),y
-    beq LAMERR                                     ; Get the atom bind
+    beq LAMER2                                     ; Get the atom bind
     pha
     dey
     lda (WSD),y
@@ -330,7 +374,7 @@ NOD
     sta WSD+1
     dey
     lda (WSD),y
-    bne LAMERR                                     ; Must be char atom
+    bne LAMER2                                     ; Must be char atom
 DOBIND
     bcc GADARG
     jmp NARGER

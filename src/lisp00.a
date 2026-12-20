@@ -9,7 +9,7 @@
 
 	VECVAL	=	LISVAL + $2400 ; $A400
 	IMAVAL	=	LISVAL + $2600 ; $A600
-	HILISP	=	$D700
+	HILISP	=	$D600			; was $D700: one page more for code
 
 	*	=	LISVAL
 

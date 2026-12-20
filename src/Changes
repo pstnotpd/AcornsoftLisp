@@ -128,3 +128,31 @@ Longer image
  two vector pages), so an image over 4096 bytes was cut short and
  the start-up hung.  It now copies 18 pages, up to the Tube
  relocation table at $B800.
+
+Speed: escape check, binding space, GC, head symbol
+ EVALU tests the escape flag with BIT KBD : BPL instead of calling
+ KBCHK.  The lambda binder reserves space for all its bindings with
+ one RESERV of 112 bytes (28 parameters of 4 bytes) at RADON, not
+ one per parameter.  The GC no longer clears the mark bits before
+ marking, as they are always clear: every GC ends by clearing them,
+ new cells start clear, and an interrupted GC forces a cold start
+ (MEMINV).  EVLIST takes the value of a head symbol directly
+ (EVALAT, the end of EVAL1) instead of calling FUN and EVALU for it;
+ a list at the head takes the old path, so the stack is the same
+ for MACOK.  On a Model B, (FIB 15) is 6.7% faster, (TAK 12 8 4)
+ 9.9%, a CONS loop 7.4% and one GC 9.8%.  Together these cost 7
+ bytes of code.
+
+Speed: one page lower on the Tube, RESERV, frames, arguments
+ On a second processor the code now runs at $D600 (HILISP, the
+ GO D600 command and build-reltab -h d600), one page lower, so
+ there is 256 bytes more room for code and 256 bytes less heap.
+ RESERV first checks the gap between AREVAL and SP, as SPACE does,
+ and only allocates (and collects) when it is too small.  STACK and
+ POP copy the arguments two bytes at a time and the 8 fixed bytes
+ (BINDER, TVSEXT, WSA, WSB, WSC) without a loop.  The argument loops
+ of SUBRs (MORAG) and LAMBDAs (MORFAG) take the value of a symbol,
+ NIL or a number directly; only a list goes through EVALU.  With the
+ earlier speed changes, on a Model B (FIB 15) is now 13.4% faster,
+ (TAK 12 8 4) 16.0%, a CONS loop 13.8% and one GC 9.7%.  These
+ changes cost 186 bytes of code.

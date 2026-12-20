@@ -183,11 +183,39 @@ NOBOUN
     lda (SP),y
     pha
     dey
+    cpy #8                                         ; Copy back TVS, two
+    bcc MORSF                                      ; bytes at a time
 MORSP
-    lda (SP),y                                     ; Copy back TVS
-    sta BINDER,y                                   ; WSA, WSB and WSC
+    lda (SP),y
+    sta BINDER,y
     dey
-    bne MORSP
+    lda (SP),y
+    sta BINDER,y
+    dey
+    cpy #8
+    bcs MORSP
+MORSF
+    ldy #7                                         ; then WSC, WSB, WSA
+    lda (SP),y                                     ; and TVSEXT, unrolled
+    sta WSC+1
+    dey
+    lda (SP),y
+    sta WSC
+    dey
+    lda (SP),y
+    sta WSB+1
+    dey
+    lda (SP),y
+    sta WSB
+    dey
+    lda (SP),y
+    sta WSA+1
+    dey
+    lda (SP),y
+    sta WSA
+    dey
+    lda (SP),y
+    sta TVSEXT
     sec                                            ; Add TVSEXT + 2 to stack
     lda SP                                         ; pointer to POP the stack
     adc TVSEXT
@@ -258,11 +286,42 @@ SROOM
     sta (SP),y
     dey
     dey
+    cpy #8                                         ; Store TVS, two bytes
+    bcc PILEF                                      ; at a time
 PILE
     lda BINDER,y
     sta (SP),y
     dey
-    bpl PILE
+    lda BINDER,y
+    sta (SP),y
+    dey
+    cpy #8
+    bcs PILE
+PILEF
+    ldy #7                                         ; then WSC, WSB, WSA,
+    lda WSC+1                                      ; TVSEXT and BINDER,
+    sta (SP),y                                     ; unrolled
+    dey
+    lda WSC
+    sta (SP),y
+    dey
+    lda WSB+1
+    sta (SP),y
+    dey
+    lda WSB
+    sta (SP),y
+    dey
+    lda WSA+1
+    sta (SP),y
+    dey
+    lda WSA
+    sta (SP),y
+    dey
+    lda TVSEXT
+    sta (SP),y
+    dey
+    lda BINDER
+    sta (SP),y
     txa
     pha
     lda RETADD
@@ -334,11 +393,26 @@ XROOM
     ; without needing to call the GC
     ; ******************************
 RESERV
-    jsr ALVEC			; allocate it
+    clc				; Is there room already, as SPACE
+    adc AREVAL			; checks it?  Then nothing to do
+    tay
+    lda AREVAL+1
+    adc #0
+    cmp SP+1
+    bcc RESOK
+    bne RESGC
+    cpy SP
+    bcc RESOK
+RESGC
+    tya				; Get the size back
+    sec
+    sbc AREVAL
+    jsr ALVEC			; allocate it, collecting if need be
     lda POINT			; then give it back
     sta AREVAL
     lda POINT+1
     sta AREVAL+1
+RESOK
     rts
     
     ; ******************************

@@ -51,7 +51,7 @@ HLPOFF  = HLPTXT - TEXT
 	
     ; **** Command lines
 GOSTR
-    !text "GO D700"		; D700 is HILISP
+    !text "GO D600"		; D600 is HILISP
     !byte $0d
 LISTR
     !text "LISP"

@@ -559,7 +559,7 @@
       operating system copies the ROM to the same address (0x8000) on
       the second processor and runs it there.  The interpreter
       detects this and takes advantage of the extra memory available
-      by copying itself to a higher address (0xd700).  It then needs
+      by copying itself to a higher address (0xd600 in 5.10; 0xd700 before).  It then needs
       to adjust all the addresses in the code, which it does by means
       of a table stored in the ROM which lists all the addresses that
       need changing.</p>

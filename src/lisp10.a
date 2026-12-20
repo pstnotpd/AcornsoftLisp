@@ -144,7 +144,9 @@ HGCA
     pla
     sta HANDLE
 NOMESA
-    jsr CLEARF
+    ; No CLEARF here: the flags are already clear, as each GC ends
+    ; with CLEARF, new cells start clear and a GC that is interrupted
+    ; (MEMINV) forces a cold start
     lda #$20
     sta TOPDIP                                      ; Stack limit
     ldx TVSEXT
