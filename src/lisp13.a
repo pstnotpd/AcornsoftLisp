@@ -37,6 +37,31 @@ s_QUOTE
     !word v_QUOTE
     !word $0000
     !text "QUOTE"
+    ; Read macro and MACRO symbols: the reader and FUN use
+    ; only their low byte, so they must stay in this page
+s_QUASIQUOTE
+    !byte CHARF, $10
+    !word $0000
+    !word $0000
+    !text "QUASIQUOTE"
+s_UNQUOTE
+    !byte CHARF, $0D
+    !word $0000
+    !word $0000
+    !text "UNQUOTE"
+s_UNQUOTE_SPLICING
+    !byte CHARF, $16
+    !word $0000
+    !word $0000
+    !text "UNQUOTE-SPLICING"
+s_MACRO
+    !byte CHARF, $0B
+    !word $0000
+    !word $0000
+    !text "MACRO"
+    !if >s_MACRO != >IMAGE {
+        !error "Read macro symbols are not in the first page of the image"
+    }
 s_NULL
     !byte CHARF, $0A
     !word v_NULL

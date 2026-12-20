@@ -98,11 +98,23 @@ RPT
     beq NXCHAR
     cmp #';'                                       ; Comment?
     beq SKIPCOM
-    cmp #'\''
+    ldx #<s_QUOTE                                  ; Read macros:
+    cmp #'\''                                      ; 'x is (QUOTE x)
+    beq RMACRO
+    ldx #<s_QUASIQUOTE                             ; ~x is (QUASIQUOTE x)
+    cmp #'~'
+    beq RMACRO
+    cmp #','                                       ; ,x is (UNQUOTE x)
     bne PARQU
-    lda #<s_QUOTE                                  ; It's a quote
-    sta WSA
-    lda QUOVAL
+    ldx #<s_UNQUOTE_SPLICING                       ; ,@x is
+    jsr GTCHAR                                     ; (UNQUOTE-SPLICING x)
+    cmp #'@'
+    beq RMACRO
+    jsr PUTBCK                                     ; Not @, read it again
+    ldx #<s_UNQUOTE
+RMACRO
+    stx WSA                                        ; Symbol is in the first
+    lda QUOVAL                                     ; page of the image
     sta WSA+1
 ODDAT
     jsr READ                                       ; Entry for atoms
@@ -157,7 +169,7 @@ NORMAL
     jsr GTCHAR
     cmp #'!'
     beq SPCATM
-    ldy #5
+    ldy #7                                         ; Up to , and ~
     jsr TERMQ
     bne NORMAL
     jsr PUTBCK

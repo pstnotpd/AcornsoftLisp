@@ -89,3 +89,34 @@ Comments
  A comment ends only at CR (as BBC files are written); a semicolon
  inside an atom is still part of the atom.  Cost 13 bytes (based on the
  LISP600 branch, without its LF check).
+
+Read macros for quasiquote
+ ~x reads as (QUASIQUOTE x), ,x as (UNQUOTE x) and ,@x as
+ (UNQUOTE-SPLICING x), in the same way as 'x reads as (QUOTE x).
+ ~ is used because the BBC keyboard has no backquote; in MODE 7 it
+ shows as a division sign.  , and ~ now end an atom, and PRINT
+ escapes them with !.  The three symbols are in the first page of
+ the image, as QUOTE is.  QUASIQUOTE is defined in init.lsp: it
+ turns the template into code made of CONS, APPEND and QUOTE and
+ evaluates it, so only its own parameter X_ can clash with a
+ variable used in an unquote.  APPEND is also defined in init.lsp.
+ Nested quasiquotes are not supported.
+
+Macros
+ A list (MACRO L body ...) can be used as a function, as a LAMBDA
+ can.  L is bound to the unevaluated arguments, the body is
+ evaluated to give an expansion, L is unbound again, and then the
+ expansion is evaluated in place of the call, so it cannot see L.
+ The parameter must be a single atom.  The macro is expanded again
+ each time the call is evaluated.  DEFMACRO, defined in init.lsp
+ like DEFUN, sets up a macro, e.g.
+   (DEFMACRO INC L ~(SETQ ,(CAR L) (ADD1 ,(CAR L))))
+ The read macros and MACRO cost 48 bytes of code; the new symbols
+ and definitions make the image 737 bytes longer, so there is 694
+ bytes less free heap.
+
+Longer image
+ The cold start copied only 16 pages of image (IMALEN $12 with the
+ two vector pages), so an image over 4096 bytes was cut short and
+ the start-up hung.  It now copies 18 pages, up to the Tube
+ relocation table at $B800.

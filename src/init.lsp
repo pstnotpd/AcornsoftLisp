@@ -50,6 +50,27 @@
    (until (minusp (setq s (difference s 1))))
    (princ blank)))
 
+(defun append (a b)
+  (cond ((atom a) b)
+        (t (cons (car a) (append (cdr a) b)))))
+
+; ~x reads as (quasiquote x): qq_ turns the template into code
+; that builds it, which is then evaluated where ~ was used
+(defun qq_ (x_)
+  (cond
+    ((atom x_) (list (quote quote) x_))
+    ((eq (car x_) (quote unquote)) (cadr x_))
+    ((and (not (atom (car x_))) (eq (caar x_) (quote unquote-splicing)))
+     (list (quote append) (cadr (car x_)) (qq_ (cdr x_))))
+    (t (list (quote cons) (qq_ (car x_)) (qq_ (cdr x_))))))
+
+(defun quasiquote x_ (eval (qq_ (car x_))))
+
+; (defmacro name l body): l is bound to the unevaluated arguments,
+; and the value of body is evaluated in place of the call
+(setq defmacro
+  '(lambda x_ (set (car x_) (cons (quote macro) (cdr x_))) (car x_)))
+
 (save 'image)
 
 (* 'exit)

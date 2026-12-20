@@ -254,7 +254,7 @@ FTOUT
     jmp INCHP
 
 ESCFT
-    ldy #6
+    ldy #8                                         ; Escape , ~ and ! too
     jsr TERMQ
     bne FTOUT
     pha                                            ; Save character

@@ -31,7 +31,8 @@ LISP
 
 	VECABS	=	>VECVAL
 	IMABS	=	>IMAVAL
-	IMALEN	=	$12	; No. of pages to copy
+	IMALEN	=	$14	; No. of pages to copy: vectors and
+				; image, up to the Tube relocation table
 	ROMTOB	=	$C000
 	RELTAB	=	$B800	; Table of addresses to be changed
 

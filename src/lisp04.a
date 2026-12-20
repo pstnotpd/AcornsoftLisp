@@ -92,15 +92,34 @@ FUN
     lda (ARG),y
     beq EVARTS                                     ; Char atom
     bpl ENT
-    iny                                            ; Lambda?
+    iny                                            ; Lambda or macro?
     lda (ARG),y
-    cmp #<s_LAMBDA
-    bne EVARTS
+    tax
     iny
     lda (ARG),y
-    cmp LAMVAL
-    bne EVARTS
+    cmp LAMVAL                                     ; Both in the first
+    bne EVARTS                                     ; page of the image
+    cpx #<s_LAMBDA
+    bne NOTLAM
     jmp LAMOK
+
+NOTLAM
+    cpx #<s_MACRO
+    bne EVARTS
+
+    ; **** (MACRO L body): L is bound to the unevaluated
+    ; arguments, the body's value is the expansion, which
+    ; is then evaluated after L has been unbound
+MACOK
+    pla
+    pla
+    jsr MACEX                                      ; Expansion in ARG
+    jsr EVALU                                      ; Evaluate it
+    jmp POP                                        ; Pop EVLIST's frame
+
+MACEX
+    jsr STACK                                      ; Own frame, so POP
+    jmp LAMOK2                                     ; returns to MACOK
 
 ENT
     tay                                            ; Probably entry
@@ -198,6 +217,7 @@ GOSUB
 LAMOK
     pla
     pla
+LAMOK2
     ldy #4
     lda (ARG),y
     beq LAMERR                                     ; No parms or body

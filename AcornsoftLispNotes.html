@@ -287,6 +287,12 @@
     <p>Fsubrs are assembler functions that are called with a list of
       their unevaluated arguments in WSA.  They are used to implement
       the built-in control structures such as "cond" and "loop".</p>
+    <p>From version 5.10 there is a fifth kind, the macro: a list
+      whose car is MACRO and whose single argument symbol, as in a
+      fexpr, is bound to the unevaluated arguments.  The value of the
+      body is an expansion, which is evaluated in place of the call
+      once the argument symbol has been unbound (see Eval below).
+      DEFMACRO, defined in init.lsp like DEFUN, builds one.</p>
       
       
     <h2>Eval</h2>
@@ -363,6 +369,39 @@
     
     <p>Whichever kind of function was called, it ends by jumping to POP
       which pops the stack frame and returns from EVALU.</p>
+
+    <p>A macro (version 5.10 on) is found by FUN in the same way as
+      a lambda expression: a list whose car is MACRO.  Both symbols
+      are in the first page of the image, so FUN compares the high
+      byte of the car once and then the low byte with each.  For a
+      macro, MACOK drops FUN's return address, as for a lambda, and
+      calls MACEX.  MACEX calls STACK to push a second frame, whose
+      saved return address leads back into MACOK, and then joins the
+      lambda code after its own return-address drop (LAMOK2).  The
+      single argument symbol is bound as for a fexpr, the body is
+      evaluated, and the jump to POP at the end pops the second frame,
+      undoing the binding and returning to MACOK with the expansion in
+      ARG.  MACOK then calls EVALU on the expansion, in the first
+      frame, and jumps to POP to pop that frame and return from the
+      original EVALU.  Because the binding is undone before the
+      expansion is evaluated, the expansion cannot see the macro's
+      argument symbol.  The expansion is not saved, so the macro is
+      expanded every time the call is evaluated.</p>
+
+    <h3>Reading</h3>
+
+    <p>The reader recognises a few characters at the start of an
+      item.  A semicolon skips to the next carriage return (5.10 on).
+      A quote reads the next item X and returns (QUOTE X); from 5.10,
+      ~, , and ,@ do the same with QUASIQUOTE, UNQUOTE and
+      UNQUOTE-SPLICING.  For a comma the reader reads one more
+      character and, if it is not @, puts it back with PUTBCK.  The
+      list is built at ODDAT using the low byte of the symbol in X and
+      the high byte of the first page of the image (QUOVAL), which is
+      why these symbols must stay in that page.  The table TERMS lists
+      the characters that end an atom; comma and tilde were added to
+      it, and the printer escapes them with !.  QUASIQUOTE itself, and
+      APPEND, are defined in LISP in init.lsp.</p>
       
     <h2>Garbage collection</h2>
 
@@ -499,6 +538,15 @@
       definitions of defun and a few other functions, and saving an
       image.  That image is then written to the ROM in place of the
       assembler-coded image.</p>
+
+    <p>At a cold start the vector table and the image are copied from
+      the ROM to RAM as whole pages, IMALEN pages starting at the
+      vector table (0xa400).  Before version 5.10 this was 0x12 pages,
+      so an image could be at most 4096 bytes (0xa600 to 0xb5ff); a
+      longer one was cut short and the start-up hung in UNREL.  From
+      5.10 it is 0x14 pages, so the image can be up to 4608 bytes and
+      reach the Tube relocation table at 0xb800.  The 5.10 image is
+      4578 bytes.</p>
       
     <h2>The Tube</h2>
 

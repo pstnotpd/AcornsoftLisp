@@ -68,6 +68,7 @@ INCB
 TERMS
     !text "). ("
     !byte $0d, $0a
+    !text ",~"                                     ; End atoms (read macros)
     !text "!'"
 	
     ; **** CAR/CDR table
