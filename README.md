@@ -8,7 +8,7 @@ Files related to Acornsoft Lisp
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds four sample applications (macros, FILTER, LET and SHAPES) to chapter 23 of the book.
   - [doc/LISP510BOOK.ssd](doc/LISP510BOOK.ssd) is a DFS disc image containing:
-    - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`);
+    - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS` and `SHAPES`;
     - `LISP510`, the generated LISP 5.10 ROM image.
 
@@ -58,7 +58,7 @@ LISP reads the file as if it were being typed, and shows `Value is :` and the na
 (* 'EXEC! UTILS)
 ```
 
-`APPEND` is no longer in `UTILS`, because it is built into LISP 5.10. Other programs can be loaded on top of `UTILS`, and of each other.
+This `UTILS` differs from the one in the book; see [UTILS compared with the book](#utils-compared-with-the-book) below. Other programs can be loaded on top of `UTILS`, and of each other.
 
 Then try:
 
@@ -84,3 +84,27 @@ Then try:
 `*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS` and `SHAPES`.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
+
+### UTILS compared with the book
+
+The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a changed version of the file in Appendix B of the book and on the book's original disc. Programs that use `UTILS` work as before.
+
+- **`APPEND` is removed.** LISP 5.10 has `APPEND` built in, in its image, because quasiquote's `,@` needs it. The two versions do the same job, so loading `UTILS` no longer replaces it.
+- **`LAMBDAP`, `FLAMBDAP` and `MACROP` are new.** They tell what kind of function a value is:
+  - `(LAMBDAP x)` is T for a LAMBDA whose arguments are evaluated, such as one made by `DEFUN` with a parameter list;
+  - `(FLAMBDAP x)` is T for a LAMBDA with a single atom as its parameter (a Fexpr), whose arguments are not evaluated;
+  - `(MACROP x)` is T for a 5.10 macro.
+
+  `LAMBDAP` and `FLAMBDAP` come from an experimental `UTILS2`.
+- **`TRACE` works on every kind of function.** The book's `TRACE` always evaluated the arguments, so a traced Fexpr, Fsubr or macro was given the wrong arguments. Now:
+  - a Subr or LAMBDA is traced as before;
+  - for an Fsubr or Fexpr, the arguments are shown and passed on unevaluated;
+  - for a macro, the arguments are shown unevaluated and the value shown is the expansion, which is then evaluated as usual.
+
+  The new functions `TRACER` and `EXPANSION` do this work.
+- **`TRACE` and `UNTRACE` check what they are given:**
+  - Tracing a function twice used to lose its original definition for good. Now it gives `(name ALREADY-TRACED)` and changes nothing.
+  - Tracing something that isn't a function gives `(name NOT-A-FUNCTION)`.
+  - `UNTRACE` of a function that isn't traced used to set it to NIL. Now it gives `(name NOT-TRACED)`.
+
+[doc/OBLIST.md](doc/OBLIST.md) describes all of these.
