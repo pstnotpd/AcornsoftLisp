@@ -79,3 +79,12 @@ Shadow screen modes
  shadow mode ARETOP is now $80, e.g. 20K more heap in MODE 128 than in
  MODE 0.  The result of MODE now includes bit 7, so (MODE 128) returns
  128, as in 5.01; on a Model B the OS still gives the ordinary mode.
+
+Comments
+ The reader now skips from a semicolon to the end of the line, so
+ files can contain comments, e.g.
+   (DEFUN SQ (X) ; square
+     (TIMES X X))
+ A comment ends only at CR (as BBC files are written); a semicolon
+ inside an atom is still part of the atom.  Cost 13 bytes (based on the
+ LISP600 branch, without its LF check).

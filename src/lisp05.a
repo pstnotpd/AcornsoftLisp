@@ -65,6 +65,13 @@ NNL
 XYZ
     rts
 
+    ; **** Skip a comment: from ; to the end of the line
+SKIPCOM
+    jsr GTCHAR
+    cmp #$0d
+    bne SKIPCOM
+    beq NXCHAR                                     ; Always
+
 RSREAD
     ldx #0
     stx DEPTH
@@ -89,6 +96,8 @@ RPT
     beq NXCHAR
     cmp #' '
     beq NXCHAR
+    cmp #';'                                       ; Comment?
+    beq SKIPCOM
     cmp #'\''
     bne PARQU
     lda #<s_QUOTE                                  ; It's a quote
