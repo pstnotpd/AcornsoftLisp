@@ -10,6 +10,7 @@ Files related to Acornsoft Lisp
   - [doc/LISP510BOOK.ssd](doc/LISP510BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL` and `MACROS`;
+    - `SHAPES`, which draws circles and turns shapes, using sines held as whole numbers;
     - `LISP510`, the generated LISP 5.10 ROM image.
 
     See [Running LISP 5.10](#running-lisp-510) below.
@@ -78,6 +79,7 @@ Then try:
 | `FILTER` | addendum 23.14 | `(FILTER 'CA (OBLIST) 'PREFIX)` |
 | `LETFINL` | addendum 23.15 | `(LET ((X 1) (Y 2)) (PLUS X Y))` gives 3 |
 | `MACROS` | addendum 23.13 | `(PRIMES 30)`, `(TABLE 6)` |
+| `SHAPES` | — | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
 
 `*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL` and `MACROS`.
 
