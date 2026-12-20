@@ -1,0 +1,711 @@
+# LISP on the BBC Microcomputer: addendum for LISP 5.10
+
+## 23.13 New control structures with macros
+
+The control structures of Acornsoft LISP are `COND`, `LOOP`, `UNTIL`, `WHILE`, `AND`, `OR` and `PROGN`. They are built into the system, and a program written in LISP cannot add new ones by defining functions. The reason is that a function always has its arguments evaluated before it starts, while a control structure has to decide for itself which of its arguments are evaluated, and when. `COND` must not evaluate the actions of a clause whose condition is `NIL`, and `LOOP` must evaluate its arguments over and over again.
+
+LISP 5.10 adds the *macro*, which removes this limitation. A macro is defined much like a function, but it is handed its arguments unevaluated. Its job is not to compute an answer but to build an expression: LISP then evaluates that expression in place of the call. A macro therefore lets the programmer describe a new piece of notation in terms of the notation LISP already understands.
+
+This section develops a small collection of macros, kept on the disc in the file `MACROS`, and then uses them in two short programs. Along the way it introduces the three other facilities that make macros convenient: the read macros `~`, `,` and `,@`; the function `GENSYM`; and comments in program files. The complete file can be loaded with
+
+```lisp
+(* 'EXEC! MACROS)
+```
+
+### The read macros
+
+Most macros build expressions that look much like a piece of program with a few gaps filled in. Building such a list with `CONS` and `LIST` soon becomes tedious, so LISP 5.10 provides a shorthand, known as *quasiquote*. In LISP 5.10 a quasiquoted expression is introduced by the character `~`, since the BBC Microcomputer's keyboard has no backquote character. (In mode 7 the `~` appears on the screen as `÷`.)
+
+An expression preceded by `~` is treated like a quoted one, except that any part of it preceded by a comma is evaluated and its value put in its place. A part preceded by `,@` must evaluate to a list, and the members of that list are put in its place. Thus, if `B` has the value `2` and `C` the value `(X Y)`,
+
+```lisp
+~(A ,B ,@C)
+```
+
+has the value `(A 2 X Y)`, while `'(A B C)` would simply give `(A B C)`.
+
+The characters `~`, `,` and `,@` are *read macros*: the reader turns them into ordinary LISP lists as it reads. This can be seen by quoting such an expression:
+
+```lisp
+'~(A ,B ,@C)
+```
+
+gives
+
+```lisp
+(QUASIQUOTE (A (UNQUOTE B) (UNQUOTE-SPLICING C)))
+```
+
+in just the same way as `'X` is read as `(QUOTE X)`. `QUASIQUOTE` is defined in LISP, as part of the system, and it does the work of filling in the gaps. Because `,` now has this special meaning, an identifier containing a comma has to be written with a `!` before the comma, as with brackets and spaces.
+
+### WHEN and UNLESS
+
+`COND` is very general, but a great many uses of it are of one of two simple forms: "if this is true do these things", and "unless this is true do these things". The macros `WHEN` and `UNLESS` provide these directly:
+
+```lisp
+(DEFMACRO WHEN L
+   ~(COND (,(CAR L) ,@(CDR L))))
+
+(DEFMACRO UNLESS L
+   ~(COND (,(CAR L) NIL) (T ,@(CDR L))))
+```
+
+`DEFMACRO` is used in the same way as `DEFUN`. Here the parameter is the single identifier `L`, and so, as with a function defined with a single identifier as its parameter, `L` is bound to the whole list of arguments. The difference is that for a macro the arguments are not evaluated, so `L` is bound to the expressions exactly as they were written in the call. When
+
+```lisp
+(WHEN (ATOM 'X) (PRINT 'X) 'ATOM)
+```
+
+is evaluated, `L` is bound to `((ATOM (QUOTE X)) (PRINT (QUOTE X)) (QUOTE ATOM))`. The body of `WHEN` uses `CAR` and `CDR` to separate the condition from the actions, and builds the expression
+
+```lisp
+(COND ((ATOM (QUOTE X)) (PRINT (QUOTE X)) (QUOTE ATOM)))
+```
+
+LISP then evaluates this, printing `X` and returning `ATOM`. Similarly `(UNLESS (ATOM 'X) 'LIST)` builds a `COND` whose first clause is chosen, and so returns `NIL`.
+
+### Looking at expansions
+
+The expression a macro builds is called its *expansion*. When developing macros it is very useful to be able to see an expansion without evaluating it. A macro is stored as a list starting with the identifier `MACRO`, as a function is stored as a list starting with `LAMBDA`:
+
+```lisp
+WHEN
+```
+
+gives
+
+```lisp
+(MACRO L (QUASIQUOTE (COND ((UNQUOTE (CAR L)) (UNQUOTE-SPLICING (CDR L))))))
+```
+
+If `MACRO` is replaced by `LAMBDA`, the result is a function that builds the expansion but does not evaluate it. `EXPAND` does just this:
+
+```lisp
+(DEFUN EXPAND (X (D))
+   (SETQ D (CONS 'LAMBDA (CDR (EVAL (CAR X)))))
+   (COND
+      ((ATOM (CADR D)) (EVAL (CONS D (CDR X))))
+      (T (APPLY D (CDR X)))))
+```
+
+The argument to `EXPAND` is a quoted macro call. If the macro has a single identifier as its parameter, the new function is applied directly to the arguments of the call, which it receives unevaluated, just as the macro would. Otherwise `APPLY` is used, because `APPLY` hands its arguments over without evaluating them. So
+
+```lisp
+(EXPAND '(WHEN (ATOM X) (PRINT X) 'ATOM))
+```
+
+gives
+
+```lisp
+(COND ((ATOM X) (PRINT X) (QUOTE ATOM)))
+```
+
+`EXPAND` is the macro writer's equivalent of trying a function out at the keyboard, and it will be used for each of the macros that follow.
+
+### PUSH: a macro with a parameter list
+
+Lists are often used as stacks, with new items added to the front. This needs an expression of the form `(SETQ STACK (CONS item STACK))`, and the macro `PUSH` shortens it to `(PUSH item STACK)`:
+
+```lisp
+(DEFMACRO PUSH (ITEM PLACE)
+   ~(SETQ ,PLACE (CONS ,ITEM ,PLACE)))
+```
+
+This time the macro has a parameter list, just like an ordinary function. Each parameter is bound to one argument, but again the argument is not evaluated. After `(SETQ STACK NIL)`,
+
+```lisp
+(PUSH 'A STACK)
+(PUSH 'B STACK)
+```
+
+return `(A)` and then `(B A)`, and
+
+```lisp
+(EXPAND '(PUSH 'C STACK))
+```
+
+shows what is happening:
+
+```lisp
+(SETQ STACK (CONS (QUOTE C) STACK))
+```
+
+`PUSH` could not have been written as a function. A function would be handed the *value* of `STACK`, a list, and would have no way of finding out which variable to change. The macro is handed the identifier `STACK` itself, and can build a `SETQ` that assigns to it.
+
+### SWAP, and the need for GENSYM
+
+The next macro exchanges the values of two variables. A first attempt might be
+
+```lisp
+(DEFMACRO BADSWAP (A B)
+   ~((LAMBDA (TEMP) (SETQ ,A ,B) (SETQ ,B TEMP)) ,A))
+```
+
+The expansion uses a `LAMBDA` expression to make a local variable `TEMP`, which holds the first value while the second is copied over it. A `LAMBDA` expression can be used as the function in a call, and its parameters are bound to the values of the arguments, so `((LAMBDA (A B) (LIST B A)) 1 2)` gives `(2 1)`. After `(SETQ X 1)` and `(SETQ Y 2)`, `(BADSWAP X Y)` does indeed leave `X` as `2` and `Y` as `1`.
+
+But now try
+
+```lisp
+(SETQ TEMP 3)
+(BADSWAP TEMP X)
+(LIST TEMP X)
+```
+
+The result is `(3 2)`: nothing has been swapped. The expansion is
+
+```lisp
+((LAMBDA (TEMP) (SETQ TEMP X) (SETQ X TEMP)) TEMP)
+```
+
+and inside it `TEMP` means the macro's private variable, not the user's. The first `SETQ` changes the private copy, the second copies it straight back to `X`, and when the `LAMBDA` finishes the user's `TEMP` reappears, unchanged. This problem is known as *variable capture*, and it can happen whenever an expansion introduces a variable of its own: sooner or later some program will happen to use the same name.
+
+The cure is to use a name that no program can be using. The function `GENSYM` provides one: each call returns a new identifier, `G0001`, then `G0002` and so on, skipping any name that already has a value or properties. The correct `SWAP` asks `GENSYM` for a name each time it is expanded:
+
+```lisp
+(DEFMACRO SWAP (A B (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,G) (SETQ ,A ,B) (SETQ ,B ,G)) ,A))
+```
+
+The parameter written `(G)` is an optional one, defaulting to `NIL`. It is never supplied by the caller and serves only as a local variable of the macro, the same trick that `REVERSE` and `SPRINT` use. Now
+
+```lisp
+(EXPAND '(SWAP X Y))
+```
+
+gives an expansion such as
+
+```lisp
+((LAMBDA (G0002) (SETQ X Y) (SETQ Y G0002)) X)
+```
+
+and `(SWAP TEMP X)` works as it should, leaving `TEMP` and `X` exchanged. The exact name will depend on how many times `GENSYM` has been called before.
+
+### FOR: counting loops
+
+The final macro provides a counting loop of the kind found in BASIC:
+
+```lisp
+(FOR (I 1 10) (PRINT I))
+```
+
+should print the numbers 1 to 10. The variable, the starting value and the final value are grouped in a list, so that the actions that follow can be of any number. The macro therefore takes its arguments as a single list, and leaves most of the work to a function:
+
+```lisp
+(DEFMACRO FOR L
+   (FOR-EXPANSION (CAAR L) (CADAR L) (CADDR (CAR L))
+      (CDR L)))
+
+(DEFUN FOR-EXPANSION (V FROM TO BODY (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,V ,G)
+        (LOOP
+           (UNTIL (GREATERP ,V ,G))
+           ,@BODY
+           (SETQ ,V (ADD1 ,V))))
+     ,FROM ,TO))
+```
+
+There is nothing special about `FOR-EXPANSION`: it is an ordinary function that happens to return a piece of program. Splitting a macro like this is often useful, since the function can be tested on its own, and it keeps the macro itself short. (`(CADDR (CAR L))` is needed here because LISP provides combinations of `CAR` and `CDR` only up to three levels deep.)
+
+The expansion is clearest when prettyprinted:
+
+```lisp
+(SPRINT (EXPAND '(FOR (I 1 3) (PRINT I))))
+```
+
+prints
+
+```lisp
+((LAMBDA
+   (I G0001)
+   (LOOP
+      (UNTIL
+         (GREATERP I G0001))
+      (PRINT I)
+      (SETQ I (ADD1 I))))
+   1
+   3)
+```
+
+The `LAMBDA` makes the loop variable local, so a `FOR` loop does not disturb any other variable called `I`. The final value is stored in a second variable, named by `GENSYM`, so that it is evaluated only once, however many times the loop goes round. Without `GENSYM` it would be tempting to call this variable `LIMIT`, and then a loop such as
+
+```lisp
+(SETQ LIMIT 5)
+(FOR (K 1 (TIMES 2 LIMIT)) (PRINC K BLANK))
+```
+
+would go wrong, since any use of `LIMIT` inside the loop would see the macro's variable instead of the user's. With `GENSYM` it prints `1 2 3 4 5 6 7 8 9 10` as intended. When the loop finishes, `UNTIL` returns the value of its condition, so a `FOR` loop has the value `T`.
+
+### Using the new control structures
+
+With these macros available, many programs can be written more directly. The first example finds all the prime numbers up to a given limit, testing each number against the primes found so far:
+
+```lisp
+(DEFUN DIVIDES-ANY (N L) (COND
+   ((NULL L) NIL)
+   ((ZEROP (REMAINDER N (CAR L))) T)
+   (T (DIVIDES-ANY N (CDR L)))))
+
+(DEFUN PRIMES (N (FOUND))
+   (FOR (I 2 N)
+      (UNLESS (DIVIDES-ANY I FOUND)
+         (PUSH I FOUND)))
+   FOUND)
+```
+
+`(PRIMES 30)` gives `(29 23 19 17 13 11 7 5 3 2)`. Since `PUSH` adds to the front of the list, the largest prime comes first.
+
+The second example prints a multiplication table, with one `FOR` loop inside another and `WHEN` used to line the columns up:
+
+```lisp
+(DEFUN TABLE (N)
+   (FOR (I 1 N)
+      (FOR (J 1 N)
+         (WHEN (LESSP (TIMES I J) 10) (PRINC BLANK))
+         (PRINC BLANK (TIMES I J)))
+      (PRINT)))
+```
+
+`(TABLE 6)` prints
+
+```
+  1  2  3  4  5  6
+  2  4  6  8 10 12
+  3  6  9 12 15 18
+  4  8 12 16 20 24
+  5 10 15 20 25 30
+  6 12 18 24 30 36
+```
+
+Each of the two loops has its own variable for its final value, generated by `GENSYM`, so the inner loop cannot interfere with the outer one.
+
+### Points to remember
+
+Macros are a powerful tool, but they differ from functions in several ways which it is as well to keep in mind.
+
+- A macro is expanded every time a call to it is evaluated. The `FOR` loop in `TABLE` is expanded afresh each time the outer loop goes round. For most programs this does not matter, but in a loop where speed is important it may be better to write out the expansion by hand.
+- A macro must be defined before any call to it is evaluated. It can, however, be defined after a function that uses it, since the call is only expanded when the function runs.
+- A macro is not a function, and cannot be handed to `APPLY`, `MAP` or `MAPC`.
+- The expansion is evaluated after the macro's own parameters have been unbound. This is why the user's variable called `L` in `(WHEN L …)` causes no confusion with the parameter `L` of `WHEN`. Variables that the expansion itself introduces, as in `SWAP` and `FOR`, are a different matter, and should be named by `GENSYM`.
+- An identifier made by `GENSYM` is an ordinary identifier, and it can be typed in like any other. `GENSYM` only guarantees that the name was not in use at the moment it was generated.
+
+### Comments in program files
+
+The file `MACROS` on the disc contains the definitions above, together with lines such as
+
+```lisp
+; (PUSH item variable) adds item to the front of a list
+```
+
+In LISP 5.10 a semicolon starts a *comment*: the reader ignores it and everything after it up to the end of the line. Comments are not kept in memory, so they cost nothing once a file has been read in, and they make program files much easier to understand when they are looked at later. A semicolon inside an identifier, as in `A;B`, is an ordinary character, and `!;` can be used to put one at the start of an identifier.
+
+### Suggestions for further work
+
+- Write a macro `POP`, so that `(POP STACK)` removes the first item from the list in `STACK` and returns it. It will need a variable of its own, named with `GENSYM`, to hold the item while `STACK` is changed.
+- Write a macro `DOLIST`, so that `(DOLIST (X '(A B C)) (PRINT X))` evaluates its actions once for each member of a list, with `X` bound to each member in turn.
+- Extend `FOR` to accept an optional step, as in `(FOR (I 10 1 -1) (PRINT I))`, counting downwards when the step is negative.
+- Rewrite some of the programs in the earlier sections of this chapter using `WHEN`, `UNLESS`, `PUSH` and `FOR`, and compare the results.
+
+### The complete listing
+
+```lisp
+; MACROS - new control structures for LISP 5.10
+; Needs LISP 5.10: macros, ~ , ,@ and comments
+
+; EXPAND shows the expression a macro call builds
+(DEFUN EXPAND (X (D))
+   (SETQ D (CONS 'LAMBDA (CDR (EVAL (CAR X)))))
+   (COND
+      ((ATOM (CADR D)) (EVAL (CONS D (CDR X))))
+      (T (APPLY D (CDR X)))))
+
+; (WHEN test action ...) and (UNLESS test action ...)
+(DEFMACRO WHEN L
+   ~(COND (,(CAR L) ,@(CDR L))))
+
+(DEFMACRO UNLESS L
+   ~(COND (,(CAR L) NIL) (T ,@(CDR L))))
+
+; (PUSH item variable) adds item to the front of a list
+(DEFMACRO PUSH (ITEM PLACE)
+   ~(SETQ ,PLACE (CONS ,ITEM ,PLACE)))
+
+; (SWAP a b) exchanges the values of two variables
+(DEFMACRO SWAP (A B (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,G) (SETQ ,A ,B) (SETQ ,B ,G)) ,A))
+
+; (FOR (var from to) action ...) counts var from to
+(DEFMACRO FOR L
+   (FOR-EXPANSION (CAAR L) (CADAR L) (CADDR (CAR L))
+      (CDR L)))
+
+(DEFUN FOR-EXPANSION (V FROM TO BODY (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,V ,G)
+        (LOOP
+           (UNTIL (GREATERP ,V ,G))
+           ,@BODY
+           (SETQ ,V (ADD1 ,V))))
+     ,FROM ,TO))
+
+; Using them: prime numbers and a times table
+(DEFUN DIVIDES-ANY (N L) (COND
+   ((NULL L) NIL)
+   ((ZEROP (REMAINDER N (CAR L))) T)
+   (T (DIVIDES-ANY N (CDR L)))))
+
+(DEFUN PRIMES (N (FOUND))
+   (FOR (I 2 N)
+      (UNLESS (DIVIDES-ANY I FOUND)
+         (PUSH I FOUND)))
+   FOUND)
+
+(DEFUN TABLE (N)
+   (FOR (I 1 N)
+      (FOR (J 1 N)
+         (WHEN (LESSP (TIMES I J) 10) (PRINC BLANK))
+         (PRINC BLANK (TIMES I J)))
+      (PRINT)))
+```
+
+## 23.14 Searching for names: FILTER
+
+`(OBLIST)` lists every name that LISP knows about. Once some programs have been loaded this can run to well over a hundred names, and it is often more useful to ask a narrower question: which names begin with `CA`, which contain `AD`, which end in `RP`? This section develops a function `FILTER` which answers such questions:
+
+```lisp
+(FILTER 'CA '(CAR CDR CAAR CONS CADR) 'PREFIX)
+```
+
+should give `(CAR CAAR CADR)`, the members of the list whose names start with `CA`. The final argument, `PREFIX`, `INFIX` or `SUFFIX`, says whether the pattern must come at the start of a name, anywhere in it, or at its end. The definitions are in the file `FILTER` on the disc, and can be loaded with
+
+```lisp
+(* 'EXEC! FILTER)
+```
+
+### Names as lists of characters
+
+LISP cannot look inside an identifier directly, but `EXPLODE` turns its name into a list of characters, so that `(EXPLODE 'CADR)` is `(C A D R)`. Each question about names then becomes a question about lists of characters. The simplest is whether one list starts with another:
+
+```lisp
+(DEFUN MATCH-PREFIX (L1 L2)
+  (COND
+    ((NULL L2) T)
+    ((NULL L1) NIL)
+    ((EQ (CAR L1) (CAR L2))
+     (MATCH-PREFIX (CDR L1) (CDR L2)))
+    (T NIL)))
+```
+
+`MATCH-PREFIX` returns `T` if `L2` is the start of `L1`. It works along both lists together. If it reaches the end of `L2` every character has matched, and the answer is `T`; if it reaches the end of `L1` first, or finds two characters that differ, the answer is `NIL`. Thus
+
+```lisp
+(MATCH-PREFIX '(C A R) '(C A))
+```
+
+gives `T`, but `(MATCH-PREFIX '(C A) '(C A R))` gives `NIL`. Note that the characters are compared with `EQ`, which is correct here because each character is an identifier, and there is only one identifier with any given name.
+
+A pattern that may come anywhere in a name is found by trying it as a prefix at each position in turn:
+
+```lisp
+(DEFUN MATCH-INFIX (L1 L2)
+  (COND
+    ((NULL L2) NIL)
+    ((MATCH-PREFIX L2 L1) T)
+    (T (MATCH-INFIX L1 (CDR L2)))))
+```
+
+Here `L1` is the pattern and `L2` the name, so `(MATCH-INFIX '(A D) '(C A D R))` gives `T`. Care is needed, because this is the opposite way round to `MATCH-PREFIX`, which takes the name first. Mixing conventions like this is an easy way to introduce errors, and it would be better style to choose one order and keep to it. It has been left as it is here so that the listings match the file on the disc.
+
+A pattern at the end of a name is found in a similar way. Each tail of the name, `(C A D R)`, `(A D R)`, `(D R)` and so on, is compared with the whole pattern:
+
+```lisp
+(DEFUN MATCH-SUFFIX (L1 L2)
+  (COND
+    ((NULL L2) NIL)
+    ((EQUAL-LISTS L1 L2) T)
+    (T (MATCH-SUFFIX L1 (CDR L2)))))
+
+(DEFUN EQUAL-LISTS (A B)
+  (COND
+    ((AND (NULL A) (NULL B)) T)
+    ((OR (NULL A) (NULL B)) NIL)
+    ((EQ (CAR A) (CAR B))
+     (EQUAL-LISTS (CDR A) (CDR B)))
+    (T NIL)))
+```
+
+`EQUAL-LISTS` is a simple version of `EQUAL` from Appendix B. It is enough for lists of characters, since it compares their members with `EQ`, and having it here means that `FILTER` does not depend on any other file being loaded. `(MATCH-SUFFIX '(D R) '(C A D R))` gives `T`, and `(EQUAL-LISTS '(A B) '(A B C))` gives `NIL`.
+
+### Filtering a list
+
+The function that does the real work goes through a list of names and keeps those that match. A first version, which can only handle prefixes, is
+
+```lisp
+(DEFUN FILTER-AUX (L PREFIX-CHARS)
+  (COND
+    ((NULL L) NIL)
+    ((MATCH-PREFIX (EXPLODE (CAR L)) PREFIX-CHARS)
+       (CONS (CAR L) (FILTER-AUX (CDR L) PREFIX-CHARS)))
+    (T (FILTER-AUX (CDR L) PREFIX-CHARS))))
+```
+
+This has the shape of many list-processing functions: an empty list gives an empty result; a name that matches is kept and the rest of the list is filtered; and a name that does not match is simply skipped. Extending it to the other two kinds of match means adding a parameter, `CHOICE`, and one clause for each kind:
+
+```lisp
+(DEFUN FILTER-AUX (L PAT CHOICE)
+  (COND
+    ((NULL L) NIL)
+    ((AND (EQ CHOICE 'PREFIX)
+          (MATCH-PREFIX (EXPLODE (CAR L)) PAT))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    ((AND (EQ CHOICE 'INFIX)
+          (MATCH-INFIX PAT (EXPLODE (CAR L))))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    ((AND (EQ CHOICE 'SUFFIX)
+          (MATCH-SUFFIX PAT (EXPLODE (CAR L))))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    (T (FILTER-AUX (CDR L) PAT CHOICE))))
+```
+
+The file on the disc contains both versions, one after the other, as a record of how the program was developed. When the file is read the second `DEFUN` simply gives `FILTER-AUX` a new value, replacing the first, so only the second version is ever used.
+
+Finally, `FILTER` itself explodes the pattern, once, and hands over to `FILTER-AUX`:
+
+```lisp
+(DEFUN FILTER (PATTERN SYMBOLS TYPE)
+  (FILTER-AUX SYMBOLS (EXPLODE PATTERN) TYPE))
+```
+
+Now
+
+```lisp
+(FILTER 'CA '(CAR CDR CAAR CONS CADR) 'PREFIX)
+(FILTER 'AD '(CAR CDR CADR LOAD) 'INFIX)
+(FILTER 'DR '(CAR CDR CADR CDDR) 'SUFFIX)
+```
+
+give `(CAR CAAR CADR)`, `(CADR LOAD)` and `(CDR CADR CDDR)`. If the last argument is none of the three expected words, no clause can match, and the result is `NIL`.
+
+### Searching the whole system
+
+The most useful list to search is the one returned by `OBLIST`. In LISP 5.10, with `FILTER` loaded,
+
+```lisp
+(FILTER 'CA (OBLIST) 'PREFIX)
+```
+
+gives
+
+```lisp
+(CALL CADDR CADAR CAADR CAAAR CADR CAAR CAR)
+```
+
+and `(FILTER 'RP (OBLIST) 'SUFFIX)` finds the type-testing functions `(FSUBRP CHARP GREATERP SUBRP NUMBERP)`.
+
+These searches are not quick. On a BBC Model B each takes about half a minute, as `(RESET)` and `(TIME)` show. `GCTIME` shows that very little of this is garbage collection. Most of the time goes in exploding every name in the system into a fresh list of characters, and in working through those lists one character at a time.
+
+### Suggestions for further work
+
+- The three main clauses of `FILTER-AUX` are almost identical. Rewrite it so that the kind of match is decided once, and a single clause does the filtering.
+- Make the searches faster by checking the first character of each name with `ORDINAL` before exploding it. This only helps for prefixes, but those are the commonest question.
+- Allow a pattern to contain the character `?`, matching any single character, so that `(FILTER 'C?R (OBLIST) 'PREFIX)` finds `CAR`, `CDR` and the names that start with them.
+
+### The complete listing
+
+The file `FILTER` contains the definitions exactly as given above:
+
+```lisp
+(DEFUN MATCH-PREFIX (L1 L2)
+  (COND
+    ((NULL L2) T)
+    ((NULL L1) NIL)
+    ((EQ (CAR L1) (CAR L2))
+     (MATCH-PREFIX (CDR L1) (CDR L2)))
+    (T NIL)))
+
+(DEFUN MATCH-INFIX (L1 L2)
+  (COND
+    ((NULL L2) NIL)
+    ((MATCH-PREFIX L2 L1) T)
+    (T (MATCH-INFIX L1 (CDR L2)))))
+
+(DEFUN MATCH-SUFFIX (L1 L2)
+  (COND
+    ((NULL L2) NIL)
+    ((EQUAL-LISTS L1 L2) T)
+    (T (MATCH-SUFFIX L1 (CDR L2)))))
+
+(DEFUN EQUAL-LISTS (A B)
+  (COND
+    ((AND (NULL A) (NULL B)) T)
+    ((OR (NULL A) (NULL B)) NIL)
+    ((EQ (CAR A) (CAR B))
+     (EQUAL-LISTS (CDR A) (CDR B)))
+    (T NIL)))
+
+
+(DEFUN FILTER-AUX (L PREFIX-CHARS)
+  (COND
+    ((NULL L) NIL)
+    ((MATCH-PREFIX (EXPLODE (CAR L)) PREFIX-CHARS)
+       (CONS (CAR L) (FILTER-AUX (CDR L) PREFIX-CHARS)))
+    (T (FILTER-AUX (CDR L) PREFIX-CHARS))))
+
+(DEFUN FILTER-AUX (L PAT CHOICE)
+  (COND
+    ((NULL L) NIL)
+    ((AND (EQ CHOICE 'PREFIX)
+          (MATCH-PREFIX (EXPLODE (CAR L)) PAT))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    ((AND (EQ CHOICE 'INFIX)
+          (MATCH-INFIX PAT (EXPLODE (CAR L))))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    ((AND (EQ CHOICE 'SUFFIX)
+          (MATCH-SUFFIX PAT (EXPLODE (CAR L))))
+     (CONS (CAR L) (FILTER-AUX (CDR L) PAT CHOICE)))
+    (T (FILTER-AUX (CDR L) PAT CHOICE))))
+
+(DEFUN FILTER (PATTERN SYMBOLS TYPE)
+  (FILTER-AUX SYMBOLS (EXPLODE PATTERN) TYPE))
+```
+
+## 23.15 Local variables: LET
+
+There are two ways for a LISP program to give itself local variables. One is the trick used by `REVERSE` and `SPRINT`, of adding optional parameters such as `(W)` that no caller ever supplies. The other is to call a `LAMBDA` expression directly:
+
+```lisp
+((LAMBDA (X Y) (PLUS X Y)) 1 2)
+```
+
+binds `X` to `1` and `Y` to `2` while `(PLUS X Y)` is evaluated, and gives `3`. This works, but it is awkward to read, because each variable is written a long way from its value. Most LISP systems provide `LET`, which says the same thing more clearly:
+
+```lisp
+(LET ((X 1) (Y 2)) (PLUS X Y))
+```
+
+The first argument of `LET` is a list of *bindings*, each a variable followed by an expression giving its initial value, and the remaining arguments are the expressions to be evaluated with those variables in force. This section shows how `LET` can be added to Acornsoft LISP, first as a function and then, more simply, as a macro. The function version is in the file `LETFINL` on the disc, which can be loaded with
+
+```lisp
+(* 'EXEC! LETFINL)
+```
+
+### Taking the bindings apart
+
+Since a `LET` is just another way of writing a `LAMBDA` call, the first job is to separate the variables from the value expressions. Two short functions do this:
+
+```lisp
+(DEFUN PROC-VARS (BINDS (VARS))
+   (COND
+      ((LISTP BINDS)
+         (PROC-VARS
+            (CDR BINDS)
+            (CONS (CAR (CAR BINDS)) VARS)))
+      (T VARS)))
+
+(DEFUN PROC-VALS (BINDS (VALS))
+   (COND
+      ((LISTP BINDS)
+         (PROC-VALS
+            (CDR BINDS)
+            (CONS (CADR (CAR BINDS)) VALS)))
+      (T VALS)))
+```
+
+Each goes down the list of bindings, collecting either the first or the second member of every binding in its optional parameter. Because each new item is added to the front of the collection, the results come out in reverse order:
+
+```lisp
+(PROC-VARS '((X 1) (Y 2)))
+(PROC-VALS '((X 1) (Y 2)))
+```
+
+give `(Y X)` and `(2 1)`. This does no harm, since both lists are reversed in the same way, so the first variable still lines up with the first value.
+
+### LET as a function
+
+`LET` must not have its arguments evaluated: its first argument is a list of bindings, not an expression, and its body has to be evaluated only once the variables are in place. It is therefore defined with a single identifier as its parameter, which is bound to the unevaluated arguments, as `DEFUN` itself is:
+
+```lisp
+(DEFUN LET SEXPR
+   (EVAL
+      (CONS
+         (CONS
+            'LAMBDA
+            (CONS
+               (PROC-VARS (CAR SEXPR))
+               (LIST (CONS 'PROGN (CDR SEXPR)))))
+         (PROC-VALS (CAR SEXPR)))))
+```
+
+For `(LET ((X 1) (Y 2)) (PLUS X Y))`, `SEXPR` is bound to `(((X 1) (Y 2)) (PLUS X Y))`. The nested `CONS`es build
+
+```lisp
+((LAMBDA (Y X) (PROGN (PLUS X Y))) 2 1)
+```
+
+and `EVAL` then evaluates it, giving `3`. The body is wrapped in a `PROGN`, so that a `LET` can contain several expressions, of which the last gives the value. (A `LAMBDA` expression can itself contain several expressions, so the `PROGN` is not strictly needed.)
+
+Some properties of this `LET` follow directly from the way it works:
+
+- **The values are all evaluated before any variable is bound.** After `(SETQ X 10)`,
+
+  ```lisp
+  (LET ((X 1) (Y X)) (PRINT X Y) (LIST X Y))
+  ```
+
+  prints `110` and gives `(1 10)`: `Y` was given the outer value of `X`, not the new one.
+- **The variables are restored afterwards.** `X` is still `10` once the `LET` has finished.
+- **There need be no bindings at all.** `(LET () 5)` gives `5`.
+
+### A hidden problem
+
+There is one case where this `LET` goes wrong. Try
+
+```lisp
+(SETQ SEXPR 'MINE)
+(LET ((Y SEXPR)) Y)
+```
+
+The answer should be `MINE`, but it is `(((Y SEXPR)) Y)`, the argument list of `LET` itself. The value expressions, and the body, are evaluated by the `EVAL` inside `LET`, at a time when `LET`'s own parameter `SEXPR` is bound. Any use of a variable called `SEXPR` in a `LET` therefore sees the wrong value. This is the same kind of variable capture that affected `BADSWAP` in section 23.13. With a function, the only defence is to give the parameter a name that nobody is likely to use. The definitions of `DEFUN` and `DEFMACRO` in LISP 5.10 use `X_` for this reason.
+
+### LET as a macro
+
+In LISP 5.10 there is a better solution. A macro builds an expression which is evaluated *after* the macro's own parameter has been unbound, so it cannot capture anything. Using quasiquote, and `MAPC` to pick out the variables and the values, the whole of `LET` fits on one line:
+
+```lisp
+(DEFMACRO LET2 L
+   ~((LAMBDA ,(MAPC CAR (CAR L)) ,@(CDR L)) ,@(MAPC CADR (CAR L))))
+```
+
+It is called `LET2` here so that it can be compared with the function version, but once tested it could equally well be called `LET`. Using `EXPAND` from section 23.13,
+
+```lisp
+(EXPAND '(LET2 ((X 1) (Y 2)) (PLUS X Y)))
+```
+
+gives
+
+```lisp
+((LAMBDA (X Y) (PLUS X Y)) 1 2)
+```
+
+which is exactly the `LAMBDA` call that `LET` stands for, with the variables now in their original order. `(LET2 ((Y SEXPR)) Y)` gives `MINE` as it should, and even after `(SETQ L 'OURS)`, `(LET2 ((Y L)) Y)` gives `OURS`, though `L` is the name of the macro's own parameter. `LET2` behaves like `LET` in every other way: after `(SETQ X 10)`, `(LET2 ((X 1) (Y X)) (LIST X Y))` again gives `(1 10)`. `LET2` calls can also be nested:
+
+```lisp
+(LET2 ((A 1)) (LET2 ((B (ADD1 A))) (LIST A B)))
+```
+
+gives `(1 2)`.
+
+The macro is shorter than the function version, needs no helper functions, and cannot capture variables. Its only cost is the one that all macros share: it is expanded again every time it is evaluated.
+
+### The file LETFINL
+
+The file is called `LETFINAL` in the repository's `lispsrc` folder, and `LETFINL` on the disc, since DFS file names are limited to seven characters. It uses comments starting with `;`, including one at the end of a line, so it can be read only by LISP 5.10. Besides the definitions above it contains, commented out, an unfinished second version called `LET2`. That version collects the variables and the values in a single pass, and keeps its working list in a variable whose name comes from `GENSYM`. It is not needed now that `LET` can be written as a macro, and it shares its name with the macro version above, so it should be left commented out if both are to be used.
+
+### Suggestions for further work
+
+- Write a macro `LET*` in which each value can use the variables bound before it, so that `(LET* ((X 1) (Y X)) Y)` gives `1`. It can be built from nested `LET2`s, one for each binding.
+- Allow a binding to be just a variable, as in `(LET2 (X (Y 2)) …)`, with `X` starting as `NIL`.
+- Rewrite some of the functions from earlier chapters that use the `(W)` trick for local variables, using `LET2` instead, and compare the two styles.
