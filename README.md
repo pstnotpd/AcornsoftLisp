@@ -10,6 +10,7 @@ Files related to Acornsoft Lisp
   - [doc/LISP510BOOK.ssd](doc/LISP510BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`;
+    - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
     - `LISP510`, the generated LISP 5.10 ROM image.
 
     See [Running LISP 5.10](#running-lisp-510) below.
@@ -134,6 +135,24 @@ The times saved are each a share of the original running time, so they add up to
 | `(TAK 12 8 4)`: functions with three parameters | 16.0% | 1.19× |
 | Building a 1500-element list with `CONS` | 13.8% | 1.16× |
 | One garbage collection | 9.7% | 1.11× |
+
+The same tests are on the disc, and in [src/lispsrc/BENCH](src/lispsrc/BENCH), so you can run them yourself:
+
+```lisp
+(* 'EXEC! BENCH)
+(BENCH)
+```
+
+Each test prints two numbers in hundredths of a second: the time it took, and how much of that went in collecting garbage. On a Model B (emulated in jsbeeb), the first 5.10 build and this version gave:
+
+| Test | First 5.10 build | This version |
+|---|---|---|
+| `FIB` | (560 0) | (485 0) |
+| `TAK` | (525 0) | (441 0) |
+| `CONS` | (473 0) | (408 0) |
+| `GC` | (24 23) | (21 21) |
+
+`BENCH` uses `DEFMACRO` and the `~` read macro, so it needs LISP 5.10. To time a test under an older version of LISP, type its definition and then, for example, `(PROGN (RECLAIM) (RESET) (FIB 15) (LIST (TIME) (GCTIME)))`.
 
 In real programs the gain depends on how much time goes into the interpreter and how much into the operating system. Drawing with `SHAPES`, for example, became 8–10% faster.
 
