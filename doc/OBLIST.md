@@ -292,7 +292,7 @@ For example, `(MESSOFF 16)` stops the long backtraces, and `(MESSOFF 3)` silence
 
 | Call | Kind | What it does |
 |---|---|---|
-| `(TIME)` | Subr | Time spent in LISP, excluding garbage collection, in hundredths of a second since `RESET`. It wraps round after about 5 minutes. |
+| `(TIME)` | Subr | Time since `RESET`, in hundredths of a second, read from the system clock. It includes time spent collecting garbage, which `GCTIME` gives separately, so `(DIFFERENCE (TIME) (GCTIME))` is the time spent on everything else. It wraps round after about 5 minutes. |
 | `(GCTIME)` | Subr | Time spent in garbage collection since `RESET`, in hundredths of a second. |
 | `(RESET)` | Subr | Sets the `TIME`, `GCTIME` and `CLOCK` counters to zero. |
 | `(CLOCK)` | Subr | Time since CTRL-BREAK or `RESET` as `(hours minutes seconds)`, such as (0 1 15). Use it for periods too long for `TIME`. |
