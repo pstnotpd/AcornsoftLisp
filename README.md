@@ -6,10 +6,10 @@ Files related to Acornsoft Lisp
 - [doc](doc): guides to LISP 5.10.
   - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10: comments, read macros for quasiquote, and macros.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds four sample applications (macros, FILTER, LET and SHAPES) to chapter 23 of the book.
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds five sample applications (macros, FILTER, LET, SHAPES and CUBE) to chapter 23 of the book.
   - [doc/LISP510BOOK.ssd](doc/LISP510BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS` and `SHAPES`;
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`;
     - `LISP510`, the generated LISP 5.10 ROM image.
 
     See [Running LISP 5.10](#running-lisp-510) below.
@@ -80,8 +80,9 @@ Then try:
 | `LETFINL` | addendum 23.15 | `(LET ((X 1) (Y 2)) (PLUS X Y))` gives 3 |
 | `MACROS` | addendum 23.13 | `(PRIMES 30)`, `(TABLE 6)` |
 | `SHAPES` | addendum 23.16 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
+| `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS` and `SHAPES`.
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 

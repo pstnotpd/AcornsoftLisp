@@ -917,6 +917,7 @@ Drawing a shape at several angles makes a pattern:
 
 ```lisp
 (DEFUN ROSETTE (PTS STEP (A))
+   (VDU 12)
    (SETQ A 0)
    (LOOP
       (UNTIL (NOT (LESSP A 360)))
@@ -924,14 +925,15 @@ Drawing a shape at several angles makes a pattern:
       (SETQ A (PLUS A STEP))))
 ```
 
-`(ROSETTE ARROW 45)` draws eight arrows like the points of a compass, in about 8 seconds. `(ROSETTE SQUARE 15)` draws 24 squares, but a square looks the same after a quarter turn, so these are only six different squares, each drawn four times. The same picture could be drawn four times as fast by stopping at 90 degrees.
+`ROSETTE` begins with `(VDU 12)`, which clears the screen as `CLS` does in BASIC, so each rosette is drawn on its own. `(ROSETTE ARROW 45)` draws eight arrows like the points of a compass, in about 8 seconds. `(ROSETTE SQUARE 15)` draws 24 squares, but a square looks the same after a quarter turn, so these are only six different squares, each drawn four times. The same picture could be drawn four times as fast by stopping at 90 degrees.
 
 ### Making a shape spin
 
-To make a shape move, it must be drawn, then rubbed out, and drawn again in its new position. The simplest way to rub a shape out is to draw it in *exclusive-or*. `VDU 18 3 1` is BASIC's `GCOL 3,1`: each point drawn changes the colour that is already there, so drawing the same line twice leaves the screen as it was. Anything else on the screen is not harmed.
+To make a shape move, it must be drawn, then rubbed out, and drawn again in its new position. The simplest way to rub a shape out is to draw it in *exclusive-or*. `VDU 18 3 1` is BASIC's `GCOL 3,1`: each point drawn changes the colour that is already there, so drawing the same line twice leaves the screen as it was. Anything else on the screen is left as it was once the shape has moved on, although the shape shows a gap wherever it crosses another line.
 
 ```lisp
 (DEFUN SPIN (PTS STEP N (A))
+   (VDU 12)
    (VDU 18 3 1)
    (SETQ A 0)
    (LOOP
@@ -943,7 +945,7 @@ To make a shape move, it must be drawn, then rubbed out, and drawn again in its 
    (VDU 18 0 1))
 ```
 
-`(SPIN ARROW 10 36)` turns the arrow once round, 10 degrees at a time, and then sets the plotting back to normal with `GCOL 0,1`. Each step draws the arrow twice, and takes about 2 seconds on a Model B, so the movement is far from smooth. LISP is doing a great deal of work for every point: two `SMUL`s for each coordinate, each with its divisions, all of it interpreted. The time is only partly spent in the drawing itself.
+`SPIN` clears the screen first, with `(VDU 12)`, so that the shape does not have to cross lines left by an earlier drawing. `(SPIN ARROW 10 36)` then turns the arrow once round, 10 degrees at a time, and then sets the plotting back to normal with `GCOL 0,1`. Each step draws the arrow twice, and takes about 2 seconds on a Model B, so the movement is far from smooth. LISP is doing a great deal of work for every point: two `SMUL`s for each coordinate, each with its divisions, all of it interpreted. The time is only partly spent in the drawing itself.
 
 ### Points to remember
 
@@ -1085,8 +1087,10 @@ The file `SHAPES` contains the definitions exactly as given above, with comments
 (SETQ ARROW '((0 . 300) (150 . 0) (50 . 0) (50 . -300)
               (-50 . -300) (-50 . 0) (-150 . 0)))
 
-; A rosette: the shape drawn at every STEP degrees
+; A rosette: the shape drawn at every STEP degrees, on a clear
+; screen
 (DEFUN ROSETTE (PTS STEP (A))
+   (VDU 12)
    (SETQ A 0)
    (LOOP
       (UNTIL (NOT (LESSP A 360)))
@@ -1094,8 +1098,11 @@ The file `SHAPES` contains the definitions exactly as given above, with comments
       (SETQ A (PLUS A STEP))))
 
 ; Spin a shape: draw it in exclusive-or, then draw it again to
-; rub it out, turning it STEP degrees each time
+; rub it out, turning it STEP degrees each time.  It clears the
+; screen first: in exclusive-or, lines left from an earlier
+; picture would leave gaps where they cross
 (DEFUN SPIN (PTS STEP N (A))
+   (VDU 12)
    (VDU 18 3 1)
    (SETQ A 0)
    (LOOP
@@ -1105,4 +1112,346 @@ The file `SHAPES` contains the definitions exactly as given above, with comments
       (SETQ A (PLUS A STEP))
       (SETQ N (SUB1 N)))
    (VDU 18 0 1))
+```
+
+## 23.17 A spinning cube: CUBE
+
+The shapes of section 23.16 are flat: they turn in the plane of the screen. This section draws a solid, a wire cube that turns round its upright axis while tipped towards the viewer, and redraws it fast enough to watch it spin. It is a small program, kept on the disc in the file `CUBE`, and it needs nothing else loaded. It also brings together most of what LISP 5.10 adds: comments, macros with parameter lists and default values, the read macros `~`, `,` and `,@`, `GENSYM`, and the built-in `APPEND`. The file can be loaded with
+
+```lisp
+(* 'EXEC! CUBE)
+```
+
+Then, on a Model B,
+
+```lisp
+(MODE 4)
+(SPIN-CUBE 60)
+```
+
+turns the cube once round in 60 pictures, 6 degrees apart. On a Master use `(MODE 129)` instead, as in section 23.16. `(SPIN-CUBE 30 2)` turns it in steps of 12 degrees, twice as fast but less smoothly.
+
+### A cube on a flat screen
+
+The cube is centred on the point (640, 512) in the middle of the screen. Each of its eight corners lies a distance `S` either way along each of the cube's own three axes: *x* across, *y* up and *z* towards the viewer. The corners are numbered from 0 to 7, so that the three bits of the number say where the corner is: bit 0 for *x*, bit 1 for *y* and bit 2 for *z*, with 0 meaning −`S` and 1 meaning +`S`. Corner 0 is at the bottom left at the back, corner 7 at the top right at the front, and two corners are joined by an edge when their numbers differ in a single bit.
+
+The screen has only two directions, so the cube's depth must be lost somehow. This program simply leaves it out: each point is drawn where it would be seen from a great distance, so that the far side of the cube looks the same size as the near side. Engineers' drawings are made the same way. What matters, then, is where each of the cube's axes points on the screen. When the cube has turned through an angle *a* about its upright axis, and is then tipped through an angle *t* towards the viewer, an axis of length `S` points
+
+- along *x*: `S` × (cos *a*,  sin *a* sin *t*)
+- along *y*: `S` × (0,  cos *t*)
+- along *z*: `S` × (sin *a*,  −cos *a* sin *t*)
+
+across and up the screen. The tip is fixed at 20 degrees, so its sine and cosine are worked out once:
+
+```lisp
+(SETQ TIP-S 34)
+(SETQ TIP-C 94)
+```
+
+These are percentages: 34 stands for 0.34, the sine of 20 degrees.
+
+### Sines in steps of 6 degrees
+
+Section 23.16 kept sines at a scale of 10000 and worked them out for any angle. A spinning cube needs less: it turns by the same amount between pictures, and a picture on the screen is too small for four decimal places to show. `CUBE` therefore keeps the sines of 0, 6, 12 … 354 degrees as whole percentages:
+
+```lisp
+(SETQ SINES '(0 10 21 31 41 50 59 67 74 81 87 91 95 98 99
+   100 99 98 95 91 87 81 74 67 59 50 41 31 21 10
+   0 -10 -21 -31 -41 -50 -59 -67 -74 -81 -87 -91 -95 -98 -99
+   -100 -99 -98 -95 -91 -87 -81 -74 -67 -59 -50 -41 -31 -21 -10))
+```
+
+Two variables, `SL` and `CL`, point into this list. `(CAR SL)` is the sine of the angle reached so far. The cosine of an angle is the sine of an angle 90 degrees further on, so `CL` is kept 15 places ahead of `SL`, and `(CAR CL)` is the cosine. Turning the cube is then a matter of moving both a step along the list, and starting again at the front when the end is reached:
+
+```lisp
+(DEFUN SKIP (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (COND ((NULL (CDR L)) SINES) (T (CDR L))))
+      (SETQ N (SUB1 N))))
+```
+
+`(SKIP L N)` gives the list `L` moved `N` places on. To make it read naturally it is wrapped in a macro with a default value:
+
+```lisp
+(DEFMACRO TURN (V (N . 1))
+   (LIST 'SETQ V (LIST 'SKIP V N)))
+```
+
+`(TURN SL)` expands to `(SETQ SL (SKIP SL 1))`, and `(TURN SL 3)` to `(SETQ SL (SKIP SL 3))`. The expansion could have been written as the template `~(SETQ ,V (SKIP ,V ,N))`, but it is not, for a reason worth knowing. LISP expands a macro every time the call is evaluated, and the read macro `~` stands for a call of `QUASIQUOTE`, which works through the template to build the expansion. `TURN` is used twice in every picture, and with the template ten pictures took 7.6 seconds instead of 6.3. Building the expansion directly with `LIST` does the same job with less work. In a macro that is expanded only once, such as the two below, a template is clearer and costs nothing that matters.
+
+### Two control structures
+
+The cube is made to spin in the same way as the arrow of section 23.16: by drawing it in exclusive-or, so that drawing it a second time rubs it out. The `VDU 18` commands that switch exclusive-or on and off are put round the drawing by a macro:
+
+```lisp
+(DEFMACRO WITH-XOR L
+   ~(PROGN (VDU 18 3 1) ,@L (VDU 18 0 1)))
+```
+
+`(WITH-XOR (DRAW-IT) (DRAW-IT))` expands to `(PROGN (VDU 18 3 1) (DRAW-IT) (DRAW-IT) (VDU 18 0 1))`: the parameter `L` holds the whole list of actions, and `,@` splices them in. The pictures are counted by another macro, which works like the `FOR` of section 23.13:
+
+```lisp
+(DEFMACRO REPEAT L
+   (REPEAT-EXPANSION (CAR L) (CDR L)))
+```
+
+```lisp
+(DEFUN REPEAT-EXPANSION (COUNT BODY (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,G)
+        (LOOP
+           (UNTIL (ZEROP ,G))
+           ,@BODY
+           (SETQ ,G (SUB1 ,G))))
+     ,COUNT))
+```
+
+`(REPEAT 3 (PRINT 'HELLO))` prints `HELLO` three times. The counter is a variable made by `GENSYM`, such as `G0001`, so that it cannot be confused with a variable of the same name in the actions being repeated.
+
+### Points on the screen
+
+A point on the screen is a dotted pair (*x* . *y*), and two functions add and subtract them:
+
+```lisp
+(DEFUN ADD (P Q)
+   (CONS (PLUS (CAR P) (CAR Q)) (PLUS (CDR P) (CDR Q))))
+```
+
+```lisp
+(DEFUN SUB (P Q)
+   (CONS (DIFFERENCE (CAR P) (CAR Q)) (DIFFERENCE (CDR P) (CDR Q))))
+```
+
+Plotting a point needs `VDU 25`, as `GPLOT` did in section 23.16:
+
+```lisp
+(DEFUN PLOT (K P)
+   (VDU 25 K (CAR P) (QUOTIENT (CAR P) 256) (CDR P) (QUOTIENT (CDR P) 256)))
+```
+
+`GPLOT` took away the low byte before dividing by 256, so that negative coordinates worked. The corners of the cube are always on the screen, so their coordinates are never negative, and plain `QUOTIENT` gives the high byte. `VDU` sends only the low byte of each number, so the coordinate itself serves as its own low byte. `PLOT` has the same name as the function in `GRAPH` (section 23.9), so the two files should not be loaded together.
+
+### Finding the corners
+
+With the three axes worked out as on-screen steps, every corner can be reached from corner 0 by adding steps along them. `CORNERS` finds all eight for a cube of half-width `S`, using the sine `SA` and cosine `CA` of its turn:
+
+```lisp
+(SETQ CENTRE '(640 . 512))
+```
+
+```lisp
+(DEFUN CORNERS (S (HX) (HY) (HZ) (P) (DX) (DY))
+   (SETQ HX (CONS (QUOTIENT (TIMES S CA) 100)
+                  (QUOTIENT (TIMES (QUOTIENT (TIMES S SA) 100) TIP-S) 100)))
+   (SETQ HY (CONS 0 (QUOTIENT (TIMES S TIP-C) 100)))
+   (SETQ HZ (CONS (QUOTIENT (TIMES S SA) 100)
+                  (MINUS (QUOTIENT (TIMES (QUOTIENT (TIMES S CA) 100) TIP-S) 100))))
+   (SETQ P (SUB (SUB (SUB CENTRE HX) HY) HZ))
+   (SETQ DX (ADD HX HX))
+   (SETQ DY (ADD HY HY))
+   (APPEND (FACE P) (FACE (ADD P (ADD HZ HZ)))))
+```
+
+```lisp
+(DEFUN FACE (P)
+   (LIST P (ADD P DX) (ADD P DY) (ADD (ADD P DX) DY)))
+```
+
+`HX`, `HY` and `HZ` are the three axes of length `S` as on-screen steps, following the formulas above, with each product divided by 100 to undo the percentages. `S` is 200, so no product is larger than 200 × 100 = 20000, well inside the range of whole numbers. Corner 0, `P`, lies one step back along each axis from the centre. `DX` and `DY` are whole edges. `FACE` gives the four corners of a face, in the order of their numbers: 0, 1 (along *x*), 2 (along *y*) and 3 (along both). The back face starts at corner 0 and the front face at corner 4, a whole edge along *z*, and `APPEND` joins the two lists of four into the list of eight. `FACE` uses `DX` and `DY` from `CORNERS`, through dynamic binding, as `ARC` did in section 23.16.
+
+### Drawing the edges
+
+The cube has 12 edges. Drawing each with a move and a line would take 24 plots, but many edges can be drawn one after another without lifting the pen:
+
+```lisp
+(DEFUN DRAW-CUBE (P0 P1 P2 P3 P4 P5 P6 P7)
+   (PLOT 4 P0) (PLOT 13 P1) (PLOT 13 P3) (PLOT 13 P2) (PLOT 13 P0)
+   (PLOT 13 P4) (PLOT 13 P5) (PLOT 13 P7) (PLOT 13 P6) (PLOT 13 P4)
+   (PLOT 4 P1) (PLOT 13 P5)
+   (PLOT 4 P3) (PLOT 13 P7)
+   (PLOT 4 P2) (PLOT 13 P6))
+```
+
+The path goes round the back face (0, 1, 3, 2), forward along the edge from 0 to 4, round the front face (4, 5, 7, 6), and then picks up the three edges left over with a move and a line each: 16 plots in all. A path round all 12 edges without lifting the pen is impossible, since three edges meet at every corner.
+
+`PLOT 13` draws a line like `PLOT 5`, but leaves out its last point. In exclusive-or this matters: where two lines of the path meet, `PLOT 5` would plot the corner twice, and so rub it out again, leaving a gap at every corner. `DRAW-CUBE` takes the corners as eight separate arguments, so it is called with `APPLY`: `(APPLY DRAW-CUBE (CORNERS 200))`.
+
+### Spinning the cube
+
+```lisp
+(DEFUN SPIN-CUBE (FRAMES (STEP . 1) (SL) (CL) (SA) (CA) (OLD) (NEW))
+   (SETQ SL SINES)
+   (SETQ CL (SKIP SINES 15))
+   (VDU 12)
+   (WITH-XOR
+      (REPEAT FRAMES
+         (SETQ SA (CAR SL))
+         (SETQ CA (CAR CL))
+         (SETQ NEW (CORNERS 200))
+         (COND (OLD (APPLY DRAW-CUBE OLD)))
+         (APPLY DRAW-CUBE NEW)
+         (SETQ OLD NEW)
+         (TURN SL STEP)
+         (TURN CL STEP)))
+   'DONE)
+```
+
+`STEP` has the default value 1, so that `(SPIN-CUBE 60)` turns the cube 6 degrees at a time. Like `SPIN`, `SPIN-CUBE` clears the screen first with `(VDU 12)`, so that the cube never has to cross lines left from an earlier drawing.
+
+The order of the work in each picture is chosen to reduce flicker. The new corners are worked out while the old cube is still on the screen. Only then is the old cube rubbed out, by drawing it again from the corners kept in `OLD`, and the new one drawn straight away. The first time round, `OLD` is `NIL` and there is nothing to rub out. The last cube is left on the screen.
+
+### How fast is it?
+
+On a Model B each picture takes about 0.6 seconds, so a whole turn of 60 pictures takes about 35 seconds. About 0.1 seconds of each picture goes in `CORNERS`, and about 0.2 seconds in each of the two calls of `DRAW-CUBE`: the drawing costs more than the arithmetic. The rest goes in collecting garbage and in the loop itself.
+
+A first version of this program was ten times slower, at about 6 seconds a picture. It drew a second, smaller cube inside the first, turned all 16 corners one by one through two angles, using the general `SIN` and `COS` of section 23.16, and plotted through `GPLOT`, which uses `HIGH-BYTE`. Every one of those choices was reasonable on its own, and every one cost time that a picture on the screen did not need. The lesson is the usual one: measure with `RESET` and `TIME`, as in section 23.16, before guessing where the time goes.
+
+### Points to remember
+
+- A solid can be drawn by working out where its axes point on the screen, and reaching every corner by adding steps along them.
+- When a quantity only ever changes by a fixed step, a table of its values, walked one entry at a time, replaces all calculation.
+- A macro is expanded every time it is used. One used inside a loop is better written with `LIST` and `CONS` than with a `~` template, which is worked out afresh each time.
+- In exclusive-or, every point must be plotted the same number of times in each drawing. Leaving out the last point of each line, with `PLOT 13`, stops the corners being rubbed out.
+- `APPLY` passes a list as separate arguments, so a function such as `DRAW-CUBE` can name each of its eight points.
+
+### Suggestions for further work
+
+- Make the cube tumble, by turning it about a second axis as well. The steps along the axes then need two sines and two cosines; keep a second pair of pointers into `SINES`.
+- Add perspective, so that the near face looks larger than the far one, by scaling each corner according to how near it is. Watch for overflow.
+- Draw other solids in the same way: a pyramid, with five corners and eight edges, or an octahedron, with six corners at a distance `S` along each axis.
+- Write a function that works out a path through the edges of any solid, given a list of its edges as dotted pairs of corner numbers, and use it in place of `DRAW-CUBE`.
+- Use `TIME` to measure how much of each picture goes in `PLOT`, and try sending all 16 plots of a cube in fewer calls of `VDU`.
+
+### The complete listing
+
+The file `CUBE` contains the definitions exactly as given above, with comments:
+
+```lisp
+; CUBE - a spinning wire cube, LISP 5.10
+; Needs nothing else loaded.
+;
+;   (MODE 4)           on a Model B  (on a Master: (MODE 129))
+;   (SPIN-CUBE 60)     60 pictures, 6 degrees apart: one whole turn
+;   (SPIN-CUBE 30 2)   30 pictures, 12 degrees apart
+;
+; It shows what 5.10 adds: comments, the ~ , ,@ read macros,
+; DEFMACRO with parameter lists and defaults, GENSYM, and the
+; built-in APPEND.
+
+; Sines of 0, 6, 12 ... 354 degrees, as whole percentages
+(SETQ SINES '(0 10 21 31 41 50 59 67 74 81 87 91 95 98 99
+   100 99 98 95 91 87 81 74 67 59 50 41 31 21 10
+   0 -10 -21 -31 -41 -50 -59 -67 -74 -81 -87 -91 -95 -98 -99
+   -100 -99 -98 -95 -91 -87 -81 -74 -67 -59 -50 -41 -31 -21 -10))
+
+; The cube is tipped 20 degrees towards us: these are the sine
+; and cosine of 20 degrees, as percentages
+(SETQ TIP-S 34)
+(SETQ TIP-C 94)
+
+(SETQ CENTRE '(640 . 512))
+
+; ---- Four small macros ----
+
+; (TURN place) moves place one step on round the table of sines,
+; and (TURN place 3) three steps.  After the last sine it starts
+; again from the first.  A macro is expanded every time it is
+; used, and TURN is used twice a picture, so it builds its
+; expansion with LIST: a ~ template would be worked out afresh
+; each time.  WITH-XOR and REPEAT below are expanded only once.
+(DEFMACRO TURN (V (N . 1))
+   (LIST 'SETQ V (LIST 'SKIP V N)))
+
+(DEFUN SKIP (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (COND ((NULL (CDR L)) SINES) (T (CDR L))))
+      (SETQ N (SUB1 N))))
+
+; (WITH-XOR action ...) plots in exclusive-or while the actions
+; run, so plotting a line twice rubs it out.  Then it puts the
+; plotting back to normal.
+(DEFMACRO WITH-XOR L
+   ~(PROGN (VDU 18 3 1) ,@L (VDU 18 0 1)))
+
+; (REPEAT n action ...) does the actions n times.  The counter
+; is a GENSYM, so it can't clash with the user's variables.
+(DEFMACRO REPEAT L
+   (REPEAT-EXPANSION (CAR L) (CDR L)))
+
+(DEFUN REPEAT-EXPANSION (COUNT BODY (G))
+   (SETQ G (GENSYM))
+   ~((LAMBDA (,G)
+        (LOOP
+           (UNTIL (ZEROP ,G))
+           ,@BODY
+           (SETQ ,G (SUB1 ,G))))
+     ,COUNT))
+
+; ---- Points on the screen, as (x . y) ----
+
+(DEFUN ADD (P Q)
+   (CONS (PLUS (CAR P) (CAR Q)) (PLUS (CDR P) (CDR Q))))
+
+(DEFUN SUB (P Q)
+   (CONS (DIFFERENCE (CAR P) (CAR Q)) (DIFFERENCE (CDR P) (CDR Q))))
+
+; (PLOT k point) is BASIC's PLOT k,x,y.  VDU sends the low byte
+; of each number, so x and x/256 give the two bytes of x.
+(DEFUN PLOT (K P)
+   (VDU 25 K (CAR P) (QUOTIENT (CAR P) 256) (CDR P) (QUOTIENT (CDR P) 256)))
+
+; ---- The cube ----
+
+; The 8 corners of a cube of half-width S, turned so that SA and
+; CA are the sine and cosine of its turn, as percentages.
+; HX, HY and HZ are where the cube's own x, y and z axes point on
+; the screen, each S long.  Corner number i is at -S or +S along
+; each axis as bit 0 (x), bit 1 (y) and bit 2 (z) of i is 0 or 1.
+(DEFUN CORNERS (S (HX) (HY) (HZ) (P) (DX) (DY))
+   (SETQ HX (CONS (QUOTIENT (TIMES S CA) 100)
+                  (QUOTIENT (TIMES (QUOTIENT (TIMES S SA) 100) TIP-S) 100)))
+   (SETQ HY (CONS 0 (QUOTIENT (TIMES S TIP-C) 100)))
+   (SETQ HZ (CONS (QUOTIENT (TIMES S SA) 100)
+                  (MINUS (QUOTIENT (TIMES (QUOTIENT (TIMES S CA) 100) TIP-S) 100))))
+   (SETQ P (SUB (SUB (SUB CENTRE HX) HY) HZ))
+   (SETQ DX (ADD HX HX))
+   (SETQ DY (ADD HY HY))
+   (APPEND (FACE P) (FACE (ADD P (ADD HZ HZ)))))
+
+; The four corners of a face, starting at its corner P
+(DEFUN FACE (P)
+   (LIST P (ADD P DX) (ADD P DY) (ADD (ADD P DX) DY)))
+
+; Draw all 12 edges in one pen path: 4 moves, and 13 draws a line
+; without its last point, so that in exclusive-or the corners
+; where lines meet aren't rubbed out.
+(DEFUN DRAW-CUBE (P0 P1 P2 P3 P4 P5 P6 P7)
+   (PLOT 4 P0) (PLOT 13 P1) (PLOT 13 P3) (PLOT 13 P2) (PLOT 13 P0)
+   (PLOT 13 P4) (PLOT 13 P5) (PLOT 13 P7) (PLOT 13 P6) (PLOT 13 P4)
+   (PLOT 4 P1) (PLOT 13 P5)
+   (PLOT 4 P3) (PLOT 13 P7)
+   (PLOT 4 P2) (PLOT 13 P6))
+
+; Spin the cube for FRAMES pictures, turning STEP times 6 degrees
+; a picture.  Each picture is worked out while the old one is
+; still on the screen; then the old one is rubbed out and the
+; new one drawn.  The cosine is the sine 90 degrees (15 steps) on.
+; The screen is cleared first, as in SPIN.
+(DEFUN SPIN-CUBE (FRAMES (STEP . 1) (SL) (CL) (SA) (CA) (OLD) (NEW))
+   (SETQ SL SINES)
+   (SETQ CL (SKIP SINES 15))
+   (VDU 12)
+   (WITH-XOR
+      (REPEAT FRAMES
+         (SETQ SA (CAR SL))
+         (SETQ CA (CAR CL))
+         (SETQ NEW (CORNERS 200))
+         (COND (OLD (APPLY DRAW-CUBE OLD)))
+         (APPLY DRAW-CUBE NEW)
+         (SETQ OLD NEW)
+         (TURN SL STEP)
+         (TURN CL STEP)))
+   'DONE)
 ```
