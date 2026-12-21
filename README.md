@@ -109,3 +109,31 @@ The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a cha
   - `UNTRACE` of a function that isn't traced used to set it to NIL. Now it gives `(name NOT-TRACED)`.
 
 [doc/OBLIST.md](doc/OBLIST.md) describes all of these.
+
+## Speed improvements in 5.10
+
+The LISP 5.10 interpreter has been tuned for speed, without changing what any program does. Compared with the first 5.10 build, LISP code runs about 13–16% faster (about 1.15 times as fast), and garbage collection is about 10% faster.
+
+| Change | What it does | Time saved |
+|---|---|---|
+| Faster ESCAPE check | The evaluator tests the ESCAPE flag itself, instead of calling a routine for every expression it evaluates. | 3–4% |
+| Faster calls to named functions | A call such as `(FIB N)` finds the function straight from the name's value, without the general evaluation path. | 2–4% |
+| One memory check per call | A function's parameters reserve stack space once, not once each. This helps functions with several parameters. | up to 4% |
+| Faster stack frames | Saving and restoring the interpreter's state on each call copies two bytes at a time, and the fixed part of the frame without a loop. | 4–5% |
+| Quicker free-space check | The common case of enough free memory is checked before calling the allocator. | up to 1.5% |
+| Simple arguments inline | Arguments that are just a variable or a number are fetched without a subroutine call. | 0.5–1% |
+| One pass less in garbage collection | The collector no longer clears the mark flags at its start, as they are already clear. | about 10% of each collection |
+
+To make room for the faster stack frames, the copy of the interpreter that runs on a 6502 second processor starts 256 bytes lower, at `&D600`. This gains no speed by itself.
+
+The times saved are each a share of the original running time, so they add up to the totals. They were measured by counting the 6502 cycles on an emulated Model B:
+
+| Benchmark | Time saved | Speed-up |
+|---|---|---|
+| `(FIB 15)`: function calls and arithmetic | 13.4% | 1.15× |
+| `(TAK 12 8 4)`: functions with three parameters | 16.0% | 1.19× |
+| Building a 1500-element list with `CONS` | 13.8% | 1.16× |
+| One garbage collection | 9.7% | 1.11× |
+
+In real programs the gain depends on how much time goes into the interpreter and how much into the operating system. Drawing with `SHAPES`, for example, became 8–10% faster.
+
