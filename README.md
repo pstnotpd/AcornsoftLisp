@@ -156,3 +156,40 @@ Each test prints two numbers in hundredths of a second: the time it took, and ho
 
 In real programs the gain depends on how much time goes into the interpreter and how much into the operating system. Drawing with `SHAPES`, for example, became 8–10% faster.
 
+### Compared with LISP 5.00
+
+LISP 5.00 (and 4.07) checked for ESCAPE by calling OSWORD 5 for every expression evaluated. Version 4.08 replaced that with a direct test of the ESCAPE flag, and 5.10 has that change as well as its own speed-ups. Measured in the same way as above on a Model B, against the original 5.00 ROM:
+
+| Benchmark | 5.00 | First 5.10 build | This version | Time saved since 5.00 | Speed-up |
+|---|---|---|---|---|---|
+| `(FIB 15)` | 7.98 s | 5.63 s | 4.87 s | 39% | 1.64× |
+| `(TAK 12 8 4)` | 7.08 s | 5.27 s | 4.43 s | 37% | 1.60× |
+| Building a 1500-element list with `CONS` | 7.01 s | 4.77 s | 4.11 s | 41% | 1.71× |
+| One garbage collection | 0.40 s | 0.43 s | 0.39 s | 2% | 1.02× |
+
+So LISP code runs about 1.6 to 1.7 times as fast as under 5.00. Two thirds to three quarters of the gain was already in the first 5.10 build, which was 25–32% faster than 5.00. The change that affects speed between those two is the 4.08 escape check; the other 4.07 and 4.08 changes are bug fixes. The rest of the gain comes from the speed-ups listed above.
+
+A garbage collection takes about as long as under 5.00. The 5.10 workspace holds more built-in definitions (the macro and quasiquote support, and `APPEND`), so there is more to scan, and the faster collector makes up for it.
+
+With a 6502 second processor the difference is far larger, because under 5.00 every OSWORD 5 has to go across the Tube to the host and back. 5.00 is slower on a second processor than on a plain Model B, while 5.10 is faster:
+
+| Benchmark | 5.00 | First 5.10 build | This version | Time saved since 5.00 | Speed-up |
+|---|---|---|---|---|---|
+| `(FIB 15)` | 9.79 s | 3.60 s | 3.12 s | 68% | 3.14× |
+| `(TAK 12 8 4)` | 8.57 s | 3.37 s | 2.83 s | 67% | 3.03× |
+| Building a 1500-element list with `CONS` | 8.70 s | 3.05 s | 2.63 s | 70% | 3.31× |
+| One garbage collection | 0.27 s | 0.29 s | 0.26 s | 4% | 1.04× |
+
+So on a second processor LISP code runs about 3 times as fast as under 5.00. The 5.10 speed-ups alone save 13–16%, and 11% of a garbage collection, the same as on a Model B.
+
+A real program gains less, as part of its time goes into the operating system, for example in drawing lines. `SHAPES` (addendum 23.16) was timed with `(PROGN (RECLAIM) (RESET) drawing (TIME))`, after `(MODE 4)`. The file was loaded without its comments, which 5.00 cannot read.
+
+| Drawing | Model B: 5.00 | First 5.10 build | This version | Speed-up | Second processor: 5.00 | First 5.10 build | This version | Speed-up |
+|---|---|---|---|---|---|---|---|---|
+| `(POLY-CIRCLE 640 512 400)` | 1.65 s | 1.31 s | 1.20 s | 1.38× | 1.73 s | 0.78 s | 0.71 s | 2.44× |
+| `(DRAW-SHAPE ARROW 640 512 30)` | 1.08 s | 0.85 s | 0.78 s | 1.38× | 1.14 s | 0.53 s | 0.48 s | 2.38× |
+| `(ROSETTE ARROW 45)` | 10.54 s | 8.73 s | 7.89 s | 1.34× | 9.17 s | 4.22 s | 3.84 s | 2.39× |
+| `(SPIN ARROW 10 6)` | 15.73 s | 13.04 s | 11.78 s | 1.34× | 13.68 s | 6.30 s | 5.72 s | 2.39× |
+
+So `SHAPES` draws about 1.35 times as fast as under 5.00 on a Model B, and about 2.4 times as fast on a second processor. The 5.10 speed-ups alone save 8–10% on both. On a Model B, `ROSETTE` and `SPIN` include garbage collection, about 1.6 s and 2.4 s of their time; with a second processor there is enough memory that none is needed.
+
