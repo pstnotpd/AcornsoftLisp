@@ -199,3 +199,12 @@ New function: (OSBYTE a x y)
  Calls OSBYTE through USR and returns the list (A X Y flags).  x and y
  are 0 if left out.  It is in init.lsp.  The image is now 4046 bytes,
  which leaves 562.
+
+Faster search for names
+ MATCH (lisp05.a) looks at every cell until it finds the name, and
+ called NXCELL for each.  It now steps over the cells itself, and only
+ uses NXCELL at the end of a page and in the last page, where the end
+ of the cells must be checked.  Comparing and copying the letters
+ takes less code than before, so all this costs 3 bytes, which leaves
+ 8.  EXPLODE, and so SORT and FILTER, take about 40% less time, and
+ loading a file with *EXEC up to 30% less.

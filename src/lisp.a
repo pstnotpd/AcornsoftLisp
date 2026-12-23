@@ -34,6 +34,7 @@
     ;; Speed: HILISP $D600, RESERV, frames, arguments 20/12/26
     ;; (OSWORD n list) 23/12/26
     ;; (RANDOM n) 23/12/26
+    ;; Speed: MATCH, finding a name 23/12/26
     
     ;; *******************************
 

@@ -131,6 +131,16 @@ The LISP 6.00 interpreter has been tuned for speed, without changing what any pr
 | Simple arguments inline | Arguments that are just a variable or a number are fetched without a subroutine call. | 0.5–1% |
 | One pass less in garbage collection | The collector no longer clears the mark flags at its start, as they are already clear. | about 10% of each collection |
 
+LISP also finds names faster. Whenever it reads a name, or makes one in `EXPLODE`, `IMPLODE` or `GETCHAR`, it looks through its memory for a name with the same letters. That search now takes about half the time. It makes no difference to the tests above, but it does to programs that work with letters, and to loading:
+
+| On a Model B | Before | LISP 6.00 | Time saved |
+|---|---|---|---|
+| `SORT` with the six animals of the example above | 3.06 s | 1.87 s | 39% |
+| `(FILTER 'CA (OBLIST) 'PREFIX)` | 22.2 s | 13.4 s | 40% |
+| Loading `UTILS` with `*EXEC` | 15 s | 11 s | 25% |
+
+With a second processor `SORT` and `FILTER` gain the same, and loading `UTILS` about 14%.
+
 To make room for the faster stack frames, the copy of the interpreter that runs on a 6502 second processor starts 256 bytes lower, at `&D600`. This gains no speed by itself.
 
 The times saved are each a share of the original running time, so they add up to the totals. They were measured by counting the 6502 cycles on an emulated Model B:

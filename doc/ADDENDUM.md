@@ -224,7 +224,7 @@ On a Master, the shadow modes 128 to 135 leave a lot more than the ordinary mode
 
 ## Speed and corrections
 
-LISP code runs about 1.6 times as fast as under LISP 5.00 on a Model B, and about 3 times as fast with a second processor. The [README](../README.md#speed-improvements) has the measurements, and explains where the gain comes from.
+LISP code runs about 1.6 times as fast as under LISP 5.00 on a Model B, and about 3 times as fast with a second processor. Reading names has become faster as well, so programs load quicker, and `EXPLODE`, `IMPLODE` and `GETCHAR` take less time. The [README](../README.md#speed-improvements) has the measurements, and explains where the gain comes from.
 
 These faults of version 4.06 have been corrected:
 
@@ -1943,8 +1943,8 @@ The file `INLINE` contains a function that does the same for `ROUTE`. It makes m
 
 | Call | Model B: before | After | Second processor: before | After |
 |---|---|---|---|---|
-| `(PRIMES 60)` | 8.3 s | 2.1 s | 5.3 s | 1.3 s |
-| `(TABLE 6)` | 4.3 s | 0.35 s | 2.7 s | 0.21 s |
+| `(PRIMES 60)` | 8.2 s | 2.0 s | 5.3 s | 1.3 s |
+| `(TABLE 6)` | 4.1 s | 0.35 s | 2.6 s | 0.20 s |
 
 There is no longer any reason to write out such a loop by hand to make it fast.
 
@@ -1956,10 +1956,10 @@ The same was tried with other programs of this chapter. These are times on a Mod
 |---|---|---|---|---|
 | `CUBE`: 10 pictures | `PLOT` | 5.2 s | 4.5 s | 1,600 bytes |
 | `PRETTY`: printing a function | `QUOTEP`, `WILL-FIT`, `WIDTH-OF-ATOM` | 2.03 s | 1.97 s | 200 bytes |
-| `SORT`: 16 words | `MAKE-NODE` and the parts of a node | 18.9 s | 18.6 s | none |
+| `SORT`: 16 words | `MAKE-NODE` and the parts of a node | 11.2 s | 10.9 s | none |
 | `SHAPES`: 3 arrows | `HIGH-BYTE`, `TURN-X`, `TURN-Y` | 2.4 s | 2.4 s | 370 bytes |
 
-`CUBE` is a choice between speed and memory. `DRAW-CUBE` calls `PLOT` 16 times, so it gets 16 copies of the expansion: the cube turns 14% faster, but takes 1,600 bytes more. In the other three the small functions account for little of the time. `SORT`, for example, spends nearly all of it in `EXPLODE` and `ORDINAL`, comparing words letter by letter. Both of its times were taken with `INLINE` loaded. The more names LISP knows, the longer `EXPLODE` takes, so just loading `INLINE` makes `SORT` slower: without it, or once it has been removed with `FORGET`, the 16 words take 15.6 seconds.
+`CUBE` is a choice between speed and memory. `DRAW-CUBE` calls `PLOT` 16 times, so it gets 16 copies of the expansion: the cube turns 14% faster, but takes 1,600 bytes more. In the other three the small functions account for little of the time. `SORT`, for example, spends nearly all of it in `EXPLODE` and `ORDINAL`, comparing words letter by letter. Both of its times were taken with `INLINE` loaded. The more names LISP knows, the longer `EXPLODE` takes, so just loading `INLINE` makes `SORT` slower: without it, or once it has been removed with `FORGET`, the 16 words take 9.3 seconds.
 
 `BIG`, `GRAPH`, `PARSER` and `CODEGEN` were not tried. They have no small functions of this kind that are called often enough to matter. `ANIMALS` and `ADVENT` spend their time waiting for the player.
 
@@ -2228,7 +2228,7 @@ Note that the arguments can be of four kinds: whole numbers, decimals, pairs, an
 
 The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 24.3 is about such tables.
 
-Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds and `(FADD '1.5 '2.25)` 0.6, but a sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
+Converting is slow: on a Model B, `(FADD 1 2)` and `(FADD '1.5 '2.25)` each take about 0.4 seconds, but a sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
 
 ```lisp
 (SETQ RATE (FLOAT '1.05))

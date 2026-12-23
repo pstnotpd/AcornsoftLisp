@@ -467,31 +467,58 @@ LONGER
     !text "String too long"
     !byte 0
 
+    ; Every cell is looked at until the name is found, so this loop
+    ; has its own fast version of NXCELL.  In the last page NXCELL
+    ; itself is used, as it checks for the end of the cells
 CHKCLL
-    ldy #0
+    ldx AREVAL+1                                   ; Last page
 CHKCLM
+    ldy #0
     lda (CELL),y
-    bne NXTCLL
+    bmi SIZPR
+    bne SIZNUM
     iny
-    lda (CELL),y
+    lda (CELL),y                                   ; Char atom: its length
     cmp ACL+1
-    bne NXTCLL
-    lda CELL
-    adc #5
-    sta AD
-    lda CELL+1
-    adc #0
-    sta AD+1
-    ldy END
-    bpl TESTY
+    bne ADVCEL
+    tay
 MCOP
+    cpy #6                                         ; All chars the same?
+    beq MFOUND
     dey
-    lda OSWBUF,y                                   ; Chars the same?
-    cmp (AD),y
+    lda (CELL),y
+    cmp OSWBUF-6,y
+    beq MCOP
     bne NXTCLL
-    tya
-TESTY
-    bne MCOP
+SIZNUM
+    cmp #SUBRF
+    bcc ADVCEL                                     ; NUMF is also its size
+    lda #6
+    bne ADVCEL
+SIZPR
+    lda #5
+ADVCEL
+    cpx CELL+1
+    beq NXTCLL
+    clc
+    adc CELL
+    bcs NXTCLL                                     ; Into the next page
+    sta CELL
+    bcc CHKCLM
+NXTCLL
+    jsr NXCELL
+    bcc CHKCLM
+    lda ACL+1
+    jsr ALCHAR
+    ldy ACL+1
+MCAP
+    cpy #6
+    beq MRTS
+    dey
+    lda OSWBUF-6,y
+    sta (POINT),y
+    bcs MCAP                                       ; Always taken
+MFOUND
     lda CELL+1
     ldx CELL                                       ; NIL?
     stx POINT
@@ -502,30 +529,8 @@ TESTY
     lda CELL+1
 BOX
     sta POINT+1
-    rts                                            ; It's found
-
-NXTCLL
-    jsr NXCELL
-    bcc CHKCLM
-    lda ACL+1
-    jsr ALCHAR
-    lda POINT
-    clc
-    adc #6
-    sta AD
-    lda POINT+1
-    adc #0
-    sta AD+1
-    ldy END
-    bpl TOSTIG
-MCAP
-    dey
-    lda OSWBUF,y
-    sta (AD),y
-    tya
-TOSTIG
-    bne MCAP
-    rts                                            ; New cell made
+MRTS
+    rts                                            ; It's found, or new
 
 NXCELL
     ldy #0                                         ; Given pointer
