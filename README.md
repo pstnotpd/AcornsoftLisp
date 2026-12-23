@@ -7,13 +7,13 @@ Files related to Acornsoft Lisp
 - [doc](doc): guides to LISP 6.00.
   - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD` and `RANDOM`, new in 6.00.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds five sample applications (macros, FILTER, LET, SHAPES and CUBE) to chapter 23 of the book.
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds ten sections to chapter 23 of the book: macros, FILTER, LET, SHAPES, CUBE, `RANDOM`, and four on `MATHRAM` (floating point, matrices, sines and logarithms, and turning shapes).
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
-    - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`;
+    - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
     - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
-    - `LISP600`, the generated LISP 6.00 ROM image;
-    - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `MATHRAM`, the program for sideways RAM that they need. See [Using it from LISP](src/maths/README.md#using-it-from-lisp).
+    - `R.LISP600`, the generated LISP 6.00 ROM image;
+    - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. See [Using it from LISP](src/maths/README.md#using-it-from-lisp).
 
     See [Running LISP 6.00](#running-lisp-600) below.
 
@@ -23,18 +23,18 @@ The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell
 
 ### Loading the ROM into sideways RAM
 
-LISP 6.00 is a 16K language ROM, kept on the disc image as the file `LISP600`. It doesn't need to be put in an EPROM: it can be loaded into sideways RAM.
+LISP 6.00 is a 16K language ROM, kept on the disc image as the file `R.LISP600`. It doesn't need to be put in an EPROM: it can be loaded into sideways RAM.
 
 **On a BBC Master 128,** or an emulator set up as one:
 
 1. Put `doc/LISP600BOOK.ssd` in drive 0.
-2. Type `*SRLOAD LISP600 8000 4` to load the ROM into sideways RAM bank 4. Any of the banks 4 to 7 will do.
+2. Type `*SRLOAD R.LISP600 8000 4` to load the ROM into sideways RAM bank 4. Any of the banks 4 to 7 will do.
 3. Press CTRL-BREAK, so that the machine finds the new ROM. `*ROMS` should now list `LISP 06`.
 4. Type `*LISP` to start LISP. It shows the prompt `Evaluate :`.
 
 Sideways RAM keeps its contents until the power is switched off, so after a later BREAK, `*LISP` is all that's needed.
 
-**On a Model B or B+ with sideways RAM,** load the file `LISP600` at &8000 into a free sideways RAM bank, using the loader that came with the sideways RAM board. Then press CTRL-BREAK and type `*LISP`.
+**On a Model B or B+ with sideways RAM,** load the file `R.LISP600` at &8000 into a free sideways RAM bank, using the loader that came with the sideways RAM board. Then press CTRL-BREAK and type `*LISP`.
 
 LISP 6.00 also runs on a 6502 second processor, where it has about 47K of memory for programs and data, against about 20K on a Model B.
 
@@ -84,8 +84,13 @@ Then try:
 | `MACROS` | addendum 23.13 | `(PRIMES 30)`, `(TABLE 6)` |
 | `SHAPES` | addendum 23.16 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
+| `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
+| `REALS` | addendum 23.19 | with `MATHRAM` and `MATHS`: `(FSHOW (FDIV 1 3))`, `(FSHOW (ROOT 2))` |
+| `LINEFIT` | addendum 23.20 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
+| `TRIG` | addendum 23.21 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
+| `DODECA` | addendum 23.22 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`.
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 

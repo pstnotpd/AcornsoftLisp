@@ -1,8 +1,8 @@
 # LISP 6.00 reference: every OBLIST entry
 
-This guide describes every identifier that `(OBLIST)` returns in LISP 6.00 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 156 entries:
+This guide describes every identifier that `(OBLIST)` returns in LISP 6.00 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 157 entries:
 
-- 138 come with LISP 6.00 itself, from the ROM and its built-in image.
+- 139 come with LISP 6.00 itself, from the ROM and its built-in image.
 - 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
 
 The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD` and `RANDOM`, the new names in 6.00, were tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.

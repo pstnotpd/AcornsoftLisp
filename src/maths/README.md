@@ -6,12 +6,14 @@
 
 ## Using it from LISP
 
-The disc image [LISP600BOOK.ssd](../../doc/LISP600BOOK.ssd) has the program as `MATHRAM`, and the LISP functions as `MATHS`. On a Master:
+Sections 23.19 to 23.22 of the [addendum](../../doc/ADDENDUM.md) are an introduction with examples: floating point, matrices, sines and logarithms, and turning shapes.
+
+The disc image [LISP600BOOK.ssd](../../doc/LISP600BOOK.ssd) has the program as `R.MATHRAM`, and the LISP functions as `MATHS`. On a Master:
 
 1. Load LISP and `MATHRAM` into two different sideways RAM banks:
    ```
-   *SRLOAD LISP600 8000 4
-   *SRLOAD MATHRAM 8000 5
+   *SRLOAD R.LISP600 8000 4
+   *SRLOAD R.MATHRAM 8000 5
    ```
 2. Press CTRL-BREAK. `*ROMS` should now list `MATHS 01`.
 3. Type `*LISP`, and then `(* 'EXEC! MATHS)`. This takes about 20 seconds.

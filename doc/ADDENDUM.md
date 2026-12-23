@@ -1455,3 +1455,866 @@ The file `CUBE` contains the definitions exactly as given above, with comments:
          (TURN CL STEP)))
    'DONE)
 ```
+
+## 23.18 Random numbers: RANDOM
+
+The programs so far have done exactly the same thing every time they were run. LISP 6.00 has a function that changes this: `RANDOM` gives numbers that cannot be predicted, for games, simulations and pictures. It is built into LISP, so it needs no file and no extra hardware. The examples in this section are kept on the disc in the file `CHANCE`, which can be loaded with
+
+```lisp
+(* 'EXEC! CHANCE)
+```
+
+### Dice
+
+`RANDOM` takes a number *n*, and gives one of the *n* numbers from 0 to *n* − 1, each as likely as the others. `(RANDOM 2)` is 0 or 1, like the toss of a coin. The numbers on a die start from 1 instead of 0, so 1 has to be added:
+
+```lisp
+(DEFUN DIE () (ADD1 (RANDOM 6)))
+```
+
+`(LIST (DIE) (DIE) (DIE) (DIE) (DIE))` might give `(2 1 4 5 4)`. More generally, a number from `LO` to `HI` is found by counting how many numbers there are to choose from:
+
+```lisp
+(DEFUN BETWEEN (LO HI)
+   (PLUS LO (RANDOM (ADD1 (DIFFERENCE HI LO)))))
+```
+
+`(BETWEEN -10 10)` chooses from 21 numbers. The largest *n* that `RANDOM` accepts is 32767, and `(RANDOM 0)` gives an error, since there is nothing to choose from.
+
+Is the die a fair one? `TALLY` throws it `N` times, and counts how often each number comes up:
+
+```lisp
+(DEFUN TALLY (N (L))
+   (SETQ L (LIST 0 0 0 0 0 0))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (BUMP (NTH-TAIL L (RANDOM 6)))
+      (SETQ N (SUB1 N))))
+```
+
+```lisp
+(DEFUN BUMP (L) (RPLACA L (ADD1 (CAR L))))
+```
+
+```lisp
+(DEFUN NTH-TAIL (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CDR L))
+      (SETQ N (SUB1 N))))
+```
+
+The six counts are kept in a list. `NTH-TAIL` steps along it to a random place, and `BUMP` uses `RPLACA` to change the count that it finds there. Since `RPLACA` alters the list itself, `TALLY` must start by making a new one with `LIST`. If it started with the quoted list `'(0 0 0 0 0 0)`, the counts would be stored in the definition of `TALLY`, and the next call would carry on from them.
+
+`(TALLY 600)` gave `(104 98 95 109 112 82)` on one occasion and `(99 94 106 99 110 92)` on another. The counts should be near 100, but it would be suspicious if they were all exactly 100: differences of 10 or so are what chance produces.
+
+### Choosing from a list
+
+A LISP program more often wants a random *thing* than a random number. `PICK` gives a random member of a list, using `NTH-TAIL` again, and `SIZE` to count the members:
+
+```lisp
+(DEFUN PICK (L) (CAR (NTH-TAIL L (RANDOM (SIZE L)))))
+```
+
+```lisp
+(DEFUN SIZE (L (N . 0))
+   (LOOP
+      (WHILE L N)
+      (SETQ N (ADD1 N))
+      (SETQ L (CDR L))))
+```
+
+With a few words to choose from, and a quasiquoted template as in section 23.13, this is enough to make the computer talk:
+
+```lisp
+(SETQ NOUNS '(DOG ROBOT TEACHER PARROT))
+(SETQ VERBS '(CHASES ADMIRES PAINTS))
+```
+
+```lisp
+(DEFUN SENTENCE ()
+   ~(THE ,(PICK NOUNS) ,(PICK VERBS) THE ,(PICK NOUNS)))
+```
+
+`(SENTENCE)` may give `(THE PARROT ADMIRES THE TEACHER)`, or `(THE DOG CHASES THE DOG)`.
+
+### Where the numbers come from
+
+A computer cannot throw dice. `RANDOM` keeps a number of 16 bits, and scrambles it each time by shifting its bits along and feeding some of them back in. On its own, such a scheme gives the same series after every start. `RANDOM` therefore also mixes in the computer's clock, which counts hundredths of a second, so the series depends on exactly when each number was asked for. The price is that a series cannot be repeated on purpose. A program that needs the same "random" numbers twice should keep them in a list.
+
+### Points to remember
+
+- `(RANDOM n)` gives a number from 0 to *n* − 1. Add 1 for a die.
+- *n* can be from 1 to 32767.
+- A series of random numbers cannot be repeated. Keep the numbers in a list if they are needed again.
+- `RPLACA` changes the list it is given, so give it a list made with `LIST` or `CONS`, not a quoted one.
+
+### Suggestions for further work
+
+1. Throw two dice at a time, and count how often each total from 2 to 12 comes up. Why is 7 the commonest?
+2. Write `SHUFFLE`, which puts the members of a list in a random order, and use it to deal hands of cards.
+3. Make `SENTENCE` choose at random between several kinds of sentence, some of which contain other sentences.
+
+### The complete listing
+
+```lisp
+; CHANCE - dice, choices and sentences with RANDOM, for LISP 6.00
+; See section 23.18 of the addendum.
+
+; A throw of a die
+(DEFUN DIE () (ADD1 (RANDOM 6)))
+
+; A random number from LO to HI
+(DEFUN BETWEEN (LO HI)
+   (PLUS LO (RANDOM (ADD1 (DIFFERENCE HI LO)))))
+
+; Throw a die N times, and count how often each number comes up
+(DEFUN TALLY (N (L))
+   (SETQ L (LIST 0 0 0 0 0 0))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (BUMP (NTH-TAIL L (RANDOM 6)))
+      (SETQ N (SUB1 N))))
+
+(DEFUN BUMP (L) (RPLACA L (ADD1 (CAR L))))
+
+; The list L without its first N members
+(DEFUN NTH-TAIL (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CDR L))
+      (SETQ N (SUB1 N))))
+
+; A random member of the list L
+(DEFUN PICK (L) (CAR (NTH-TAIL L (RANDOM (SIZE L)))))
+
+(DEFUN SIZE (L (N . 0))
+   (LOOP
+      (WHILE L N)
+      (SETQ N (ADD1 N))
+      (SETQ L (CDR L))))
+
+(SETQ NOUNS '(DOG ROBOT TEACHER PARROT))
+(SETQ VERBS '(CHASES ADMIRES PAINTS))
+
+(DEFUN SENTENCE ()
+   ~(THE ,(PICK NOUNS) ,(PICK VERBS) THE ,(PICK NOUNS)))
+```
+
+## 23.19 Calculating with fractions: REALS and MATHRAM
+
+LISP's numbers are whole numbers from −32768 to 32767. The programs `SHAPES` and `CUBE` got round this by scaling their sines, at the cost of some care to avoid overflow. This section describes another way. `MATHRAM` is a machine-code program of about 10K that sits in a bank of sideways RAM next to LISP, and calculates in *floating point*, as BASIC does. This and the next three sections all make use of it, and need LISP 6.00 and a computer with sideways RAM.
+
+### Loading MATHRAM
+
+`MATHRAM` must be in sideways *RAM*. It keeps its numbers in the rest of its own bank, so they take none of LISP's memory; it would not work as a ROM. On a Master, it is loaded together with LISP from the disc:
+
+```
+*SRLOAD R.LISP600 8000 4
+*SRLOAD R.MATHRAM 8000 5
+```
+
+CTRL-BREAK must then be pressed, to let the computer find the new programs. On a Model B, use the loader supplied with the sideways RAM board, and leave the bank that holds `MATHRAM` writable. After `*LISP`, the file `MATHS` defines the LISP functions that make use of it:
+
+```lisp
+(* 'EXEC! MATHS)
+```
+
+This takes about 20 seconds, and is needed for everything that follows. The functions described in this section are in the file `REALS`, which is loaded after it:
+
+```lisp
+(* 'EXEC! REALS)
+```
+
+### Floating-point numbers
+
+Scientists write very large and very small numbers as a few digits and a power of ten, such as 3.14 × 10⁶. The power says where the decimal point belongs, so that the point can "float" to wherever it is needed. The computer does the same with powers of two. Each number takes five bytes, one for the power and four for the digits, which is enough for about nine decimal digits and for numbers of up to 38 figures.
+
+In LISP such a number is a list of its five bytes. `FLOAT` makes one from a whole number: `(FLOAT 7)` is `(131 96 0 0 0)`. The first byte is 128 more than the power of two, and the others are the digits, in binary. There is no need to understand these lists, any more than there is in BASIC, as `FSHOW` turns one into something that can be read.
+
+A fraction such as 3.14 cannot be typed as a number, since LISP has no notation for it. It is written instead as a dotted pair of a whole number and a power of ten: `(314 . -2)` is 314 hundredths, or 3.14. Such a pair is ordinary LISP data, so in a program it has to be quoted.
+
+### Doing sums
+
+`FADD`, `FSUB`, `FMUL` and `FDIV` add, subtract, multiply and divide. Each takes two numbers and gives the answer as a list of bytes, which can be handed straight to the next calculation. For example,
+
+| Expression | Value |
+|---|---|
+| `(FSHOW (FDIV 1 3))` | `0.333333333` |
+| `(FSHOW (FADD '(1 . -1) '(2 . -1)))` | `0.3` |
+| `(FSHOW (FMUL 300 300))` | `90000` |
+| `(FSHOW (FDIV 355 113))` | `3.14159292` |
+| `(FSHOW (FMUL 30000 (FMUL 30000 30000)))` | `2.7E13` |
+
+The product 300 × 300 would have given an overflow error with `TIMES`. In the last answer, `E13` means "times 10 to the power 13". 355 ÷ 113 is a well-known approximation to π, correct to six decimal places.
+
+Note that the arguments can be of three kinds: whole numbers, pairs, and the lists of bytes that come from other calculations. `FLOAT` tells them apart, and every function uses it on its arguments:
+
+```lisp
+(DEFUN FLOAT (X (M))
+   (COND
+      ((OR (NUMBERP X) (NUMBERP (CDR X)))
+         (SETQ M (MATRIX (LIST (LIST X))))
+         (M-CALL 20 M 0 0 0 0 1)
+         (SETQ X (M-BYTES 1546 5))
+         (MFREE M)))
+   X)
+```
+
+A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. The conversion itself is done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 23.20 is about such tables.
+
+Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds, but the same sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
+
+```lisp
+(SETQ PI (FDIV 355 113))
+```
+
+### Returning to whole numbers
+
+The value of `FSHOW` is meant for printing. It is a proper number if the answer happens to be a whole number that LISP can hold, but `0.3` is only an identifier with an unusual name, and nothing can be added to it.
+
+To carry on in ordinary LISP, use `FIX`, which gives the nearest whole number. `(FIX (FDIV 22 7))` is 3. To keep some decimal places, multiply first: `(FIX (FMUL (FDIV 22 7) 1000))` is 3143. The answer must fit in LISP's range, so `(FIX (FMUL 300 300))` gives the error `(TOO LARGE FOR AN INTEGER)`.
+
+`FLESS` compares two numbers. It subtracts them, and looks at the sign of the answer, which is in the second byte:
+
+```lisp
+(DEFUN FLESS (X Y)
+   (GREATERP (CADR (FSUB X Y)) 127))
+```
+
+### Two examples
+
+`MEAN` finds the average of a list of numbers, and is an ordinary LISP loop:
+
+```lisp
+(DEFUN MEAN (L (SUM . 0) (N . 0))
+   (LOOP
+      (WHILE L (FDIV SUM N))
+      (SETQ SUM (FADD SUM (CAR L)))
+      (SETQ N (ADD1 N))
+      (SETQ L (CDR L))))
+```
+
+`(FSHOW (MEAN '(3 4 4 5 6)))` is `4.4`. The variable `SUM` starts as the whole number 0, and becomes a list of bytes at the first addition.
+
+`ROOT` finds a square root by a method known since antiquity. If the guess *g* is too small, then *x* ÷ *g* is too large, and the average of the two is a better guess than either:
+
+```lisp
+(DEFUN ROOT (X (N . 6) (G . 1))
+   (SETQ X (FLOAT X))
+   (LOOP
+      (UNTIL (ZEROP N) G)
+      (SETQ G (FMUL (FADD G (FDIV X G)) '(5 . -1)))
+      (SETQ N (SUB1 N))))
+```
+
+The pair `(5 . -1)` is 0.5, so the loop halves the sum. For the square root of 2, starting from 1, the first four improvements are
+
+```
+1.5
+1.41666667
+1.41421569
+1.41421356
+```
+
+The number of correct digits roughly doubles at every step, and the fourth answer is right to all nine. Section 23.21 has a much faster square root, built into `MATHRAM`.
+
+### Rounding
+
+Nine digits are plenty for most purposes, but they are not endless, and most fractions cannot be stored exactly. One tenth is an example: in binary it has a repeating pattern, just as one third has in decimal. The errors can be made visible by adding 0.1 ten times:
+
+```lisp
+(SETQ X 0)
+(SETQ N 10)
+(LOOP
+   (UNTIL (ZEROP N) (FSHOW X))
+   (SETQ X (FADD X '(1 . -1)))
+   (SETQ N (SUB1 N)))
+```
+
+The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and not 0: the sum is too large by about half a thousand-millionth, too little for `FSHOW` to show. It follows that a program should never test whether two calculated fractions are *equal*. It should test whether they differ by less than some small amount.
+
+### What happens underneath
+
+All this rests on one function. The link between LISP and `MATHRAM` is the function `OSWORD`, also new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read it. This call asks for the whole number 7 in floating point:
+
+```lisp
+(PROGN
+   (OSWORD 179 '(14 14 5 255 7 0 0 0 0))
+   (LIST (PEEK 1539) (PEEK 1540) (PEEK 1541)))
+```
+
+The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the first two bytes of the number 7 as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
+
+`REALS` makes such calls in the function `F-CALL`, and `MATHS` has a similar function, `M-CALL`. Both also turn a bad reply into an error message such as `(DIVISION BY ZERO)`. The [guide to MATHS](../src/maths/README.md) describes every operation.
+
+### Points to remember
+
+- `MATHRAM` must be in sideways RAM that can be written to, and `MATHS` must be loaded before `REALS`.
+- Write 3.14 as `'(314 . -2)`.
+- `FSHOW` is for printing, and `FIX` for returning to whole numbers.
+- Convert a constant once with `FLOAT`, and not every time round a loop.
+- Do not test calculated fractions for equality.
+
+### Suggestions for further work
+
+1. Write `CELSIUS` and `FAHRENHEIT` to convert temperatures. `(FSHOW (FADD (FMUL (FDIV 9 5) 37) 32))` should be 98.6.
+2. Make `ROOT` stop by itself when an improvement changes the guess by less than a given amount.
+3. Add 1 + 1/1 + 1/2 + 1/6 + 1/24 and so on, dividing each term by the next whole number to get the one after it. How many terms does it take to find *e*, 2.71828183?
+
+### The complete listing
+
+```lisp
+; REALS - calculating with fractions, for LISP 6.00
+; See section 23.19 of the addendum.
+; Needs MATHRAM in sideways RAM, and MATHS loaded.
+;
+; A floating-point number is a list of 5 bytes.  Every function
+; here also takes an integer, or a pair such as (314 . -2) for 3.14.
+
+; X as a list of 5 bytes
+(DEFUN FLOAT (X (M))
+   (COND
+      ((OR (NUMBERP X) (NUMBERP (CDR X)))
+         (SETQ M (MATRIX (LIST (LIST X))))
+         (M-CALL 20 M 0 0 0 0 1)
+         (SETQ X (M-BYTES 1546 5))
+         (MFREE M)))
+   X)
+
+; X for printing: an integer, or an identifier such as 3.14
+(DEFUN FSHOW (X (M))
+   (SETQ X (FLOAT X))
+   (SETQ M (MZERO 1 1))
+   (M-CALL 19 M 0 0 0 0 1 X)
+   (SETQ X (MREF M 1 1))
+   (MFREE M)
+   X)
+
+; Do operation OP of MATHRAM on X and Y
+(DEFUN F-CALL (OP X Y (S))
+   (OSWORD 179
+      (APPEND (LIST 14 14 OP 255) (APPEND (FLOAT X) (FLOAT Y))))
+   (SETQ S (PEEK 1539))
+   (COND
+      ((ZEROP S) (M-BYTES 1540 5))
+      (T (ERROR (M-MESSAGE S MATHS-ERRORS)))))
+
+(DEFUN FADD (X Y) (F-CALL 1 X Y))
+(DEFUN FSUB (X Y) (F-CALL 2 X Y))
+(DEFUN FMUL (X Y) (F-CALL 3 X Y))
+(DEFUN FDIV (X Y) (F-CALL 4 X Y))
+
+; T if X is less than Y: if X - Y has a minus sign
+(DEFUN FLESS (X Y)
+   (GREATERP (CADR (FSUB X Y)) 127))
+
+; The integer nearest to X
+(DEFUN FIX (X)
+   (SETQ X (F-CALL 6 X 0))
+   (M-INTEGER (CAR X) (CADR X)))
+
+; ---- Examples ----
+
+; The average of a list of numbers
+(DEFUN MEAN (L (SUM . 0) (N . 0))
+   (LOOP
+      (WHILE L (FDIV SUM N))
+      (SETQ SUM (FADD SUM (CAR L)))
+      (SETQ N (ADD1 N))
+      (SETQ L (CDR L))))
+
+; The square root of X, from N improvements of a guess G
+(DEFUN ROOT (X (N . 6) (G . 1))
+   (SETQ X (FLOAT X))
+   (LOOP
+      (UNTIL (ZEROP N) G)
+      (SETQ G (FMUL (FADD G (FDIV X G)) '(5 . -1)))
+      (SETQ N (SUB1 N))))
+```
+
+## 23.20 Tables of numbers: matrices
+
+`MATHRAM` can work on whole tables of numbers at once. This saves a great deal of time, because LISP has to make only one call for a calculation with hundreds of steps. This section needs `MATHRAM` and the file `MATHS`, loaded as described in section 23.19. The example at the end is kept in the file `LINEFIT`:
+
+```lisp
+(* 'EXEC! LINEFIT)
+```
+
+### Making a matrix
+
+A *matrix* is a table of numbers in rows and columns. `MATRIX` makes one from a list of its rows:
+
+```lisp
+(SETQ A (MATRIX '((2 1) (1 3))))
+```
+
+The value is 1, and this is all LISP ever sees of the matrix: a number by which to refer to it. The table itself is in the sideways RAM. `MPRINT` prints it. The rows may also contain fractions, written as pairs like those of section 23.19: `(25 . -2)` is 0.25.
+
+### Solving equations
+
+Matrices are the natural way to handle simultaneous equations. The equations
+
+- 2*x* + *y* = 3
+- *x* + 3*y* = 5
+
+have the multipliers of `A` above, and the right-hand sides
+
+```lisp
+(SETQ B (MATRIX '((3) (5))))
+```
+
+and `(MPRINT (SOLVE A B))` prints the answer, *x* = 0.8 and *y* = 1.4:
+
+```
+       0.8
+       1.4
+```
+
+There is room to solve 23 equations at once.
+
+### The other calculations
+
+| Call | What it gives |
+|---|---|
+| `(MADD a b)`, `(MSUB a b)` | sum and difference, element by element |
+| `(MMUL a b)` | product: rows of `a` times columns of `b` |
+| `(MSCALE a x)` | `a` with every element multiplied by `x` |
+| `(TRANSPOSE a)` | `a` with rows and columns exchanged |
+| `(INVERSE a)` | the matrix that `a` must be multiplied by to give 1s on the diagonal and 0s elsewhere |
+| `(DET a)` | the determinant of `a` |
+
+With `A` as above, `(DET A)` is 5, and `(MPRINT (INVERSE A))` prints
+
+```
+       0.6      -0.2
+      -0.2       0.4
+```
+
+`(MREF A 2 1)` gives the element in row 2 and column 1. Like `FSHOW` in section 23.19, it gives a number if the element is a whole number that LISP can hold, and otherwise an identifier for printing, such as `0.8`. `(MSET A 2 1 X)` changes the element to `X`. The [guide to MATHS](../src/maths/README.md#using-it-from-lisp) describes all the functions.
+
+### Clearing up
+
+LISP's garbage collector finds lists that are no longer needed, but it knows nothing about matrices. To LISP, the matrix `A` is just the number 1. The programmer must therefore clear up, and since there can be only 16 matrices at a time, forgetting to do so is soon noticed. `(MFREE)` frees all the matrices, and `(MFREE A)` frees `A` together with every matrix made after it.
+
+The macro `WITH-MATRICES` is usually more convenient. It works through a series of actions like `PROGN`, frees the matrices that were made on the way, and returns the value of the last action:
+
+```lisp
+(WITH-MATRICES (DET (MMUL A A)))
+```
+
+The product is freed as soon as its determinant is known. Note that the value of `WITH-MATRICES` should not be a matrix made inside it, as that will just have been freed. The next example shows what to do instead.
+
+### A line through measurements
+
+Suppose that something has been measured ten times, and that the results ought to lie on a straight line, *y* = *ax* + *b*, but that every measurement is a little wrong. What are the best values of *a* and *b*? `RANDOM` (section 23.18) can supply the measurements, by taking the line *y* = 2*x* + 5 and adding an error of up to `E` either way:
+
+```lisp
+(DEFUN MEASURE (N E (L))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CONS
+         (LIST N (PLUS (TIMES 2 N) 5 (WOBBLE E))) L))
+      (SETQ N (SUB1 N))))
+```
+
+```lisp
+(DEFUN WOBBLE (E) (DIFFERENCE (RANDOM (PLUS E E 1)) E))
+```
+
+For example, `(SETQ PTS (MEASURE 10 2))` gave
+
+```lisp
+((1 7) (2 9) (3 13) (4 13) (5 13) (6 16) (7 19) (8 21) (9 22) (10 27))
+```
+
+The usual choice of "best" is the line for which the squares of the errors add up to as little as possible. Put the *x* values in a matrix *A*, each followed by a 1, and the *y* values in a matrix *B*. If *A*ᵀ is *A* with its rows and columns exchanged, then *a* and *b* are the solution of the equations whose multipliers are *A*ᵀ*A* and whose right-hand sides are *A*ᵀ*B*. However many measurements there are, that leaves just two equations:
+
+```lisp
+(DEFUN FIT (POINTS (R) (A) (B) (AT))
+   (SETQ R (MZERO 2 1))
+   (WITH-MATRICES
+      (SETQ A (MATRIX (MAPC X-ROW POINTS)))
+      (SETQ B (MATRIX (MAPC CDR POINTS)))
+      (SETQ AT (TRANSPOSE A))
+      (SOLVE (MMUL AT A) (MMUL AT B) R))
+   R)
+```
+
+```lisp
+(DEFUN X-ROW (P) (LIST (CAR P) 1))
+```
+
+`MAPC` applies a function to each member of a list and makes a list of the results. For the point `(3 13)`, `X-ROW` gives the row `(3 1)`, and `CDR` gives the row `(13)`.
+
+The result must outlive `WITH-MATRICES`, so `FIT` makes an empty matrix `R` for it first. Most of the calculations accept such a matrix as an extra last argument, and store their result in it instead of making a new one. All the others are made after `R`, inside `WITH-MATRICES`, and are freed.
+
+For the measurements above, `(MPRINT (FIT PTS))` prints
+
+```
+2.01212121
+4.93333332
+```
+
+which is close to the 2 and 5 that the measurements were made from. Without any errors, `(MPRINT (FIT (MEASURE 8 0)))` prints 2 and 5.00000001. The last digit is a rounding error of the kind described in section 23.19.
+
+### Points to remember
+
+- A matrix is only a number to LISP. The table is in sideways RAM.
+- There can be 16 matrices at most. Free them with `MFREE`, or use `WITH-MATRICES`.
+- The value of `WITH-MATRICES` should not be a matrix made inside it.
+- Rows and columns are counted from 1.
+- One large request to `MATHRAM` is much faster than many small ones.
+
+### Suggestions for further work
+
+1. Use `SOLVE` to find three numbers from their sums in pairs.
+2. Multiply a matrix by its inverse. Are the answers exactly 0 and 1?
+3. Extend `FIT` to find the best curve *y* = *ax*² + *bx* + *c*. Only `X-ROW` and the size of `R` need to change.
+
+### The complete listing
+
+```lisp
+; LINEFIT - the best line through measurements, for LISP 6.00
+; See section 23.20 of the addendum.
+; Needs MATHRAM in sideways RAM, and MATHS loaded.
+
+; N measurements (x y) of y = 2x + 5, each up to E wrong
+(DEFUN MEASURE (N E (L))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CONS
+         (LIST N (PLUS (TIMES 2 N) 5 (WOBBLE E))) L))
+      (SETQ N (SUB1 N))))
+
+; A random number from -E to E
+(DEFUN WOBBLE (E) (DIFFERENCE (RANDOM (PLUS E E 1)) E))
+
+; The line y = ax + b that lies closest to the points: a matrix
+; with a in its first row and b in its second
+(DEFUN FIT (POINTS (R) (A) (B) (AT))
+   (SETQ R (MZERO 2 1))
+   (WITH-MATRICES
+      (SETQ A (MATRIX (MAPC X-ROW POINTS)))
+      (SETQ B (MATRIX (MAPC CDR POINTS)))
+      (SETQ AT (TRANSPOSE A))
+      (SOLVE (MMUL AT A) (MMUL AT B) R))
+   R)
+
+(DEFUN X-ROW (P) (LIST (CAR P) 1))
+```
+
+## 23.21 Sines, roots and logarithms: MFUNCS
+
+`SHAPES` had to work out its own sines, from a formula, in whole numbers. `MATHRAM` has sines and six other functions of the kind found on a scientific calculator. They are used through the file `MFUNCS`, which is loaded after `MATHS` (see section 23.19). The examples in this section are in the file `TRIG`:
+
+```lisp
+(* 'EXEC! MFUNCS)
+(* 'EXEC! TRIG)
+```
+
+### The seven functions
+
+Each function comes in two forms, one for a single number and one for a whole matrix:
+
+| Function | For a number | *m* if left out | For a matrix |
+|---|---|---|---|
+| Sine | `(ISIN x m)` | 1000 | `(MSIN a)` |
+| Cosine | `(ICOS x m)` | 1000 | `(MCOS a)` |
+| Tangent | `(ITAN x m)` | 1000 | `(MTAN a)` |
+| Arctangent | `(IATN x m)` | 1 | `(MATN a)` |
+| Square root | `(ISQRT x m)` | 1 | `(MSQRT a)` |
+| *e* to the power *x* | `(IEXP x m)` | 1 | `(MEXP a)` |
+| Natural logarithm | `(ILN x m)` | 1000 | `(MLN a)` |
+
+Angles are in degrees, as in `SHAPES`, and not in radians as in BASIC.
+
+### One number at a time
+
+The functions for a number have names that begin with `I`, for *integer*. The sine of 30 degrees is 0.5, which is not a whole number, so these functions multiply the answer by *m* before rounding it to the nearest whole number. `(ISIN 30)` is 500, or 0.5 × 1000, and `(ISIN 30 200)` is 100. The number *x* may be a fraction, written as a pair: `(ISIN '(305 . -1))` is the sine of 30.5 degrees, 508.
+
+Often there is a natural choice for *m*. A point 400 units from the origin, at an angle of 37 degrees, is
+
+```lisp
+(LIST (ICOS 37 400) (ISIN 37 400))
+```
+
+which gives `(319 241)`: compare this with the work that `SHAPES` had to do in section 23.16. In the same way, if the top of a tree is seen at an angle of 38 degrees from 25 metres away, its height above the eye is `(ITAN 38 25)`, or 20 metres. Giving the distance in centimetres, `(ITAN 38 2500)`, gives the more precise 1953. In the other direction, a road that climbs 12 metres in every 100 has a slope of 0.12, and `(IATN '(12 . -2) 10)` gives 68, for an angle of 6.8 degrees. The file `TRIG` has this as a function:
+
+```lisp
+(DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
+```
+
+So `(SLOPE 12)` is 68.
+
+Since both numbers in a division can be scaled alike, their scales cancel. At 5% interest, money doubles in
+
+```lisp
+(QUOTIENT (ILN 2 10000) (ILN '(105 . -2) 10000))
+```
+
+or 14 years. The result of each function must still fit in LISP's whole numbers: `(IEXP 11)` gives the error `(TOO LARGE FOR AN INTEGER)`. A square root of a negative number, or a logarithm of 0 or less, gives `(NO ROOT OR LOGARITHM)`.
+
+### A whole matrix at a time
+
+The functions for a matrix have names that begin with `M`. They make a new matrix, with the function of every element to about nine digits. `(MPRINT (MSIN (MATRIX '((0) (15) (30) (45)))) 12)` prints a small table of sines, in a column 12 characters wide:
+
+```
+           0
+ 0.258819045
+         0.5
+ 0.707106781
+```
+
+### Distances and powers
+
+The matrix functions are the ones to use when the steps in between are too large or too precise for LISP. The distance between two points is a good example, for 300 × 300 alone is more than 32767. `DISTANCE` leaves the squares to `MATHRAM`: a matrix of one row, multiplied by itself turned into a column, gives the sum of its squares.
+
+```lisp
+(DEFUN DISTANCE (DX DY (A))
+   (WITH-MATRICES
+      (SETQ A (MATRIX (LIST (LIST DX DY))))
+      (MREF (MSQRT (MMUL A (TRANSPOSE A))) 1 1)))
+```
+
+`(DISTANCE 300 400)` is 500, and `(DISTANCE 100 100)` is 141.421356. `POWER` raises a number to any power, by multiplying its logarithm:
+
+```lisp
+(DEFUN POWER (X Y)
+   (WITH-MATRICES
+      (MREF (MEXP (MSCALE (MLN (MATRIX (LIST (LIST X)))) Y)) 1 1)))
+```
+
+`(POWER 2 10)` is 1024, `(POWER 2 '(5 . -1))` is 1.41421356, the square root of 2, and `(POWER '(105 . -2) 10)` shows that ten years at 5% multiply a sum of money by 1.62889462.
+
+### Speed
+
+The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN` take 0.8 seconds, and `MSIN` of a matrix with 20 elements takes 0.09. The sines themselves take the same time in both. The difference is the time LISP needs to make 20 calls instead of one.
+
+### Points to remember
+
+- Angles are in degrees.
+- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices.
+- The scale can be any whole number, such as the length of a line.
+- `ISIN`, `ICOS`, `ITAN` and `ILN` multiply by 1000 if no scale is given; the others by 1.
+
+### Suggestions for further work
+
+1. Draw a clock face, using `ICOS` and `ISIN` to find the positions of the hours and hands.
+2. Draw a random walk: start in the middle of the screen, and draw a short line in a random direction again and again.
+3. Rewrite `ROSETTE` from section 23.16 with `ISIN` and `ICOS`. Is it faster?
+
+### The complete listing
+
+```lisp
+; TRIG - distances, slopes and powers, for LISP 6.00
+; See section 23.21 of the addendum.
+; Needs MATHRAM in sideways RAM, and MATHS and MFUNCS loaded.
+
+; The distance between two points that are DX apart across and DY
+; apart up
+(DEFUN DISTANCE (DX DY (A))
+   (WITH-MATRICES
+      (SETQ A (MATRIX (LIST (LIST DX DY))))
+      (MREF (MSQRT (MMUL A (TRANSPOSE A))) 1 1)))
+
+; X to the power Y.  X must be greater than 0
+(DEFUN POWER (X Y)
+   (WITH-MATRICES
+      (MREF (MEXP (MSCALE (MLN (MATRIX (LIST (LIST X)))) Y)) 1 1)))
+
+; The angle in tenths of a degree of a slope that climbs UP for
+; every 100 across
+(DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
+```
+
+## 23.22 Shapes that turn: MSHAPES and DODECA
+
+The arrow of section 23.16 and the cube of section 23.17 spent most of their time in LISP, working out where their corners were. `MATHRAM` can do this as well: given a matrix of points, and a matrix that says how to join them, it turns the shape, finds the points on the screen, and draws the lines. The LISP functions for this are in the file `MSHAPES`. With `MATHRAM` and `MATHS` loaded as in section 23.19, type in MODE 7
+
+```lisp
+(* 'EXEC! MSHAPES)
+```
+
+and then `(MODE 4)` on a Model B, or `(MODE 129)` on a Master.
+
+### Old shapes, faster
+
+The file has new versions of the earlier examples:
+
+| Call | Like | Before | With `MATHRAM` |
+|---|---|---|---|
+| `(FAST-CUBE 60)` | `(SPIN-CUBE 60)` | 34.3 s | 15.9 s |
+| `(FAST-SPIN ARROW 10 36)` | `(SPIN ARROW 10 36)` | 74.1 s | 5.3 s |
+| `(FAST-ROSETTE ARROW 45)` | `(ROSETTE ARROW 45)` | 7.9 s | 2.2 s |
+| `(FAST-CIRCLE 640 512 400)` | `(POLY-CIRCLE 640 512 400)` | 1.2 s | 0.7 s |
+
+The times are for a Model B. What remains is mostly the time that the operating system needs to draw the lines. Do not load `SHAPES` or `CUBE` together with `MSHAPES`: there is little memory to spare on a Model B, and both `SHAPES` and `MSHAPES` have an `ARROW`, written in different ways.
+
+### A shape of your own
+
+A shape is a matrix with a point in each row: *x* to the right, *y* up, and *z* towards the viewer, all measured from the middle of the shape. This is a pyramid, with four corners at the bottom and one at the top:
+
+```lisp
+(SETQ P (MATRIX '((-200 -150 -200) (200 -150 -200)
+   (200 -150 200) (-200 -150 200) (0 250 0))))
+```
+
+A second matrix, the *path*, says how to join the points. It is a list of point numbers, counted from 1. Each means "draw a line to this point", and a minus sign means "move there without drawing":
+
+```lisp
+(SETQ E (MATRIX '((1 2 3 4 1 5 3 -2 5 4))))
+```
+
+`MDRAW` draws the shape once. Its second argument says how the shape is turned, and is made by `ROTATION` from three angles:
+
+```lisp
+(MDRAW P (ROTATION 0 30 20) E)
+```
+
+The first angle turns the shape in the plane of the screen, the second about its upright axis, and the third tips it towards the viewer. `SPIN-SHAPE` makes it spin:
+
+```lisp
+(SPIN-SHAPE P E 60 '(0 0 20) '(0 6 0))
+```
+
+draws 60 pictures. The first list has the angles to start from, and the second what to add to them after each picture. As in section 23.16, each picture is drawn in exclusive-or, and rubbed out by drawing it again.
+
+### Hidden lines
+
+The pyramid is a wire model, in which the lines at the back show through. To leave them out, `MATHRAM` must know about the *faces* of the shape. Each row of the matrix of faces is the direction in which a face points. For the pyramid they are the bottom, back, right, front and left:
+
+```lisp
+(SETQ F (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
+```
+
+The bottom points straight down. The others point outwards and a little up, since the sides of a pyramid lean inwards. The path is then written differently, with a row for each edge: the two points that it joins, and the numbers of the two faces that meet there.
+
+```lisp
+(SETQ E2 (MATRIX '((1 2 1 2) (2 3 1 3) (3 4 1 4) (4 1 1 5)
+   (1 5 2 5) (5 2 2 3) (3 5 3 4) (5 4 4 5))))
+```
+
+```lisp
+(MDRAW P (ROTATION 0 30 20) E2 640 512 0 F)
+```
+
+now draws a solid pyramid in the middle of the screen, at (640, 512). When both faces of an edge point away from the viewer, the edge cannot be seen and is not drawn. This simple rule is right for any solid without hollows. It also saves time: an edge that is left out need not be drawn, and drawing is the slowest part.
+
+### A tumbling dodecahedron
+
+The file `DODECA` puts all this together with `RANDOM`. A *dodecahedron* is a solid with 12 five-sided faces, 20 corners and 30 edges. Return to MODE 7, free the matrices, load the file, and choose the graphics mode again:
+
+```lisp
+(MODE 7)
+(MFREE)
+(* 'EXEC! DODECA)
+(MODE 4)
+(FAST-DODECA 60)
+```
+
+The 60 pictures take about 25 seconds on a Model B. The file makes three matrices when it is loaded: `DODECA`, `DODECA-FACES` and `DODECA-EDGES`. The part of the program that makes it tumble is short:
+
+```lisp
+(DEFUN TWIST () (DIFFERENCE (RANDOM 17) 8))
+```
+
+```lisp
+(DEFUN FAST-DODECA (N (A . (0 0 20)) (PIC) (K))
+   (WITH-MATRICES
+      (SETQ PIC (PICTURE DODECA))
+      (VDU 12 18 3 1)
+      (LOOP
+         (UNTIL (LESSP N 1))
+         (SETQ K (COND ((LESSP N 10) N) (T 10)))
+         (SETQ A (MSPIN DODECA DODECA-EDGES K A
+            (LIST (TWIST) (TWIST) (TWIST))
+            PIC 640 512 DODECA-FACES))
+         (SETQ N (DIFFERENCE N K)))
+      (VDU 18 0 1))
+   'DONE)
+```
+
+`TWIST` is a random number of degrees from −8 to 8. `MSPIN` draws `K` pictures, turning the shape by the same three twists between each one and the next, and returns the angles it has reached. `FAST-DODECA` calls it for 10 pictures at a time, with new twists each time, so that the solid keeps changing direction without jerking about.
+
+`PICTURE` makes a matrix in which `MATHRAM` remembers what it has drawn, so that it can rub it out.
+
+The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a list of numbers to send to `MATHRAM`, and this takes much longer than the arithmetic it asks for. The general rule is to ask `MATHRAM` for a lot of work in each call.
+
+### Points to remember
+
+- Load the files in MODE 7. A Model B has only about 1,300 bytes left in MODE 4 with `DODECA` loaded, so do not load `MFUNCS` or the examples of the earlier sections as well.
+- `(MFREE)` also frees the dodecahedron. Load `DODECA` again to get it back.
+- Points and faces are counted from 1.
+- The rule for hidden lines is only right for solids without hollows. A star, for example, would show lines that should be hidden.
+- There is no perspective: the back of a shape is as large as its front.
+
+### Suggestions for further work
+
+1. Draw the octahedron, which has 6 corners, 8 faces and 12 edges, and make it tumble like the dodecahedron.
+2. Give `FAST-DODECA` a larger or smaller `TWIST`. When does the movement become too jerky?
+3. Write a function that works out the direction of a face from three of its corners.
+
+### The complete listing
+
+```lisp
+; DODECA - a tumbling dodecahedron, for LISP 6.00
+; Needs MATHRAM in sideways RAM, and MATHS and MSHAPES loaded.
+;
+; Load this in MODE 7, then:
+;   (MODE 4)            on a Model B  (on a Master: (MODE 129))
+;   (FAST-DODECA 100)   100 pictures, turning at random
+
+; The matrices are made now, once, so that the lists needn't stay
+; in LISP's memory.  (MFREE) frees them: then load DODECA again.
+
+; The 20 corners: those of a cube, and 12 more
+(SETQ DODECA (MATRIX '(
+   (-220 -220 -220) (-220 -220 220) (-220 220 -220)
+   (-220 220 220) (220 -220 -220) (220 -220 220)
+   (220 220 -220) (220 220 220) (0 -136 -356)
+   (-136 -356 0) (-356 0 -136) (0 -136 356) (-136 356 0)
+   (356 0 -136) (0 136 -356) (136 -356 0) (-356 0 136)
+   (0 136 356) (136 356 0) (356 0 136))))
+
+; The directions that the 12 faces point in
+(SETQ DODECA-FACES (MATRIX '(
+   (0 -1618 -1000) (-1618 -1000 0) (-1000 0 -1618)
+   (0 -1618 1000) (-1618 1000 0) (1000 0 -1618)
+   (0 1618 -1000) (1618 -1000 0) (-1000 0 1618)
+   (0 1618 1000) (1618 1000 0) (1000 0 1618))))
+
+; The 30 edges: from one corner to another, between two faces.
+; Most start where the last one ended, which saves moving there
+(SETQ DODECA-EDGES (MATRIX '(
+   (8 18 10 12) (18 4 9 10) (4 17 5 9) (17 2 2 9)
+   (2 12 4 9) (12 18 9 12) (1 11 2 3) (11 3 3 5)
+   (3 15 3 7) (15 7 6 7) (7 19 7 11) (19 8 10 11)
+   (8 20 11 12) (20 14 8 11) (14 5 6 8) (5 9 1 6)
+   (9 15 3 6) (5 16 1 8) (16 6 4 8) (6 12 4 12)
+   (10 16 1 4) (2 10 2 4) (10 1 1 2) (1 9 1 3) (6 20 8 12)
+   (11 17 2 5) (13 19 7 10) (4 13 5 10) (13 3 5 7)
+   (7 14 6 11))))
+
+; A random number of degrees, from -8 to 8
+(DEFUN TWIST () (DIFFERENCE (RANDOM 17) 8))
+
+; Draw N pictures.  After every 10 it gets a new twist about each
+; of the three axes
+(DEFUN FAST-DODECA (N (A . (0 0 20)) (PIC) (K))
+   (WITH-MATRICES
+      (SETQ PIC (PICTURE DODECA))
+      (VDU 12 18 3 1)
+      (LOOP
+         (UNTIL (LESSP N 1))
+         (SETQ K (COND ((LESSP N 10) N) (T 10)))
+         (SETQ A (MSPIN DODECA DODECA-EDGES K A
+            (LIST (TWIST) (TWIST) (TWIST))
+            PIC 640 512 DODECA-FACES))
+         (SETQ N (DIFFERENCE N K)))
+      (VDU 18 0 1))
+   'DONE)
+
+; Clear out the garbage, so that there is room for MODE 4
+(RECLAIM)
+```

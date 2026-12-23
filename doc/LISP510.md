@@ -139,7 +139,7 @@ New in 6.00: `(OSWORD n list)` makes an operating system OSWORD call: it stores 
 
 ## RANDOM
 
-New in 6.00: `(RANDOM n)` gives a random number from 0 to `n` − 1, for `n` up to 32767. For a throw of a die, use `(ADD1 (RANDOM 6))`. The system clock is mixed in each time, so the numbers differ from run to run, and there is no way to repeat a series.
+New in 6.00: `(RANDOM n)` gives a random number from 0 to `n` − 1, for `n` up to 32767. For a throw of a die, use `(ADD1 (RANDOM 6))`. The system clock is mixed in each time, so the numbers differ from run to run, and there is no way to repeat a series. Section 23.18 of the [addendum](ADDENDUM.md) has examples.
 
 ## Memory
 
@@ -158,12 +158,12 @@ On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes
 [`make-ssd.py`](../src/make-ssd.py), in the `src` folder, puts the ROM on a DFS disc image. Run it in `src`, where the ROM is built:
 
 ```
-python3 make-ssd.py LISP600.ssd "LISP 6.00" LISP600=LISP600
+python3 make-ssd.py LISP600.ssd "LISP 6.00" R.LISP600=LISP600
 ```
 
 On a Master, load it into sideways RAM bank 4, then press CTRL-BREAK:
 
 ```
-*SRLOAD LISP600 8000 4
+*SRLOAD R.LISP600 8000 4
 *LISP
 ```
