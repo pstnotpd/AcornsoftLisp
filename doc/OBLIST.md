@@ -326,6 +326,8 @@ To time a function `TEDIUM`:
    (MAPC '(LAMBDA (N) (PEEK (PLUS 1536 N))) '(1 2 3 4 5 6 7 8)))
 ```
 
+For OSWORD numbers from 128 up, the first two bytes must be the number of bytes sent and the number returned, both counting these two bytes. With a second processor, neither should be more than 127, because the BBC Micro only has room for 128 and some second processors mishandle a block of exactly 128. DFS 0.90 treats every OSWORD number above 127 as its own.
+
 If no ROM knows an OSWORD number, the buffer comes back unchanged. With a second processor, `PEEK` reads the second processor's memory, and OSWORD 5 reads the BBC Micro's: `(PROGN (OSWORD 5 '(0 9 -1 -1 0)) (PEEK 1540))` gives the byte at `&900`.
 
 `*` runs a command as it would at the `>` prompt, so a command that overwrites LISP's memory stops LISP.
