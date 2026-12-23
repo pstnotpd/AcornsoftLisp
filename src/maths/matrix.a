@@ -1,0 +1,1269 @@
+    ; Matrix operations for MATHS.  Matrices are stored by rows, 5 bytes a
+    ; number, one after another in this bank.  A matrix is known by its
+    ; number, from 1; freeing one also frees those made after it.
+
+MAXMAT = 16
+
+!macro step .p, .n {            ; .p = .p + .n
+    clc
+    lda .p
+    adc #.n
+    sta .p
+    bcc +
+    inc .p+1
++
+}
+
+!macro stepw .p, .s {           ; .p = .p + word at .s
+    clc
+    lda .p
+    adc .s
+    sta .p
+    lda .p+1
+    adc .s+1
+    sta .p+1
+}
+
+!macro copyw .from, .to {
+    lda .from
+    sta .to
+    lda .from+1
+    sta .to+1
+}
+
+!macro copynum .from, .to {
+    ldx #4
+-   lda .from,x
+    sta .to,x
+    dex
+    bpl -
+}
+
+!macro copyrow .l, .h, .to {    ; entry X of a table to a word
+    lda .l,x
+    sta .to
+    lda .h,x
+    sta .to+1
+}
+
+    ; ---- Get the arguments: bytes 4 to 9 of the block ----
+args
+    ldy #9
+-   lda (blk),y
+    sta ha-4,y
+    dey
+    cpy #4
+    bcs -
+    rts
+
+    ; Check that X is the number of a matrix.  Keeps X
+chk
+    cpx #0
+    beq nomat
+    cpx nmat
+    beq +
+    bcs nomat
++   rts
+nomat
+    lda #NOMAT
+    jmp fail
+badsize
+    lda #BADSIZE
+    jmp fail
+noroom
+    lda #NOROOM
+    jmp fail
+outside
+    lda #OUTSIDE
+    jmp fail
+
+    ; A (high) and t1 (low) = A * t2.  Uses X
+mul8
+    sta t1
+    lda #0
+    ldx #8
+    lsr t1
+-   bcc +
+    clc
+    adc t2
++   ror
+    ror t1
+    dex
+    bne -
+    rts
+
+    ; tl,th = 5 * A (high), t1 (low)
+times5
+    sta th
+    sta t3
+    lda t1
+    sta tl
+    asl tl
+    rol th
+    asl tl
+    rol th
+    clc
+    lda tl
+    adc t1
+    sta tl
+    lda th
+    adc t3
+    sta th
+    rts
+
+    ; tl,th = address of row er, column ec of matrix X.  Keeps X
+elt
+    stx hsv
+    lda mcol,x
+    sta t2
+    lda er
+    jsr mul8
+    tay
+    clc
+    lda t1
+    adc ec
+    sta t1
+    bcc +
+    iny
++   tya
+    jsr times5
+    ldx hsv
+    clc
+    lda tl
+    adc mlo,x
+    sta tl
+    lda th
+    adc mhi,x
+    sta th
+    rts
+
+    ; tl,th = bytes in a row of matrix X.  Keeps X
+stride
+    lda mcol,x
+    sta t1
+    lda #0
+    jmp times5
+
+    ; cw = number of elements in matrix X, and A,Y = its address
+    ; (low, high).  Keeps X
+whole
+    stx hsv
+    lda mcol,x
+    sta t2
+    lda mrow,x
+    jsr mul8
+    sta cw+1
+    lda t1
+    sta cw
+    ldx hsv
+    lda mlo,x
+    ldy mhi,x
+    rts
+
+
+    ; Count down cw; Z set at the end
+dec16
+    lda cw
+    bne +
+    dec cw+1
++   dec cw
+    lda cw
+    ora cw+1
+    rts
+
+    ; Stop if ESCAPE has been pressed
+esc
+    bit $FF
+    bmi +
+    rts
++   lda #ESCAPE
+    jmp fail
+
+    ; ---- Make a matrix of nr rows and nc columns, all 0: X = its number ----
+alloc
+    ldx nmat
+    cpx #MAXMAT
+    bcs aroom
+    lda nr
+    beq asize
+    lda nc
+    beq asize
+    sta t2
+    lda nr
+    jsr mul8                    ; elements
+    cmp #13                     ; 13*256*5 bytes is more than a bank
+    bcs aroom
+    jsr times5
+    ldx nmat
+    inx
+    clc
+    lda mlo,x
+    adc tl
+    sta t1
+    lda mhi,x
+    adc th
+    bcs aroom
+    cmp #$C0
+    bcc +
+    bne aroom
+    ldy t1
+    bne aroom
++   sta mhi+1,x                 ; where the next one starts
+    lda t1
+    sta mlo+1,x
+    lda nr
+    sta mrow,x
+    lda nc
+    sta mcol,x
+    stx nmat
+    ; Fill matrix X with 0.  Keeps X
+clear
+    jsr whole
+    sta dp
+    sty dp+1
+-   lda #0
+    ldy #4
+--  sta (dp),y
+    dey
+    bpl --
+    +step dp, 5
+    jsr dec16
+    bne -
+    rts
+aroom
+    jmp noroom
+asize
+    jmp badsize
+
+    ; ---- hc is to be nr by nc: check it, or make it if it is 0 ----
+needc
+    ldx hc
+    bne +
+    jsr alloc
+    stx hc
+    rts
++   jsr chk
+    lda mrow,x
+    cmp nr
+    bne asize
+    lda mcol,x
+    cmp nc
+    bne asize
+    rts
+
+    ; Store hc in the block, and finish
+donec
+    ldy #6
+    lda hc
+    sta (blk),y
+    jmp done
+
+    ; ---- Op 16: make a matrix, rows at 7, columns at 8; number at 4 ----
+opdim
+    jsr args
+    lda vr
+    sta nr
+    lda vc
+    sta nc
+    jsr alloc
+    txa
+    ldy #4
+    sta (blk),y
+    jmp done
+
+    ; ---- Op 17: free matrix 4 and all made after it ----
+opfree
+    jsr args
+    ldx ha
+    jsr chk
+    dex
+    stx nmat
+    jmp done
+
+    ; ---- Op 18: size of matrix 4: rows at 7, columns at 8 ----
+opsize
+    jsr args
+    ldx ha
+    jsr chk
+    ldy #7
+    lda mrow,x
+    sta (blk),y
+    iny
+    lda mcol,x
+    sta (blk),y
+    jmp done
+
+    ; dp = address of row vr, column vc of ha, where vn elements must fit;
+    ; p1 = the data in the block
+range
+    jsr args
+    ldx ha
+    jsr chk
+    lda vr
+    cmp mrow,x
+    bcs rout
+    sta er
+    lda vc
+    cmp mcol,x
+    bcs rout
+    sta ec
+    lda vn
+    beq rout
+    jsr elt
+    +copyw tl, dp
+    ; the last one: dp + 5*vn must not pass the end of the matrix
+    lda vn
+    sta t1
+    lda #0
+    jsr times5
+    clc
+    lda tl
+    adc dp
+    sta tl
+    lda th
+    adc dp+1
+    sta th
+    ldx ha
+    lda mlo+1,x
+    cmp tl
+    lda mhi+1,x
+    sbc th
+    bcc rout
+at10
+    clc
+    lda blk
+    adc #10
+    sta p1
+    lda blk+1
+    adc #0
+    sta p1+1
+    rts
+rout
+    jmp outside
+
+    ; ---- Ops 19, 20: vn 5-byte numbers to or from the matrix ----
+opput
+    jsr range
+    ldx vn
+-   jsr copy5
+    +step p1, 5
+    +step dp, 5
+    dex
+    bne -
+    jmp done
+opget
+    jsr range
+    ldx vn
+-   ldy #4
+--  lda (dp),y
+    sta (p1),y
+    dey
+    bpl --
+    +step p1, 5
+    +step dp, 5
+    dex
+    bne -
+    jmp done
+
+copy5                           ; number at p1 to dp
+    ldy #4
+-   lda (p1),y
+    sta (dp),y
+    dey
+    bpl -
+    rts
+
+    ; ---- Op 21: vn integers, each with a power of ten: 3 bytes each ----
+opputi
+    jsr range
+    +copyw p1, src
+    +copyw dp, dst
+-   +copyw src, p1
+    ldy #2
+    lda (p1),y
+    sta pw
+    dey
+    lda (p1),y
+    pha
+    dey
+    lda (p1),y
+    tax
+    pla
+    jsr float
+    jsr scale10
+    +copyw dst, dp
+    jsr packa
+    +step src, 3
+    +step dst, 5
+    dec vn
+    beq +
+    jmp -
++   jmp done
+
+    ; ---- A = A * 10 to the power pw (signed) ----
+scale10
+    lda pw
+    beq srts
+    lda ae
+    beq srts
+    jsr atox                    ; A rounded to X, kept in num
+    ldx #13                     ; at most 13 at a time: 10^13 is exact
+    lda pw
+    bmi sneg
+    cmp #13
+    bcs +
+    tax
++   stx t3
+    sec
+    sbc t3
+    sta pw
+    jsr pow10
+    jsr numx
+    jsr mul
+    jsr btoa
+    jmp scale10
+sneg
+    eor #$FF
+    clc
+    adc #1
+    cmp #13
+    bcs +
+    tax
++   stx t3
+    clc
+    lda pw
+    adc t3
+    sta pw
+    jsr pow10
+    jsr numx
+    jsr div
+    jsr btoa
+    jmp scale10
+srts
+    rts
+
+pow10                           ; Y = 10 to the power X
+    stx t3
+    lda #<one
+    ldx #>one
+    jsr sety
+-   lda t3
+    beq srts
+    dec t3
+    lda #<ten
+    ldx #>ten
+    jsr setx
+    jsr mul
+    jsr btoa
+    lda #<tmp
+    sta dp
+    lda #>tmp
+    sta dp+1
+    jsr packa
+    lda #<tmp
+    ldx #>tmp
+    jsr sety
+    jmp -
+
+atox                            ; round A to num, and X = num
+    lda #<num
+    sta dp
+    lda #>num
+    sta dp+1
+    jsr packa
+numx
+    lda #<num
+    ldx #>num
+setx                            ; X = number at A (low), X (high)
+    sta p1
+    stx p1+1
+    jmp getx
+sety
+    sta p2
+    stx p2+1
+    jmp gety
+
+one !byte $81, 0, 0, 0, 0
+ten !byte $84, $20, 0, 0, 0
+
+    ; ---- Op 22: element vr, vc as text at 10, its length at 9 ----
+optext
+    lda #1
+    ldy #9
+    sta (blk),y
+    jsr range
+    lda #10
+    sta pos
+    +copyw dp, p1
+    jsr getx
+    lda xe
+    bne +
+    lda #'0'
+    jsr out
+    jmp tend
++   lda xs
+    bpl +
+    lda #'-'
+    jsr out
++   lda #0
+    sta xs
+    jsr xtoa
+    jsr atox                    ; num = the number without its sign
+    +copynum num, val
+    ; First guess at the power of ten: (exponent-129) * 77/256
+    lda #77
+    sta t2
+    lda xe
+    sec
+    sbc #129
+    bcc +
+    jsr mul8
+    jmp ++
++   eor #$FF
+    adc #1                      ; carry is clear
+    jsr mul8
+    ldx t1
+    beq +
+    clc
+    adc #1
++   eor #$FF
+    clc
+    adc #1
+++  sta dk
+    ; Scale to a whole number of 9 digits, and correct the guess
+tscale
+    lda #<val
+    ldx #>val
+    jsr setx
+    jsr xtoa
+    sec
+    lda #8
+    sbc dk
+    sta pw
+    jsr scale10
+    lda #160
+    sec
+    sbc ae
+    bcc tmore                   ; far too large
+    tax
+    beq tmore
+    cpx #8
+    bcs tless                   ; far too small
+-   lsr a4
+    ror a3
+    ror a2
+    ror a1
+    ror a0
+    dex
+    bne -
+    lda a0
+    bpl +
+    inc a1
+    bne +
+    inc a2
+    bne +
+    inc a3
+    bne +
+    inc a4
++   ldx #0                      ; less than 100000000?
+    jsr cmp10
+    bcc tless
+    ldx #4                      ; 1000000000 or more?
+    jsr cmp10
+    bcc tdigits
+tmore
+    inc dk
+    jmp tscale
+tless
+    dec dk
+    jmp tscale
+
+cmp10                           ; compare a4..a1 with the constant at X
+    lda a1
+    cmp tens,x
+    lda a2
+    sbc tens+1,x
+    lda a3
+    sbc tens+2,x
+    lda a4
+    sbc tens+3,x
+    rts
+tens
+    !32 100000000, 1000000000
+
+tdigits                         ; 9 digits, last first, dividing by 10
+    ldy #8
+--  lda #0
+    ldx #32
+-   asl a1
+    rol a2
+    rol a3
+    rol a4
+    rol
+    cmp #10
+    bcc +
+    sbc #10
+    inc a1
++   dex
+    bne -
+    ora #'0'
+    sta dig,y
+    dey
+    bpl --
+    ldx #9                      ; leave out zeros at the end
+-   dex
+    beq +
+    lda dig,x
+    cmp #'0'
+    beq -
++   stx last                    ; last digit that counts, from 0
+    lda dk
+    bmi tsmall
+    cmp #9
+    bcs tsci
+    ; Digits 0 to dk, then a point and the rest
+    ldx #0
+-   lda dig,x
+    jsr out
+    cpx dk
+    bcc +
+    cpx last
+    bcs tend2
+    cpx dk
+    bne +
+    lda #'.'
+    jsr out
++   inx
+    bne -
+tend2
+    jmp tend
+tsmall
+    cmp #$FB                    ; -5
+    bcc tsci
+    lda #'0'
+    jsr out
+    lda #'.'
+    jsr out
+-   inc dk
+    beq +
+    lda #'0'
+    jsr out
+    jmp -
++   ldx #0
+-   lda dig,x
+    jsr out
+    cpx last
+    inx
+    bcc -
+    bcs tend
+tsci                            ; 1.234E20
+    ldx #0
+-   lda dig,x
+    jsr out
+    cpx last
+    bcs +
+    cpx #0
+    bne ++
+    lda #'.'
+    jsr out
+++  inx
+    bne -
++   lda #'E'
+    jsr out
+    lda dk
+    bpl +
+    lda #'-'
+    jsr out
+    lda dk
+    eor #$FF
+    clc
+    adc #1
++   ldx #'0'
+-   cmp #10
+    bcc +
+    sbc #10
+    inx
+    bne -
++   pha
+    cpx #'0'
+    beq +
+    txa
+    jsr out
++   pla
+    ora #'0'
+    jsr out
+tend
+    lda pos
+    sec
+    sbc #10
+    ldy #9
+    sta (blk),y
+    jmp done
+
+out                             ; A to the block.  Keeps X
+    ldy pos
+    sta (blk),y
+    inc pos
+    rts
+
+
+    ; ---- Op 23: C = A * B ----
+msize0
+    jmp badsize
+opmmul
+    jsr args
+    ldx ha
+    jsr chk
+    lda mrow,x
+    sta nr
+    lda mcol,x
+    ldx hb
+    jsr chk
+    cmp mrow,x
+    bne msize0
+    lda mcol,x
+    sta nc
+    jsr needc
+    lda hc
+    cmp ha
+    beq msize0
+    cmp hb
+    beq msize0
+    ldx ha
+    +copyrow mlo, mhi, rowp
+    jsr stride
+    +copyw tl, sa
+    ldx hb
+    jsr stride
+    +copyw tl, s2
+    lda #5
+    sta s1
+    lda #0
+    sta s1+1
+    ldx hc
+    +copyrow mlo, mhi, dp
+mrows
+    ldx hb
+    +copyrow mlo, mhi, colp
+    lda nc
+    sta cc
+mcols
+    jsr esc
+    +copyw rowp, p1
+    +copyw colp, p2
+    ldx ha
+    lda mcol,x
+    sta cnt
+    jsr dot
+    jsr packa
+    +step dp, 5
+    +step colp, 5
+    dec cc
+    beq +
+    jmp mcols
++   +stepw rowp, sa
+    dec nr
+    beq +
+    jmp mrows
++   jmp donec
+msize
+    jmp badsize
+
+
+    ; ---- Ops 24, 25: C = A + B, C = A - B ----
+opmadd
+    lda #0
+    beq +
+opmsub
+    lda #$80
++   sta neg
+    jsr args
+    ldx hb
+    jsr chk
+    jsr shapea
+    ldx hb
+    lda mrow,x
+    cmp nr
+    bne msize
+    lda mcol,x
+    cmp nc
+    bne msize
+    jsr needc
+    ldx hb
+    +copyrow mlo, mhi, p2
+    jsr atoc
+-   jsr getx
+    jsr gety
+    lda ys
+    eor neg
+    sta ys
+    jsr sumxy
+    jsr packa
+    +step p1, 5
+    +step p2, 5
+    +step dp, 5
+    jsr dec16
+    beq +
+    jmp -
++   jmp donec
+
+shapea                          ; nr, nc = size of A
+    ldx ha
+    jsr chk
+    lda mrow,x
+    sta nr
+    lda mcol,x
+    sta nc
+    rts
+atoc                            ; p1 = A, dp = C, cw = elements
+    ldx ha
+    jsr whole
+    sta p1
+    sty p1+1
+    ldx hc
+    +copyrow mlo, mhi, dp
+    rts
+
+    ; ---- Op 26: C = A times the number at 10 ----
+opscale
+    jsr args
+    jsr shapea
+    jsr needc
+    jsr at10
+    +copyw p1, p2
+    jsr gety
+    jsr atoc
+-   jsr getx
+    jsr mul
+    jsr btoa
+    jsr packa
+    +step p1, 5
+    +step dp, 5
+    jsr dec16
+    bne -
+    jmp donec
+
+    ; ---- Op 27: C = A with rows and columns exchanged ----
+optrans
+    jsr args
+    ldx ha
+    jsr chk
+    lda mrow,x
+    sta nc
+    lda mcol,x
+    sta nr
+    jsr needc
+    lda hc
+    cmp ha
+    beq rsize
+    ldx ha
+    jsr stride
+    +copyrow mlo, mhi, colp
+    ldx hc
+    +copyrow mlo, mhi, dp
+--  +copyw colp, p1
+    ldx nc
+-   jsr copy5
+    +stepw p1, tl
+    +step dp, 5
+    dex
+    bne -
+    +step colp, 5
+    dec nr
+    beq +
+    jmp --
++   jmp donec
+rsize
+    jmp badsize
+
+    ; ---- Op 28: solve A * C = B for C; if B is 0, C is A's inverse ----
+opsolve
+    jsr args
+    jsr square
+    lda nr
+    sta n
+    ldx hb
+    beq +
+    jsr chk
+    lda mrow,x
+    cmp n
+    bne rsize
+    lda mcol,x
+    sta nc
++   jsr needc
+    lda hc
+    cmp ha
+    beq rsize
+    lda hb
+    bne scopy
+    ldx hc                      ; C = the identity matrix
+    jsr clear
+    lda #0
+    sta er
+-   lda er
+    sta ec
+    ldx hc
+    jsr elt
+    +copyw tl, dp
+    lda #<one
+    sta p1
+    lda #>one
+    sta p1+1
+    jsr copy5
+    inc er
+    lda er
+    cmp n
+    bne -
+    beq +
+scopy
+    ldx hb
+    ldy hc
+    jsr copym
++   jsr lu
+    lda sing
+    beq +
+    lda #SINGULAR
+    jmp fail
++   lda #0                      ; one column of C at a time
+    sta cc
+scol
+    lda #0                      ; forwards
+    sta er
+    sta rf
+-   lda er
+    sta cnt
+    jsr solve1
+    jsr divdiag
+    jsr packd
+    inc er
+    lda er
+    cmp n
+    bne -
+    dec er                      ; backwards: the last is done already
+-   lda er
+    beq +
+    sta rf
+    dec er
+    sec
+    lda n
+    sbc rf
+    sta cnt
+    jsr solve1
+    jsr packd
+    jmp -
++   inc cc
+    lda cc
+    cmp nc
+    beq +
+    jmp scol
++   dec nmat                    ; the copy of A
+    jmp donec
+
+solve1
+    lda cc
+    sta ec
+    lda hc
+    sta hx
+    jmp reduce
+
+square                          ; A must be square: nr = nc = its size
+    jsr shapea
+    cmp nr
+    bne sqbad
+    rts
+sqbad
+    jmp badsize
+
+    ; Copy matrix X to matrix Y, which is the same size
+copym
+    tya
+    pha
+    jsr whole
+    sta p1
+    sty p1+1
+    pla
+    tax
+    +copyrow mlo, mhi, dp
+-   jsr copy5
+    +step p1, 5
+    +step dp, 5
+    jsr dec16
+    bne -
+    rts
+
+    ; ---- Op 29: determinant of A at 10 ----
+opdet
+    jsr args
+    jsr square
+    lda nr
+    sta n
+    lda #0
+    sta hc
+    jsr lu
+    dec nmat
+    +copynum one, val
+    lda sing
+    beq +
+    ldx #4
+    lda #0
+-   sta val,x
+    dex
+    bpl -
+    bmi detend
++   lda #0
+    sta er
+-   lda er
+    sta ec
+    ldx ht
+    jsr elt
+    lda tl
+    ldx th
+    jsr sety
+    lda #<val
+    ldx #>val
+    jsr setx
+    jsr mul
+    jsr btoa
+    lda #<val
+    sta dp
+    lda #>val
+    sta dp+1
+    jsr packa
+    inc er
+    lda er
+    cmp n
+    bne -
+    lda val
+    beq detend
+    lda val+1
+    eor neg
+    sta val+1
+detend
+    jsr at10
+    ldy #4
+-   lda val,y
+    sta (p1),y
+    dey
+    bpl -
+    jmp done
+
+    ; ******************************
+    ; Make a copy T of A, and turn it into L and U, with L*U = A with its
+    ; rows exchanged.  U has 1s on its diagonal, which are not stored.
+    ; The rows of C are exchanged too, if hc is not 0.  Each element comes
+    ; from one dot product, so it is rounded only once.
+    ; neg = $80 if an odd number of rows were exchanged
+    ; sing = not 0 if A is singular, as far as 32 bits can tell
+    ; ******************************
+lu
+    lda nc
+    pha
+    lda n
+    sta nr
+    sta nc
+    jsr alloc
+    stx ht
+    pla
+    sta nc
+    ldx ha
+    ldy ht
+    jsr copym
+    lda #0
+    sta neg
+    sta sing
+    sta kk
+    sta rf
+lcol                            ; column kk of L, and find its largest
+    lda #0
+    sta best
+    sta cmax
+    lda kk
+    sta er
+-   lda ht
+    sta hx
+    lda kk
+    sta ec
+    sta cnt
+    jsr reduce
+    jsr packd
+    lda te                      ; exponent before
+    cmp cmax
+    bcc +
+    sta cmax
++   ldy #0                      ; larger than the best so far?
+    lda (dp),y
+    beq lnext
+    cmp best
+    bcc lnext
+    bne lbetter
+    iny
+    lda (dp),y
+    and #$7F
+    cmp best+1
+    bcc lnext
+    bne lbetter
+--  iny
+    cpy #5
+    beq lnext
+    lda (dp),y
+    cmp best,y
+    bcc lnext
+    beq --
+lbetter
+    ldy #4
+--  lda (dp),y
+    sta best,y
+    dey
+    bpl --
+    lda best+1
+    and #$7F
+    sta best+1
+    lda er
+    sta piv
+lnext
+    inc er
+    lda er
+    cmp n
+    beq +
+    jmp -
++   lda best                    ; no more than rounding errors left?
+    beq lsing
+    clc
+    adc #29
+    bcs +
+    cmp cmax
+    bcc lsing
++   lda piv
+    cmp kk
+    beq +
+    ldx ht
+    jsr swap
+    ldx hc
+    beq ++
+    jsr swap
+++  lda neg
+    eor #$80
+    sta neg
++   lda kk                      ; row kk of U
+    sta er
+    sta ec
+-   inc ec
+    lda ec
+    cmp n
+    beq +
+    lda kk
+    sta cnt
+    jsr reduce
+    jsr divdiag
+    jsr packd
+    jmp -
++   inc kk
+    lda kk
+    cmp n
+    beq +
+    jmp lcol
++   rts
+lsing
+    inc sing
+    rts
+
+    ; A = element er,ec of matrix hx, less the dot product of cnt elements
+    ; from T(er,rf) along the row and from hx(rf,ec) down the column.
+    ; dest = the element's address, te = its exponent before
+reduce
+    jsr esc
+    ldx hx
+    jsr elt
+    lda tl
+    sta dest
+    ldx th
+    stx dest+1
+    jsr setx
+    lda xe
+    sta te
+    lda xs
+    eor #$80
+    sta xs
+    jsr xtoa
+    lda cnt
+    beq rneg
+    lda ec
+    pha
+    lda rf
+    sta ec
+    ldx ht
+    jsr elt
+    +copyw tl, p1
+    pla
+    sta ec
+    lda er
+    pha
+    lda rf
+    sta er
+    ldx hx
+    jsr elt
+    +copyw tl, p2
+    pla
+    sta er
+    jsr stride
+    +copyw tl, s2
+    lda #5
+    sta s1
+    lda #0
+    sta s1+1
+    jsr dotmore
+rneg
+    lda as
+    eor #$80
+    sta as
+    rts
+
+    ; A = A / T(er,er)
+divdiag
+    jsr atox
+    lda ec
+    pha
+    lda er
+    sta ec
+    ldx ht
+    jsr elt
+    pla
+    sta ec
+    lda tl
+    ldx th
+    jsr sety
+    jsr div
+    jmp btoa
+
+packd                           ; A to the element REDUCE worked on
+    +copyw dest, dp
+    jmp packa
+
+    ; Exchange rows kk and piv of matrix X
+swap
+    lda #0
+    sta ec
+    lda kk
+    sta er
+    jsr elt
+    +copyw tl, p1
+    lda piv
+    sta er
+    jsr elt
+    +copyw tl, p2
+    lda mcol,x
+    sta t3
+--  ldy #4
+-   lda (p1),y
+    tax
+    lda (p2),y
+    sta (p1),y
+    txa
+    sta (p2),y
+    dey
+    bpl -
+    +step p1, 5
+    +step p2, 5
+    dec t3
+    bne --
+    rts

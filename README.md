@@ -3,6 +3,7 @@ Files related to Acornsoft Lisp
 
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
 - [src](src): the source of the ROM, version 6.00.
+  - [src/maths](src/maths): `MATHS`, floating-point arithmetic and matrix calculations for sideways RAM, called with `OSWORD`.
 - [doc](doc): guides to LISP 6.00.
   - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD`, new in 6.00.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
@@ -11,7 +12,8 @@ Files related to Acornsoft Lisp
     - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`;
     - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
-    - `LISP600`, the generated LISP 6.00 ROM image.
+    - `LISP600`, the generated LISP 6.00 ROM image;
+    - `MATHS`, LISP functions for calculating with matrices and fractions, and `MATHRAM`, the program for sideways RAM that they need. See [Using it from LISP](src/maths/README.md#using-it-from-lisp).
 
     See [Running LISP 6.00](#running-lisp-600) below.
 

@@ -1,0 +1,1011 @@
+    ; MATHS - floating point and matrix arithmetic, called with OSWORD &B3.
+    ;
+    ; This is not a ROM image for an EPROM: it must run from sideways RAM,
+    ; because it keeps its workspace and matrices in its own 16K bank.
+    ; It takes no memory from the current language.
+    ;
+    ; Numbers are in BBC BASIC's 5-byte format: exponent (excess 128,
+    ; 0 for the number zero), then a 32-bit mantissa, top byte first, with
+    ; the sign in place of its top bit.
+    ;
+    ; Assemble with: acme -o MATHRAM maths.a
+
+    !cpu 6502
+    * = $8000
+
+OSBYTE = $FFF4
+OSNEWL = $FFE7
+OSASCI = $FFE3
+
+OSWNUM = $B3                    ; our OSWORD number
+
+    ; Status codes, returned in byte 3 of the block
+OK     = 0
+BADOP  = 1                      ; unknown operation
+BIG    = 2                      ; overflow
+DIVZ   = 3                      ; division by zero
+NOTINT = 4                      ; doesn't fit in a 16-bit integer
+SINGULAR = 5                    ; no solution: the matrix is singular
+ESCAPE = 6                      ; ESCAPE was pressed
+NOMAT  = 7                      ; no matrix with that number
+BADSIZE = 8                     ; sizes don't match, or C is A or B
+NOROOM = 9                      ; no room for the matrix
+OUTSIDE = 10                    ; elements outside the matrix
+
+    ; ---- Zero page, saved on entry and put back on exit ----
+ZP     = $30
+xe     = ZP                     ; X operand: exponent, sign, mantissa
+xs     = ZP+1
+x3     = ZP+2                   ; top byte, bit 7 set
+x2     = ZP+3
+x1     = ZP+4
+x0     = ZP+5
+ye     = ZP+6                   ; Y operand
+ys     = ZP+7
+y3     = ZP+8
+y2     = ZP+9
+y1     = ZP+10
+y0     = ZP+11
+be     = ZP+12                  ; B: product or quotient, 40-bit mantissa
+bs     = ZP+13
+b4     = ZP+14
+b3     = ZP+15
+b2     = ZP+16
+b1     = ZP+17
+b0     = ZP+18
+bx     = ZP+19                  ; one byte below b0
+ae     = ZP+20                  ; A: accumulator, 40-bit mantissa
+as     = ZP+21
+a4     = ZP+22
+a3     = ZP+23
+a2     = ZP+24
+a1     = ZP+25
+a0     = ZP+26
+cy     = ZP+27                  ; carry byte in MUL
+hi     = ZP+28
+f1l    = ZP+29                  ; pointers into the table of squares
+f1h    = ZP+31
+f2l    = ZP+33
+f2h    = ZP+35
+p1     = ZP+37                  ; operand pointers
+p2     = ZP+39
+s1     = ZP+41                  ; steps between elements, in bytes
+s2     = ZP+43
+cnt    = ZP+45
+blk    = ZP+46                  ; the caller's OSWORD block
+dp     = ZP+48                  ; where PACKA stores a number
+ZPLEN  = 50
+
+    ; ******************************
+    ; Header
+    ; ******************************
+    !byte 0, 0, 0               ; no language entry
+    jmp service
+    !byte $82                   ; service entry, 6502 code
+    !byte copyr-$8000
+    !byte 1
+title
+    !text "MATHS", 0
+    !text "0.02"
+copyr
+    !text 0, "(C)2026", 0
+
+    ; ******************************
+    ; Service calls: OSWORD and *HELP
+    ; ******************************
+service
+    cmp #8
+    beq osword
+    cmp #9
+    beq help
+    rts
+
+osword
+    lda $EF
+    cmp #OSWNUM
+    bne notours
+    jsr writable
+    bne notours                 ; status stays as the caller set it
+    tya
+    pha
+    txa
+    pha
+    php
+    jsr call
+    plp
+    pla
+    tax
+    pla
+    tay
+    lda #0                      ; claim the call
+    rts
+notours
+    lda #8
+    rts
+
+help
+    tya
+    pha
+    txa
+    pha
+    ldx #0
+-   lda helptx,x
+    beq +
+    jsr OSASCI
+    inx
+    bne -
++   jsr writable
+    beq +
+    ldx #0
+-   lda ramtx,x
+    beq +
+    jsr OSASCI
+    inx
+    bne -
++   jsr OSNEWL
+    pla
+    tax
+    pla
+    tay
+    lda #9
+    rts
+helptx
+    !text 13, "MATHS 0.02", 0
+ramtx
+    !text " needs sideways RAM", 0
+
+    ; Z set if this bank can be written to.  Keeps X and Y.
+writable
+    lda probe
+    eor #$FF
+    sta probe
+    cmp probe
+    rts
+probe
+    !byte $55
+
+    ; ******************************
+    ; Carry out the operation in the block at (&F0)
+    ; ******************************
+call
+    ldx #ZPLEN-1
+-   lda ZP,x
+    sta zpsave,x
+    dex
+    bpl -
+    lda $F0                     ; before interrupts can change them
+    sta blk
+    lda $F1
+    sta blk+1
+    cli
+    tsx
+    stx stack
+    ldy #2
+    lda (blk),y
+    cmp #(optabe-optab)/2
+    bcs badop
+    asl
+    tax
+    lda optab+1,x
+    pha
+    lda optab,x
+    pha
+    lda nmat
+    sta nsave
+    lda #OK
+    sta status
+    rts                         ; jump to the operation
+badop
+    lda #BADOP
+    ; Give up with status A, from any depth
+fail
+    ldx stack
+    txs
+    sta status
+    lda nsave                   ; free any matrix it made
+    sta nmat
+    ; Every operation ends with JMP DONE
+done
+    ldy #3
+    lda status
+    sta (blk),y
+    ldx #ZPLEN-1
+-   lda zpsave,x
+    sta ZP,x
+    dex
+    bpl -
+    rts
+
+optab
+    !word opid-1, opadd-1, opsub-1, opmul-1, opdiv-1, opflt-1, opint-1
+    !for i, 7, 15 { !word badop-1 }
+    !word opdim-1, opfree-1, opsize-1, opput-1, opget-1, opputi-1
+    !word optext-1, opmmul-1, opmadd-1, opmsub-1, opscale-1, optrans-1
+    !word opsolve-1, opdet-1
+optabe
+
+    ; Op 0: version, free workspace in bytes, and number of matrices, at 4 to 8
+opid
+    ldy #4
+    lda #2
+    sta (blk),y
+    iny
+    lda #0
+    sta (blk),y
+    iny
+    ldx nmat
+    sec
+    lda #0
+    sbc mlo+1,x
+    sta (blk),y
+    iny
+    lda #$C0
+    sbc mhi+1,x
+    sta (blk),y
+    iny
+    txa
+    sta (blk),y
+    jmp done
+
+    ; Ops 1 to 4: number at 4 op number at 9, result at 4
+opsub
+    jsr getxy
+    lda ys
+    eor #$80
+    sta ys
+    jmp addxy
+opadd
+    jsr getxy
+addxy
+    jsr sumxy
+    jmp result
+sumxy                           ; A = X + Y
+    jsr xtoa
+    ldx #4                      ; Y to B
+-   lda ye,x
+    sta be,x
+    dex
+    bpl -
+    lda y0
+    sta b1
+    lda #0
+    sta b0
+    jmp add
+opmul
+    jsr getxy
+    jsr mul
+    jsr btoa
+    jmp result
+opdiv
+    jsr getxy
+    jsr div
+    jsr btoa
+    jmp result
+
+    ; Op 5: the integer at 4 to floating point at 4
+opflt
+    ldy #4
+    lda (blk),y
+    tax
+    iny
+    lda (blk),y
+    jsr float
+result
+    jsr at4
+    lda p1
+    sta dp
+    lda p1+1
+    sta dp+1
+    jsr packa
+    jmp done
+
+    ; Op 6: floating point at 4 to the nearest integer at 4
+opint
+    jsr at4
+    jsr getx
+    jsr xtoa
+    jsr fix
+    ldy #4
+    txa
+    sta (blk),y
+    iny
+    lda a4
+    sta (blk),y
+    jmp done
+
+at4                             ; p1 = block+4
+    clc
+    lda blk
+    adc #4
+    sta p1
+    lda blk+1
+    adc #0
+    sta p1+1
+    rts
+
+getxy
+    jsr at4
+    clc
+    lda p1
+    adc #5
+    sta p2
+    lda p1+1
+    adc #0
+    sta p2+1
+    jsr gety
+    ; fall into GETX
+
+    ; ******************************
+    ; Unpack (p1) to X, or (p2) to Y
+    ; ******************************
+!macro unpack .p, .e {
+    ldy #0
+    lda (.p),y
+    sta .e
+    iny
+    lda (.p),y
+    sta .e+1
+    ora #$80
+    sta .e+2
+    iny
+    lda (.p),y
+    sta .e+3
+    iny
+    lda (.p),y
+    sta .e+4
+    iny
+    lda (.p),y
+    sta .e+5
+}
+getx
+    +unpack p1, xe
+    rts
+gety
+    +unpack p2, ye
+    rts
+
+xtoa
+    ldx #5
+-   lda xe,x
+    sta ae,x
+    dex
+    bpl -
+    lda #0
+    sta a0
+    rts
+
+btoa
+    ldx #6
+-   lda be,x
+    sta ae,x
+    dex
+    bpl -
+    rts
+
+    ; ******************************
+    ; Round A to 32 bits and store it at (dp)
+    ; ******************************
+packa
+    lda ae
+    beq pzero
+    lda a0
+    bpl pstore
+    inc a1
+    bne pstore
+    inc a2
+    bne pstore
+    inc a3
+    bne pstore
+    inc a4
+    bne pstore
+    lda #$80
+    sta a4
+    inc ae
+    beq toobig
+pstore
+    ldy #0
+    lda ae
+    sta (dp),y
+    iny
+    lda as
+    and #$80
+    sta as
+    lda a4
+    and #$7F
+    ora as
+    sta (dp),y
+    iny
+    lda a3
+    sta (dp),y
+    iny
+    lda a2
+    sta (dp),y
+    iny
+    lda a1
+    sta (dp),y
+    rts
+pzero
+    ldy #4
+-   sta (dp),y
+    dey
+    bpl -
+    rts
+toobig
+    lda #BIG
+    jmp fail
+
+    ; ******************************
+    ; B = X * Y
+    ; ******************************
+    ; Uses a*b = f(a+b)-f(a-b), where f(n) is n*n/4 without its
+    ; remainder.  f1l,f1h point at f(a+..) and f2l,f2h at f(..-a).
+    ; The 3 smallest of the 16 byte products are left out; they are too
+    ; small to change the 40-bit result by more than 2 in its last place.
+    ; Each step makes byte product + column + carry byte, which always
+    ; fits in 16 bits.
+
+!macro prod .y, .col, .first, .addcol {
+    ldy .y
+    sec
+    lda (f1l),y
+    sbc (f2l),y
+    tax
+    lda (f1h),y
+    sbc (f2h),y
+    sta hi
+    txa
+    !if .first = 0 {
+        clc
+        adc cy
+        bcc +
+        inc hi
+        clc
++
+    }
+    !if .addcol {
+        !if .first { clc }
+        adc .col
+        sta .col
+        lda hi
+        adc #0
+    } else {
+        sta .col
+        lda hi
+    }
+    sta cy
+}
+!macro row .x {                 ; set the table pointers for byte .x
+    sta f1l
+    sta f1h
+    eor #$FF
+    sta f2l
+    sta f2h
+}
+
+mzero
+    lda #0
+    sta be
+    rts
+mul
+    lda xe
+    beq mzero
+    lda ye
+    beq mzero
+    lda #>sq1l
+    sta f1l+1
+    lda #>sq1h
+    sta f1h+1
+    lda #>sq2l
+    sta f2l+1
+    lda #>sq2h
+    sta f2h+1
+    lda x0
+    bne +
+    jmp r0zero
++
+    +row x0
+    +prod y2, bx, 1, 0
+    +prod y3, b0, 0, 0
+    sta b1
+    jmp r1
+r0zero
+    sta bx
+    sta b0
+    sta b1
+r1  lda x1
+    bne +
+    jmp r1zero
++
+    +row x1
+    +prod y1, bx, 1, 1
+    +prod y2, b0, 0, 1
+    +prod y3, b1, 0, 1
+r1zero
+    sta b2
+    lda x2
+    bne +
+    jmp r2zero
++
+    +row x2
+    +prod y0, bx, 1, 1
+    +prod y1, b0, 0, 1
+    +prod y2, b1, 0, 1
+    +prod y3, b2, 0, 1
+r2zero
+    sta b3
+    lda x3
+    +row x3
+    +prod y0, b0, 1, 1
+    +prod y1, b1, 0, 1
+    +prod y2, b2, 0, 1
+    +prod y3, b3, 0, 1
+    sta b4
+    lda xs
+    eor ys
+    sta bs
+    clc
+    lda xe
+    adc ye
+    bcs +
+    sbc #127                    ; carry is clear: subtracts 128
+    bcc mtiny
+    beq mtiny
+    bcs ++
++   bmi mbig
+    ora #$80
+++  sta be
+    lda b4
+    bmi +
+    asl bx                      ; the product was below a half
+    rol b0
+    rol b1
+    rol b2
+    rol b3
+    rol b4
+    dec be
++   rts
+mtiny
+    jmp mzero
+mbig
+    eor #$80                    ; sum of exponents - 256
+    jmp dbig
+
+    ; ******************************
+    ; B = X / Y, by shifting and subtracting
+    ; ******************************
+div
+    lda ye
+    bne +
+    lda #DIVZ
+    jmp fail
++   lda xe
+    beq dzero2
+    ldx #40
+    clc
+    jmp dloop
+dzero2
+    jmp mzero
+dloop
+    bcs dsub
+    lda x3
+    cmp y3
+    bne +
+    lda x2
+    cmp y2
+    bne +
+    lda x1
+    cmp y1
+    bne +
+    lda x0
+    cmp y0
++   bcc dno
+dsub
+    lda x0
+    sbc y0
+    sta x0
+    lda x1
+    sbc y1
+    sta x1
+    lda x2
+    sbc y2
+    sta x2
+    lda x3
+    sbc y3
+    sta x3
+    sec
+dno
+    rol b0
+    rol b1
+    rol b2
+    rol b3
+    rol b4
+    asl x0
+    rol x1
+    rol x2
+    rol x3
+    dex
+    bne dloop
+    lda xs
+    eor ys
+    sta bs
+    sec                         ; exponent xe-ye+129
+    lda xe
+    sbc ye
+    bcs +
+    adc #129                    ; xe<ye, carry clear: must carry out
+    bcc dzero
+    beq dzero
+    bcs ++
++   adc #128                    ; xe>=ye, carry set: must not
+    bcs dbig
+++  sta be
+    lda b4
+    bmi +
+    asl b0
+    rol b1
+    rol b2
+    rol b3
+    rol b4
+    dec be
++   rts
+dbig                            ; 256 is still all right if it drops by 1
+    bne dover
+    lda b4
+    bmi dover
+    asl b0
+    rol b1
+    rol b2
+    rol b3
+    rol b4
+    lda #255
+    sta be
+    rts
+dzero
+    jmp mzero
+dover
+    jmp toobig
+
+    ; ******************************
+    ; A = A + B
+    ; ******************************
+!macro right .m4, .m3, .m2, .m1, .m0 { ; shift right A (1 to 39) places
+-   cmp #8
+    bcc +
+    sbc #8
+    ldx .m1
+    stx .m0
+    ldx .m2
+    stx .m1
+    ldx .m3
+    stx .m2
+    ldx .m4
+    stx .m3
+    ldx #0
+    stx .m4
+    beq -
++   tax
+    beq +
+    lda .m4
+-   lsr
+    ror .m3
+    ror .m2
+    ror .m1
+    ror .m0
+    dex
+    bne -
+    sta .m4
++
+}
+add
+    lda be
+    beq arts
+    lda ae
+    beq abtoa
+    sec
+    sbc be
+    beq aligned
+    bcc ashift
+    cmp #40
+    bcs arts                    ; B is too small to matter
+    +right b4, b3, b2, b1, b0
+    jmp aligned
+abtoa
+    jmp btoa
+arts
+    rts
+ashift
+    eor #$FF
+    adc #1                      ; carry is clear
+    cmp #40
+    bcs abtoa                   ; A is too small to matter
+    ldx be
+    stx ae
+    +right a4, a3, a2, a1, a0
+aligned
+    lda as
+    eor bs
+    bmi asub
+    clc
+    lda a0
+    adc b0
+    sta a0
+    lda a1
+    adc b1
+    sta a1
+    lda a2
+    adc b2
+    sta a2
+    lda a3
+    adc b3
+    sta a3
+    lda a4
+    adc b4
+    sta a4
+    bcc arts
+    ror a4
+    ror a3
+    ror a2
+    ror a1
+    ror a0
+    inc ae
+    bne arts
+    jmp toobig
+asub
+    sec
+    lda a0
+    sbc b0
+    sta a0
+    lda a1
+    sbc b1
+    sta a1
+    lda a2
+    sbc b2
+    sta a2
+    lda a3
+    sbc b3
+    sta a3
+    lda a4
+    sbc b4
+    sta a4
+    bcs norm
+    ldx #4                      ; went negative: negate it
+    sec
+-   lda #0
+    sbc a4,x
+    sta a4,x
+    dex
+    bpl -
+    lda as
+    eor #$80
+    sta as
+
+    ; Shift A left until its top bit is set
+norm
+    ldx #5
+-   lda a4
+    bmi nrts
+    bne nbits
+    lda a3                      ; a whole byte at a time
+    sta a4
+    lda a2
+    sta a3
+    lda a1
+    sta a2
+    lda a0
+    sta a1
+    lda #0
+    sta a0
+    lda ae
+    sec
+    sbc #8
+    bcc nzero
+    beq nzero
+    sta ae
+    dex
+    bne -
+nzero
+    lda #0
+    sta ae
+nrts
+    rts
+nbits
+    dec ae
+    beq nzero
+    asl a0
+    rol a1
+    rol a2
+    rol a3
+    rol a4
+    bpl nbits
+    rts
+
+    ; ******************************
+    ; Integers: A = the integer in A (high) and X (low)
+    ; ******************************
+float
+    sta as
+    cmp #0
+    bpl +
+    eor #$FF
+    pha
+    txa
+    eor #$FF
+    clc
+    adc #1
+    tax
+    pla
+    adc #0
++   sta a4
+    stx a3
+    lda #0
+    sta a2
+    sta a1
+    sta a0
+    lda #128+16
+    sta ae
+    jmp norm
+
+    ; The integer nearest to A, in a4 (high) and X (low)
+fix
+    lda ae
+    cmp #128
+    bcs +
+    ldx #0                      ; below a half
+    stx a4
+    rts
++   lda #128+16
+    sec
+    sbc ae
+    bcc fbig                    ; 65536 or more
+    beq fround
+    tax
+-   lsr a4
+    ror a3
+    ror a2
+    dex
+    bne -
+fround
+    lda a2                      ; round on the first bit lost
+    asl
+    lda a3
+    adc #0
+    tax
+    lda a4
+    adc #0
+    bcs fbig
+    sta a4
+    bit as
+    bmi fneg
+    lda a4
+    bmi fbig
+    rts
+fneg
+    txa
+    eor #$FF
+    clc
+    adc #1
+    tax
+    lda a4
+    eor #$FF
+    adc #0
+    sta a4
+    bmi +                       ; -1 to -32768
+    bne fbig
+    txa
+    bne fbig                    ; 0 is all right, anything else is not
++   rts
+fbig
+    lda #NOTINT
+    jmp fail
+
+    ; ******************************
+    ; A = sum of (p1)*(p2), for cnt pairs, s1 and s2 bytes apart
+    ; ******************************
+dot
+    lda #0
+    sta ae
+dotmore                         ; the same, adding to what is in A
+-   +unpack p1, xe
+    +unpack p2, ye
+    jsr mul
+    jsr add
+    clc
+    lda p1
+    adc s1
+    sta p1
+    lda p1+1
+    adc s1+1
+    sta p1+1
+    clc
+    lda p2
+    adc s2
+    sta p2
+    lda p2+1
+    adc s2+1
+    sta p2+1
+    dec cnt
+    beq +
+    jmp -
++   rts
+
+    !src "matrix.a"
+
+codeend
+
+    ; ******************************
+    ; Tables of squares: sq1(n) = n*n/4 for n = 0 to 510, and
+    ; sq2(n) = sq1(n-255), low and high bytes
+    ; ******************************
+    !align 255, 0
+sq1l
+    !for i, 0, 511 { !byte <((i*i)/4) }
+sq1h
+    !for i, 0, 511 { !byte >(((i*i)/4) & $FFFF) }
+sq2l
+    !for i, 0, 511 { !byte <(((i-255)*(i-255))/4) }
+sq2h
+    !for i, 0, 511 { !byte >((((i-255)*(i-255))/4) & $FFFF) }
+
+    ; ******************************
+    ; Workspace in our own bank
+    ; ******************************
+zpsave
+    !fill ZPLEN
+stack
+    !byte 0
+status
+    !byte 0
+nsave   !byte 0                 ; matrices when the call began
+hsv     !byte 0
+t1      !byte 0
+t2      !byte 0
+t3      !byte 0
+tl      !byte 0
+th      !byte 0
+cw      !word 0
+ha      !byte 0                 ; bytes 4 to 9 of the block: matrices
+hb      !byte 0
+hc      !byte 0
+vr      !byte 0                 ; row, column, count
+vc      !byte 0
+vn      !byte 0
+nr      !byte 0                 ; size of the result
+nc      !byte 0
+er      !byte 0                 ; row and column for ELT
+ec      !byte 0
+rf      !byte 0
+hx      !byte 0
+ht      !byte 0
+n       !byte 0
+kk      !byte 0
+cc      !byte 0
+piv     !byte 0
+neg     !byte 0
+sing    !byte 0
+te      !byte 0
+cmax    !byte 0
+best    !fill 5
+num     !fill 5
+tmp     !fill 5
+val     !fill 5
+dig     !fill 9
+last    !byte 0
+pos     !byte 0
+dk      !byte 0
+pw      !byte 0
+src     !word 0
+dst     !word 0
+dest    !word 0
+rowp    !word 0
+colp    !word 0
+sa      !word 0
+    ; The matrices: how many, their sizes, and where they start.  Entry
+    ; nmat+1 of the addresses is where the free space starts
+nmat    !byte 0
+mrow    !fill MAXMAT+1
+mcol    !fill MAXMAT+1
+mlo     !byte 0, <work
+        !fill MAXMAT
+mhi     !byte 0, >work
+        !fill MAXMAT
+work                            ; the matrices go from here to &BFFF
