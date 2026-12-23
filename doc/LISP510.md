@@ -131,15 +131,19 @@ Step 3 comes before step 4, so the expansion **cannot see the macro's own parame
 - **Macros aren't hygienic.** Like classic LISP macros, an expansion can refer to, or clash with, the caller's variables.
 - **Macros can't be passed to `APPLY` or `MAPCAR` as functions.** They give the errors "APPLY argument" and "Function expected". Macros only work as the head of an expression that is evaluated.
 
+## OSWORD
+
+`(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK`. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
+
 ## Memory
 
-The new LISP definitions make the image in the ROM 737 bytes longer, which means 694 bytes less free heap after `(RECLAIM)`:
+The new definitions make the image in the ROM 755 bytes longer, which means 712 bytes less free heap after `(RECLAIM)`:
 
 | Machine | Free bytes (5.10) |
 |---|---|
-| Model B, MODE 7 | 20,268 |
-| Master, MODE 7 | 23,084 |
-| Second processor | 47,916 |
+| Model B, MODE 7 | 20,250 |
+| Master, MODE 7 | 23,066 |
+| Second processor | 47,642 |
 
 On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes (see [Changes](../src/Changes)).
 

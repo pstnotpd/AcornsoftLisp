@@ -219,3 +219,5 @@ INKEYV
     jmp INKEY
 GNSYMV
     jmp GENSYM
+OSWRDV
+    jmp OSWRDF

@@ -1,6 +1,6 @@
 # LISP 5.10 reference: every OBLIST entry
 
-This guide describes every identifier that `(OBLIST)` returns in LISP 5.10 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 155 entries:
+This guide describes every identifier that `(OBLIST)` returns in LISP 5.10 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 156 entries:
 
 - 137 come with LISP 5.10 itself, from the ROM and its built-in image.
 - 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
@@ -316,7 +316,17 @@ To time a function `TEDIUM`:
 | `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. |
 | `(CALL addr a)` | Subr | Calls machine code at `addr` with `a` (optional) in the accumulator, and returns the accumulator afterwards. `(CALL -32)` calls OSRDCH and waits for a key. |
 | `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. |
+| `(OSWORD n list)` | Subr | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer. |
 | `(ADVAL n)` | Subr | Analogue input `n` (1 to 4), joystick fire buttons (0), or the state of a buffer (negative `n`). `(ADVAL -1)` is meant to give the number of characters waiting in the keyboard buffer. |
+
+`OSWORD` keeps the low byte of each number, so `-1` is sent as 255, and stores at most 256 bytes. The list must have a number for every byte the call reads or writes. Read the reply with `PEEK` in the same expression as the call, because LISP uses the same buffer when it reads names and for `SOUND`, `ENVELOPE` and other functions. This gives the 8 rows of the letter A's shape, from OSWORD 10:
+
+```lisp
+(PROGN (OSWORD 10 '(65 0 0 0 0 0 0 0 0))
+   (MAPC '(LAMBDA (N) (PEEK (PLUS 1536 N))) '(1 2 3 4 5 6 7 8)))
+```
+
+If no ROM knows an OSWORD number, the buffer comes back unchanged. With a second processor, `PEEK` reads the second processor's memory, and OSWORD 5 reads the BBC Micro's: `(PROGN (OSWORD 5 '(0 9 -1 -1 0)) (PEEK 1540))` gives the byte at `&900`.
 
 `*` runs a command as it would at the `>` prompt, so a command that overwrites LISP's memory stops LISP.
 
@@ -485,6 +495,7 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `OPEN` | Subr | ROM | [Files](#files) |
 | `OR` | Fsubr | ROM | [Logic](#logic-and-control) |
 | `ORDINAL` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `OSWORD` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
 | `PEEK` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
 | `PERIOD` | Variable | ROM | [Constants](#constants-and-variables) |
 | `PLIST` | Subr | ROM | [Property lists](#property-lists) |

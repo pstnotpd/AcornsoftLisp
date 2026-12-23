@@ -156,3 +156,11 @@ Speed: one page lower on the Tube, RESERV, frames, arguments
  earlier speed changes, on a Model B (FIB 15) is now 13.4% faster,
  (TAK 12 8 4) 16.0%, a CONS loop 13.8% and one GC 9.7%.  These
  changes cost 186 bytes of code.
+
+New function: (OSWORD n list)
+ Puts the low bytes of the numbers in the list in OSWBUF ($0600) and
+ calls OSWORD n with it, as SOUND and ENVELOPE do.  The value is T,
+ and the reply is left in OSWBUF for PEEK.  OSWBUF is outside the
+ heap on a second processor too.  Two pieces of code that could never
+ run, at the end of ENV and GTARG, are gone.  Together these cost 59
+ bytes of code and 18 of image, which leaves 26 and 12.

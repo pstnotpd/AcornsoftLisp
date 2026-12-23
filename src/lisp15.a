@@ -79,6 +79,11 @@ s_GENSYM
     !word v_GENSYM
     !word $0000
     !text "GENSYM"
+s_OSWORD
+    !byte CHARF, $0C
+    !word v_OSWORD
+    !word $0000
+    !text "OSWORD"
 v_MODE
     !byte SUBRF, $01
     !word $0000
@@ -139,6 +144,10 @@ v_GENSYM
     !byte SUBRF, $00
     !word $0000
     !word GNSYMV
+v_OSWORD
+    !byte SUBRF, $02
+    !word $0000
+    !word OSWRDV
 
 ATOP
     !byte $00

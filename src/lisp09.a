@@ -207,18 +207,64 @@ MORENV
     bne MORENV
     lda #8
     bne ENTOSW
-    bne MORENV
-    lda #8
-    bne ENTOSW
 
-    ; **** Get an argument
-GTARG
-    lda TVS+10,x
-    sta WSA
+
+    ; ******************************
+    ; (OSWORD n list) puts the low
+    ; bytes of the numbers in the
+    ; list in OSWBUF, and calls
+    ; OSWORD n with it.  The reply is
+    ; left in OSWBUF for PEEK to read.
+    ; At most 256 bytes are stored.
+    ; ******************************
+OSWRDF
+    ldx #0
+OSWLP
+    lda ARGB+1
+    beq OSWGO                                      ; NIL: end of list
+    ldy #0
+    lda (ARGB),y
+    bpl OSWERR                                     ; Not a list
+    iny
+    lda (ARGB),y                                   ; Get CAR
+    sta ARG
+    iny
+    lda (ARGB),y
+    jsr OSWNUM
+    sta OSWBUF,x
+    ldy #3
+    lda (ARGB),y                                   ; Get CDR
+    pha
+    iny
+    lda (ARGB),y
+    sta ARGB+1
+    pla
+    sta ARGB
     inx
-    lda TVS+10,x
-    sta WSA+1
-    inx
+    bne OSWLP
+OSWGO
+    lda ARGA
+    sta ARG
+    lda ARGA+1
+    jsr OSWNUM
+    jmp ENTOSW                                     ; Value is T
+
+    ; Low byte of the number at ARG, high address in A
+OSWNUM
+    sta ARG+1
+    tay
+    beq OSWERR
+    ldy #0
+    lda (ARG),y
+    cmp #NUMF
+    bne OSWERR
+    ldy #2
+    lda (ARG),y
+    rts
+
+OSWERR
+    jmp NUER                                       ; Non-numeric argument
+
 
     ; ******************************
     ;  Now the clock handling
