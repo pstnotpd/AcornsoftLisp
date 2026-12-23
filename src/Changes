@@ -172,3 +172,14 @@ New function: (OSWORD n list)
  heap on a second processor too.  Two pieces of code that could never
  run, at the end of ENV and GTARG, are gone.  Together these cost 59
  bytes of code and 18 of image, which leaves 26 and 12.
+
+New function: (RANDOM n)
+ A random number from 0 to n-1 (n up to 32767).  A 16-bit shift
+ register is stepped 16 times after mixing in the system clock, and
+ its low 15 bits go to REMAINDER.  The code is in the unused part of
+ the two vector pages (lisp12.a), so it takes no code space; the three
+ calls it makes into the program are relocated with the vectors when
+ running on a second processor, and the relocation loop now counts
+ vectors instead of going to the end of the pages.  It takes 18 bytes
+ of image.  Two needless Ts in init.lsp are gone, which gives 10 back,
+ so 4 bytes of image are left, and still 26 of code.

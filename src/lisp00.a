@@ -121,6 +121,7 @@ LISP
 	TEMP40	=	$0411
 ;	IODCB no longer used, see note at KBCHK
 ;	IODCB	=	$0416
+	SEED	=	$0416	; For RANDOM: 2 bytes
 	PWORD	=	$041b
 	GCTIME	=	$0420
 	TIMEW	=	$0425

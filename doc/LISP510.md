@@ -7,7 +7,7 @@ LISP 5.10 is Acornsoft LISP 4.08 with the shadow screen mode fix from 5.01. It a
 
 This guide explains how to use them. [Changes](../src/Changes) describes how they are implemented.
 
-LISP 6.00 is 5.10 with one new function, [`OSWORD`](#osword).
+LISP 6.00 is 5.10 with two new functions, [`OSWORD`](#osword) and [`RANDOM`](#random).
 
 `*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. In 5.10 they are `LISP 5.10`, `LISP 05` (the same as 5.00 and 5.01) and 5.
 
@@ -137,15 +137,19 @@ Step 3 comes before step 4, so the expansion **cannot see the macro's own parame
 
 New in 6.00: `(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK`. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
 
+## RANDOM
+
+New in 6.00: `(RANDOM n)` gives a random number from 0 to `n` − 1, for `n` up to 32767. For a throw of a die, use `(ADD1 (RANDOM 6))`. The system clock is mixed in each time, so the numbers differ from run to run, and there is no way to repeat a series.
+
 ## Memory
 
-The new definitions make the image in the ROM 755 bytes longer, which means 712 bytes less free heap after `(RECLAIM)`:
+The new definitions make the image in the ROM 763 bytes longer, which means 720 bytes less free heap after `(RECLAIM)`:
 
 | Machine | Free bytes (6.00) |
 |---|---|
-| Model B, MODE 7 | 20,250 |
-| Master, MODE 7 | 23,066 |
-| Second processor | 47,642 |
+| Model B, MODE 7 | 20,242 |
+| Master, MODE 7 | 23,058 |
+| Second processor | 47,634 |
 
 On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes (see [Changes](../src/Changes)).
 

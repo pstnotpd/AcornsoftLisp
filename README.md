@@ -5,7 +5,7 @@ Files related to Acornsoft Lisp
 - [src](src): the source of the ROM, version 6.00.
   - [src/maths](src/maths): `MATHS`, floating-point arithmetic, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
 - [doc](doc): guides to LISP 6.00.
-  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD`, new in 6.00.
+  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD` and `RANDOM`, new in 6.00.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds five sample applications (macros, FILTER, LET, SHAPES and CUBE) to chapter 23 of the book.
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:

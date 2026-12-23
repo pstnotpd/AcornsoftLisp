@@ -84,6 +84,11 @@ s_OSWORD
     !word v_OSWORD
     !word $0000
     !text "OSWORD"
+s_RANDOM
+    !byte CHARF, $0C
+    !word v_RANDOM
+    !word $0000
+    !text "RANDOM"
 v_MODE
     !byte SUBRF, $01
     !word $0000
@@ -148,6 +153,10 @@ v_OSWORD
     !byte SUBRF, $02
     !word $0000
     !word OSWRDV
+v_RANDOM
+    !byte SUBRF, $01
+    !word $0000
+    !word RANDV
 
 ATOP
     !byte $00

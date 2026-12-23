@@ -118,6 +118,7 @@ INTUBE
     lda VECBOT
     sta RELBS+1
     ldy #0
+    ldx #(VECEND-VECTAB)/3                         ; No. of vectors
 LOOP3
     lda (RELBS),y
     clc
@@ -130,7 +131,7 @@ LOOP3
     lda RELBS+1
     adc #0
     sta RELBS+1
-    cmp IMBOT
+    dex
     bne LOOP3
     lda #COLDST                                    ; Prevent warm start offer
     sta STATYP

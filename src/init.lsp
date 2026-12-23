@@ -52,7 +52,7 @@
 
 (defun append (a b)
   (cond ((atom a) b)
-        (t (cons (car a) (append (cdr a) b)))))
+        ((cons (car a) (append (cdr a) b)))))
 
 ; ~x reads as (quasiquote x): qq_ turns the template into code
 ; that builds it, which is then evaluated where ~ was used
@@ -62,7 +62,7 @@
     ((eq (car x_) (quote unquote)) (cadr x_))
     ((and (not (atom (car x_))) (eq (caar x_) (quote unquote-splicing)))
      (list (quote append) (cadr (car x_)) (qq_ (cdr x_))))
-    (t (list (quote cons) (qq_ (car x_)) (qq_ (cdr x_))))))
+    ((list (quote cons) (qq_ (car x_)) (qq_ (cdr x_))))))
 
 (defun quasiquote x_ (eval (qq_ (car x_))))
 

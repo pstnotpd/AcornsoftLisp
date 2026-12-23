@@ -5,7 +5,7 @@ This guide describes every identifier that `(OBLIST)` returns in LISP 6.00 after
 - 138 come with LISP 6.00 itself, from the ROM and its built-in image.
 - 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
 
-The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD`, the only new name in 6.00, was tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.
+The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD` and `RANDOM`, the new names in 6.00, were tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.
 
 For comments, read macros, quasiquote and `DEFMACRO`, see also [LISP510.md](LISP510.md).
 
@@ -172,6 +172,7 @@ All arguments must be numbers. A result outside −32768 to 32767 gives an overf
 | `(TIMES n …)` | Subr | Product of up to 28 numbers: `(TIMES 28 4 -2)` gives −224. |
 | `(QUOTIENT a b)` | Subr | `a` ÷ `b`, rounded towards zero: `(QUOTIENT -400 6)` gives −66. |
 | `(REMAINDER a b)` | Subr | Remainder of `a` ÷ `b`, never negative: `(REMAINDER -400 6)` gives 4. |
+| `(RANDOM n)` | Subr **(6.00)** | Random number from 0 to `n` − 1: `(RANDOM 6)` gives 0, 1, 2, 3, 4 or 5. `n` can be up to 32767; 0 gives an overflow error. |
 | `(MINUS n)` | Subr | −`n`. |
 | `(ADD1 n)` | Subr | `n` + 1. |
 | `(SUB1 n)` | Subr | `n` − 1. |
@@ -515,6 +516,7 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `QUOTE` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
 | `QUOTIENT` | Subr | ROM | [Arithmetic](#arithmetic) |
 | `RDF` | Expr | UTILS | [Files](#files) |
+| `RANDOM` | Subr | ROM | [Arithmetic](#arithmetic) |
 | `READ` | Subr | ROM | [Input](#keyboard-input) |
 | `READLINE` | Subr | ROM | [Input](#keyboard-input) |
 | `RECLAIM` | Subr | ROM | [Memory](#memory-images-and-the-machine) |

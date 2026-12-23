@@ -221,3 +221,61 @@ GNSYMV
     jmp GENSYM
 OSWRDV
     jmp OSWRDF
+
+    ; ******************************
+    ; (RANDOM n) is a random number
+    ; from 0 to n-1.  It is here, and
+    ; not with the other functions,
+    ; because these pages have room.
+    ; They can be anywhere in memory,
+    ; so only the calls before VECEND,
+    ; which are adjusted like the
+    ; vectors, can be to addresses in
+    ; the program, and there can be no
+    ; JMP to an address in here.
+    ; ******************************
+RNDREM
+    jmp REM
+RANDV
+    jsr ALLNUM                                     ; Is n a number?
+    jsr ALNUM                                      ; Cell for the dividend
+VECEND
+    !if (VECEND-VECTAB) % 3 != 0 {
+        !error "Vectors out of step"
+    }
+    lda #osword_read_clock                         ; Mix in the clock
+    ldx #<TIMEW
+    ldy #>TIMEW
+    jsr OSWORD
+    lda SEED
+    eor TIMEW
+    ldy #16                                        ; Shift register: 16 new bits
+RNDLP
+    asl
+    rol SEED+1
+    bcc RNDNX
+    eor #$39
+RNDNX
+    dey
+    bne RNDLP
+    sta SEED
+    ldy #2
+    sta (POINT),y
+    iny
+    lda SEED+1
+    and #$7F
+    sta (POINT),y
+    ldx #1                                         ; Now (REMAINDER cell n)
+RNDARG
+    lda ARGA,x
+    sta ARGB,x
+    lda POINT,x
+    sta ARGA,x
+    dex
+    bpl RNDARG
+    inc TVSEXT                                     ; In case of GC
+    inc TVSEXT
+    bne RNDREM                                     ; Always taken
+    !if * > VECVAL + $200 {
+        !error "Vector pages are full"
+    }
