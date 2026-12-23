@@ -6,7 +6,7 @@
 
 The disc image [LISP600GAMES.ssd](../../doc/LISP600GAMES.ssd) has it as `R.GAMERAM`. On a Master, type `*SRLOAD R.GAMERAM 8000 5` and press CTRL-BREAK. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
 
-Section 23.21 of the [addendum](../../doc/ADDENDUM.md) shows how two versions of the game `MUNCH` use it.
+Section 25.6 of the [addendum](../../doc/ADDENDUM.md) shows how two versions of the game `MUNCH` use it.
 
 ## The parameter block
 

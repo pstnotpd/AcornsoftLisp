@@ -6,7 +6,7 @@ Files related to Acornsoft Lisp
   - [src/maths](src/maths): `MATHS`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
   - [src/games](src/games): `GAMERAM`, gliding shapes for games, also for sideways RAM and called with `OSWORD`.
 - [doc](doc): the guide to LISP 6.00, and the discs.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds nine sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM`, `INLINE`, the game `MUNCH` and `GAMERAM`), and a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes).
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes), and a [chapter 25](doc/ADDENDUM.md#chapter-25-how-munch-works) on how the game `MUNCH` works.
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
@@ -87,13 +87,13 @@ Then try:
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
-| `MUNCH` | addendum 23.20 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
-| `MUNCH2` | addendum 23.20 | the same game for a second processor, with four ghosts. On `LISP600GAMES.ssd`; `(MODE 5)`, then `(MUNCH)` |
-| `MUNCHG`, `MUNCHG2` | addendum 23.21 | versions in which everything glides, without and with a second processor. On `LISP600GAMES.ssd`; they need `GAMERAM` in sideways RAM |
 | `REALS` | addendum 24.2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
 | `LINEFIT` | addendum 24.3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
 | `TRIG` | addendum 24.4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
 | `DODECA` | addendum 24.5 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
+| `MUNCH` | addendum 25 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
+| `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts. On `LISP600GAMES.ssd`; `(MODE 5)`, then `(MUNCH)` |
+| `MUNCHG`, `MUNCHG2` | addendum 25 | versions in which everything glides, without and with a second processor. On `LISP600GAMES.ssd`; they need `GAMERAM` in sideways RAM |
 
 The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 

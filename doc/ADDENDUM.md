@@ -2,7 +2,7 @@
 
 This is an addendum to *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0), the manual for Acornsoft LISP. Wherever this addendum, or a comment in one of its programs, says "the book", it means that one.
 
-Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.21, about what LISP 6.00 has added since. It also adds a chapter 24, about `MATHRAM`, a program for sideways RAM that calculates for LISP. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
+Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, about `MATHRAM`, a program for sideways RAM that calculates for LISP, and a chapter 25, which explains how the game `MUNCH` works. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
 
 The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in the folder [`src/lispsrc`](../src/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
 
@@ -25,14 +25,22 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [23.17 A spinning cube: CUBE](#2317-a-spinning-cube-cube)
   - [23.18 Random numbers: RANDOM](#2318-random-numbers-random)
   - [23.19 Faster programs with macros: INLINE](#2319-faster-programs-with-macros-inline)
-  - [23.20 A maze game: MUNCH](#2320-a-maze-game-munch)
-  - [23.21 Letting things glide: GAMERAM](#2321-letting-things-glide-gameram)
 - [Chapter 24: Calculating with MATHRAM](#chapter-24-calculating-with-mathram)
   - [24.1 Setting up and using MATHRAM](#241-setting-up-and-using-mathram)
   - [24.2 Calculating with fractions: REALS](#242-calculating-with-fractions-reals)
   - [24.3 Tables of numbers: matrices](#243-tables-of-numbers-matrices)
   - [24.4 Sines, roots and logarithms: MFUNCS](#244-sines-roots-and-logarithms-mfuncs)
   - [24.5 Shapes that turn: MSHAPES and DODECA](#245-shapes-that-turn-mshapes-and-dodeca)
+- [Chapter 25: How MUNCH works](#chapter-25-how-munch-works)
+  - [25.1 Playing the game](#251-playing-the-game)
+  - [25.2 The maze](#252-the-maze)
+  - [25.3 One step of the game](#253-one-step-of-the-game)
+  - [25.4 The ghosts](#254-the-ghosts)
+  - [25.5 Memory and garbage](#255-memory-and-garbage)
+  - [25.6 Letting things glide: GAMERAM](#256-letting-things-glide-gameram)
+  - [25.7 Two processors: MUNCH2 and MUNCHG2](#257-two-processors-munch2-and-munchg2)
+  - [25.8 Points to remember](#258-points-to-remember)
+  - [25.9 The listings](#259-the-listings)
 - [Appendix D: The OBLIST of LISP 6.00](#appendix-d-the-oblist-of-lisp-600)
   - [Kinds of entry](#kinds-of-entry)
   - [D.1 Names built into LISP](#d1-names-built-into-lisp)
@@ -2071,816 +2079,6 @@ Leave out `MACROP` and `EXPANSION` if `UTILS` is loaded, as `TRACE` needs them.
       REPLACE-ITEM IS-SMALLER))
 ```
 
-## 23.20 A maze game: MUNCH
-
-`MUNCH` is a game in the style of Pac-Man, written in LISP only. You steer a muncher through a maze, and eat all the dots while three ghosts chase you. The large dots frighten the ghosts for a while, and then you can catch them. A game like this has to do a lot in a short time, and on a Model B it has little memory to do it in. This section is about how lists can help with both.
-
-Load it in MODE 7, with nothing else loaded, which takes more than a minute:
-
-```lisp
-(* 'EXEC! MUNCH)
-(MODE 5)
-(MUNCH)
-```
-
-On a Master, use `(MODE 133)` instead of `(MODE 5)`. Start LISP again after playing, as the file throws away some parts of LISP to make room. The cursor keys move the muncher, and ESCAPE stops the game. A dot is worth 10 points, a large dot 50, and a ghost 200. There are three lives, and when the maze is empty a new one starts.
-
-### A maze made of links
-
-The obvious way to store a maze is as a table, in which a program looks up what is at column *x* and row *y*. LISP has no tables, and finding an item in a list means walking along it. But a game hardly ever needs to know what is at some *x* and *y*. It needs to know what is *next to* the place where something is now. So each place in the maze is a list that contains the places around it:
-
-```lisp
-((tile . (x . y)) . ((up . left) . (down . right)))
-```
-
-`tile` is the picture that is there, such as a dot, and `x` and `y` say where to draw it. The other four are the neighbouring places themselves, or NIL where there is a wall. If `P` is a place, then
-
-| Expression | Value |
-|---|---|
-| `(CAADR P)` | the place above it |
-| `(CDADR P)` | the place on its left |
-| `(CADDR P)` | the place below it |
-| `(CDDDR P)` | the place on its right |
-
-All four are built into LISP, so one call of a machine-code function takes a step through the maze, and at the same time tells whether there is a wall. There is no arithmetic, and nothing new is stored. The tunnel needs no special treatment either: the place at the left end simply has the one at the right end as its left neighbour.
-
-Lists like these go round in circles: the place to the right of `P` has `P` on its left. LISP and its garbage collector can deal with that, but `PRINT` cannot, as it would never come to the end. The functions that make the maze therefore return `DONE`, and never a place.
-
-### Making the maze
-
-The maze is typed in as a picture, of which only the left half is needed:
-
-```lisp
-(SETQ MAZE '(
-   #ooooooo##
-   #O##o##o##
-   #ooooooooo
-   …
-```
-
-`BUILD` splits each row into characters with `EXPLODE`, adds its reflection, and gives it to `BUILD-ROW`. That makes a place for each character that is not a wall, and `JOIN` links it both ways to the one above it and the one on its left. Together these link every place to all its neighbours:
-
-```lisp
-(DEFUN JOIN (P A L)
-   (COND (A (RPLACA (CADR P) A) (RPLACA (CDDR A) P)))
-   (COND (L (RPLACD (CADR P) L) (RPLACD (CDDR L) P))))
-```
-
-The places are also put into three lists, `DOTS`, `PILLS` and `SPACES`, so that the maze can be filled again for the next round.
-
-### Directions as values
-
-A direction is a list `(move back key . picture)`:
-
-```lisp
-(SETQ LEFT (CONS CDADR '(NIL -26 2 234 235)))
-```
-
-Its first item is the function `CDADR` itself, not its name. If `W` is a direction, `((CAR W) P)` is therefore the next place that way from `P`, whichever direction it is. The second item becomes the opposite direction, `-26` is the `INKEY` number of the key, and the rest is the picture of the muncher facing that way. The functions that move things need not contain a separate case for each direction:
-
-```lisp
-(DEFUN MOVE-PAC ((P))
-   (COND (((CAR WANT) PAC) (SETQ GOING WANT)))
-   (SETQ OLD NIL)
-   (COND
-      ((SETQ P ((CAR GOING) PAC))
-         (SETQ OLD PAC)
-         (HALF GOING PAC P SHUT)
-         (SETQ PAC P)
-         (EAT (CAAR P)))))
-```
-
-`WANT` is the direction of the last key pressed, and `GOING` the direction in which the muncher is moving. It turns as soon as there is an opening, so a key can be pressed a little before the corner.
-
-### Two pictures for every step
-
-Moving a whole square at a time looks jerky, so everything that moves is drawn twice in each step: first by `HALF`, halfway between the old place and the new one, and then in the new place by `PAC-ARRIVES` and `ARRIVE`. A square is one character wide and two high. Up and down, halfway is therefore just one line further, and the same characters can be used. Sideways it is half a character, so there are four more characters for each picture, which hold it moved along by half the width.
-
-A ghost need not remember where it came from. Its way is known, so the place behind it is the next one the opposite way.
-
-### What the ghosts think
-
-A ghost never turns back. At every place it tries the directions one by one, those that lead towards the muncher first:
-
-```lisp
-(OR (AND (CADDR G) (TRY SIDE))
-   (TRY TALL)
-   (TRY SIDE)
-   (TRY (CADR SIDE))
-   (TRY (CADR TALL)))
-```
-
-`SIDE` is left or right and `TALL` up or down, whichever is nearer to the muncher. `TRY` sets `NEXT` and returns T if that way is open, and then `OR` stops. The first ghost prefers to go sideways and the others up or down, so they do not all take the same path. If a ghost is frightened, `SIDE` and `TALL` are changed into their opposites, and the same lines make it run away.
-
-Two more things make them less perfect. A ghost rests at one beat in five, so the muncher is a little faster, and each time one ghost may be chosen to go astray until the next rest. The beats are kept in another list that goes round in a circle, `(T T T T NIL T T T T NIL …)`, so that no counting is needed.
-
-### Fitting it into memory
-
-In MODE 5 a Model B has about 11,500 bytes for LISP, and the 128 places alone take nearly 4,000 of them. These things made the game fit:
-
-- **The maze is made while the file is loaded, in MODE 7.** The functions that make it are then set to NIL at the end of the file, so that the garbage collector can reclaim them. The picture of the maze goes as well.
-- **Numbers are shared.** Each number that LISP reads or works out takes 4 bytes. All places in a column use the same number from the list `COLUMNS` as their `x`. At the end of the file, `SHARE` does this for the numbers in the functions as well. The number 17 occurs nine times, for example, and afterwards all nine are the same one. This alone saves more than 300 bytes.
-- **The characters are defined by `VDU 23` lines in the file,** and not by a function. The computer remembers the shapes, so LISP can forget the lines.
-- **Parts of LISP that the game does not use are thrown away too,** such as `SPRINT` and `DEFMACRO`, and in the end even `DEFUN`. They return when LISP is started again.
-
-That leaves about 1,200 bytes.
-
-### Making no garbage at all
-
-When those bytes are used up the garbage has to be collected. That takes 0.8 seconds on a Model B, and the game stands still. In the first version of this program it happened every five seconds. Now it never happens while you play, because nothing in the game makes garbage any more.
-
-`CAR`, `SETQ`, `RPLACA`, `VDU`, `SOUND` and `INKEY` for a key use no memory. Every new number does, such as the values of `(SUB1 N)`, `(TIME)` or `(RANDOM 5)`, and so does every new list. The solution is to count without numbers, by walking along lists that are there already:
-
-- **The dots that are left.** `LEFT-OVER` begins as `DOTS`, the list of all the dots. For each dot eaten it becomes its own CDR, and when it is NIL the maze is empty. It does not matter that the dots are not eaten in that order, as only the length counts.
-- **Fright.** `LONG` is the last part of `DOTS`, 40 items long. The ghosts are frightened until `FRIGHT` has come to its end.
-- **The score.** `DIGITS` is a ring with the characters 0 to 9: after 9 comes 0 again. `SCORE` is a list of four places in that ring, one for each digit. To add 1 is to go one place further, and if that place is 0, the next digit goes on as well:
-
-  ```lisp
-  (DEFUN BUMP (S)
-     (COND
-        (S (RPLACA S (CDAR S))
-           (COND ((EQ (CAR S) DIGITS) (BUMP (CDR S)))))))
-  ```
-
-- **Chance.** `LUCK` is a ring too, with the functions `CAR`, `CADR`, `CADDR` and `NULL` in it. `((CAR LUCK) GHOSTS)` is one of the three ghosts, or NIL. The ring also goes one place further whenever a key is pressed, so the player cannot foresee which it will be.
-- **Time.** A loop that waits until `(TIME)` is large enough makes a new number each time round. `TICK` adds a short silent note to the queue of a sound channel that the game does not use:
-
-  ```lisp
-  (DEFUN TICK ()
-     (SOUND 3 0 0 (COND ((CAR SLOW) 1) (T 2))))
-  ```
-
-  When the queue is full, `SOUND` waits until there is room. This keeps time exactly.
-
-`MAPC` is not as innocent as it looks: it makes a list of the values of the function, even if nobody wants it. The game uses `LOOP` instead.
-
-There are still a few numbers in what happens between lives. `PLAY` therefore calls `RECLAIM` when `READY!` is shown, where a short pause seems natural. In tests of a minute on a Model B, the garbage was collected at those moments only.
-
-A Model B makes about four steps a second, each in two halves, and a second processor about six.
-
-### A version for a second processor: MUNCH2
-
-A second processor has about 34,000 bytes left with the game loaded, and works faster. `MUNCH2`, on the disc `LISP600GAMES.ssd`, uses that for a fourth ghost, and draws everything four times in each step instead of twice. It has so much memory that it can count with ordinary numbers and still never stop. It is loaded and played in the same way, always in `(MODE 5)`:
-
-```lisp
-(* 'EXEC! MUNCH2)
-```
-
-It needs more characters than the 32 from 224 on. `(OSBYTE 20 3)` at the start of the file gives those from 128 on shapes of their own. The memory for them is in the BBC Micro, and not in the second processor, so LISP loses nothing.
-
-More pictures also take more time, because each of them is sent to the BBC Micro one character at a time. `MUNCH2` makes about four steps a second in quarters, where `MUNCH` makes six in halves on the same machine. Section 23.21 shows how to have both speed and smoothness.
-
-### Points to remember
-
-- Store what a program asks for most. Here that is the neighbours of a place, and not its position.
-- A list can contain itself, by way of `RPLACA` and `RPLACD`. Never print such a list. This includes the messages after an error, which show the arguments of each function: the game switches ESCAPE off with `(OSBYTE 229 1)`, and looks for the key itself.
-- Functions are values. They can be kept in a list and called from there, as in `((CAR W) P)`.
-- Functions that are needed only once can be thrown away after use.
-- In a program that must run smoothly, avoid making new numbers and lists, and call `RECLAIM` at a moment when a pause does no harm. A list that exists already can often be used to count.
-
-### Suggestions for further work
-
-1. Design a maze of your own. Every place needs at least two ways out, as a ghost cannot turn back, and the number 69 in `MAKE-RINGS` is the number of dots, large ones included, less 40. `M` and `G` must both be in the middle column, and the places to the left and right of `G` must be open.
-2. Change the numbers in `MAKE-WAYS` to use other keys: Z, X, : and / are −98, −67, −73 and −105.
-3. Let the ghosts become faster in each new maze, by changing `BEAT`.
-4. On a Master or a second processor there is room for more. Add a fourth ghost, or a fruit that appears now and then.
-5. Give each ghost a character of its own. One could aim for a place some steps in front of the muncher, using `GOING`.
-
-### The complete listing
-
-```lisp
-; MUNCH - a maze game in the style of Pac-Man, for LISP 6.00
-; Written in LISP only: it needs neither UTILS nor MATHRAM.
-; See section 23.20 of the addendum.
-;
-; Load this in MODE 7, with nothing else loaded, then:
-;   (MODE 5)     on a Model B, or with a second processor
-;   (MODE 133)   on a Master
-;   (MUNCH)
-; Use the cursor keys to move, and ESCAPE to stop.
-;
-; To have enough memory on a Model B, the end of this file throws
-; away the parts of LISP that the game does not use: SPRINT, XTAB,
-; CHARCOUNT, BYTES, DEFUN, DEFMACRO and QUASIQUOTE.
-; Start LISP again to have them back.
-;
-; While you play, this makes no garbage at all, so that the game
-; never stops to collect it.  See Counting without numbers, below.
-;
-; Every place in the maze is a list that contains the places next
-; to it, so that a move is only a CAR or CDR, without arithmetic:
-;
-;   ((tile . (x . y)) . ((up . left) . (down . right)))
-;
-; Where there is a wall, it has NIL.  These lists go round in
-; circles, so never let LISP print one!
-
-; ---- Characters ----
-;
-; All but the wall are two characters, one above the other
-; A wall
-(VDU 23 224 0 126 66 66 66 66 126 0)
-; A dot
-(VDU 23 226 0 0 0 0 0 0 24 24)
-(VDU 23 227 24 24 0 0 0 0 0 0)
-; A pill
-(VDU 23 228 0 0 0 0 24 60 60 60)
-(VDU 23 229 60 60 60 24 0 0 0 0)
-; The muncher: mouth shut
-(VDU 23 230 0 60 126 126 126 255 255 255)
-(VDU 23 231 255 255 255 126 126 126 60 0)
-; up
-(VDU 23 232 0 0 66 66 66 231 231 255)
-(VDU 23 233 255 255 255 126 126 126 60 0)
-; left
-(VDU 23 234 0 60 126 62 62 31 31 15)
-(VDU 23 235 15 31 31 62 62 126 60 0)
-; down
-(VDU 23 236 0 60 126 126 126 255 255 255)
-(VDU 23 237 255 231 231 66 66 66 0 0)
-; right
-(VDU 23 238 0 60 126 124 124 248 248 240)
-(VDU 23 239 240 248 248 124 124 126 60 0)
-; A ghost
-(VDU 23 240 0 60 126 126 90 90 219 219)
-(VDU 23 241 255 255 255 255 255 255 182 182)
-; A frightened ghost
-(VDU 23 242 0 60 126 126 90 90 219 255)
-(VDU 23 243 255 170 170 85 255 255 182 182)
-; The same between two places: top left, top right, bottom left,
-; bottom right.  The muncher:
-(VDU 23 244 0 3 7 7 7 15 15 15)
-(VDU 23 245 0 192 224 224 224 240 240 240)
-(VDU 23 246 15 15 15 7 7 7 3 0)
-(VDU 23 247 240 240 240 224 224 224 192 0)
-; A ghost
-(VDU 23 248 0 3 7 7 5 5 13 13)
-(VDU 23 249 0 192 224 224 160 160 176 176)
-(VDU 23 250 15 15 15 15 15 15 11 11)
-(VDU 23 251 240 240 240 240 240 240 96 96)
-; A frightened ghost
-(VDU 23 252 0 3 7 7 5 5 13 15)
-(VDU 23 253 0 192 224 224 160 160 176 240)
-(VDU 23 254 15 10 10 5 15 15 11 11)
-(VDU 23 255 240 160 160 80 240 240 96 96)
-
-; ---- Pictures ----
-;
-; A picture is (colour top bottom), and for things that move also
-; the four characters of the picture halfway between two places
-(SETQ DOT '(2 226 227))
-(SETQ PILL '(2 228 229))
-(SETQ SPACE '(2 32 32))
-(SETQ SHUT '(2 230 231 244 245 246 . 247))
-(SETQ GHOST '(1 240 241 248 249 250 . 251))
-(SETQ SCARED '(3 242 243 252 253 254 . 255))
-
-; ---- Making the maze ----
-;
-; This is done now, and the functions for it are thrown away at the
-; end of the file, as a Model B has no room for them in MODE 5.
-;
-; The left half and the middle; the right half is its reflection.
-; # is a wall, o a dot, O a pill and _ an empty place.  The
-; muncher starts at M, and the ghosts at G
-(SETQ MAZE '(
-   #ooooooo##
-   #O##o##o##
-   #ooooooooo
-   #o##o#o###
-   #oooo#oooo
-   ####o####_
-   ____o#___G
-   ####o#_###
-   #ooooooooo
-   #o##o###o#
-   #O##o###o#
-   #ooooooooM
-))
-
-; The list A backwards, in front of B
-(DEFUN TURN-ONTO (A B)
-   (LOOP
-      (WHILE A B)
-      (SETQ B (CONS (CAR A) B))
-      (SETQ A (CDR A))))
-
-; ABOVE has the places of the row before.  The first and last rows
-; are only wall, and nothing is made for them
-(DEFUN BUILD (ROWS (ABOVE) (Y . 4) (L))
-   (SETQ DOTS NIL)
-   (SETQ PILLS NIL)
-   (SETQ SPACES NIL)
-   (LOOP
-      (WHILE ROWS)
-      (SETQ L (EXPLODE (CAR ROWS)))
-      (SETQ ABOVE
-         (BUILD-ROW
-            (APPEND L (CDR (TURN-ONTO L NIL)))
-            ABOVE
-            COLUMNS))
-      (SETQ Y (PLUS Y 2))
-      (SETQ ROWS (CDR ROWS)))
-   ; The first place first: the garbage collector follows the links
-   ; from there, and that is the quickest order for it
-   ; The pills follow the dots, in the same list
-   (SETQ DOTS (TURN-ONTO DOTS PILLS))
-   (SETQ SPACES (TURN-ONTO SPACES NIL))
-   'DONE)
-
-; All places in a column share the number in COLUMNS, which saves
-; memory
-(SETQ COLUMNS '(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18))
-
-(DEFUN BUILD-ROW (CHARS ABOVE XS (ROW) (P) (LAST))
-   (LOOP
-      (WHILE CHARS)
-      (SETQ P (PLACE (CAR CHARS) (CAR XS)))
-      (COND
-         (P (JOIN P (COND (ABOVE (CAR ABOVE))) LAST)))
-      (SETQ ROW (CONS P ROW))
-      (SETQ LAST P)
-      (SETQ XS (CDR XS))
-      (COND (ABOVE (SETQ ABOVE (CDR ABOVE))))
-      (SETQ CHARS (CDR CHARS)))
-   (SETQ ROW (TURN-ONTO ROW NIL))
-   ; If the row is open at both ends, it is a tunnel
-   (COND ((AND LAST (CAR ROW)) (JOIN (CAR ROW) NIL LAST)))
-   ROW)
-
-; The place for the character C, or NIL for a wall
-(DEFUN PLACE (C X (P))
-   (COND
-      ((EQ C '#) NIL)
-      (T (SETQ P
-            (CONS (CONS NIL (CONS X Y))
-               (CONS (CONS NIL NIL) (CONS NIL NIL))))
-         (COND
-            ((EQ C 'o) (SETQ DOTS (CONS P DOTS)))
-            ((EQ C 'O) (SETQ PILLS (CONS P PILLS)))
-            (T (SETQ SPACES (CONS P SPACES))))
-         (COND
-            ((EQ C 'M) (SETQ START P))
-            ((EQ C 'G) (SETQ HOME P)))
-         P)))
-
-; Join the place P to the one above it and the one on its left
-(DEFUN JOIN (P A L)
-   (COND (A (RPLACA (CADR P) A) (RPLACA (CDDR A) P)))
-   (COND (L (RPLACD (CADR P) L) (RPLACD (CDDR L) P))))
-
-; ---- Directions ----
-;
-; A way is (move back key . picture).  Move is the function that
-; takes a place to the next one, and back is the opposite way
-(DEFUN MAKE-WAYS ()
-   (SETQ UP (CONS CAADR '(NIL -58 2 232 233)))
-   (SETQ LEFT (CONS CDADR '(NIL -26 2 234 235)))
-   (SETQ DOWN (CONS CADDR '(NIL -42 2 236 237)))
-   (SETQ RIGHT (CONS CDDDR '(NIL -122 2 238 239)))
-   (RPLACA (CDR UP) DOWN)
-   (RPLACA (CDR DOWN) UP)
-   (RPLACA (CDR LEFT) RIGHT)
-   (RPLACA (CDR RIGHT) LEFT)
-   ; Lists without end: ghosts rest once in every five beats, and
-   ; once in every two when they are frightened
-   (SETQ BEAT (LIST T T T T NIL))
-   (RPLACD (CDR (CDDDR BEAT)) BEAT)
-   (SETQ SLOW (LIST T NIL))
-   (RPLACD (CDR SLOW) SLOW)
-   'DONE)
-
-(MAKE-WAYS)
-(BUILD MAZE)
-
-; ---- Counting without numbers ----
-;
-; Every new number is garbage a moment later, and a game stands
-; still while garbage is collected.  So this game counts by walking
-; along lists that it has already, with CDR.
-;
-; DIGITS is a ring with the characters 0 to 9.  LUCK is a ring that
-; chooses which ghost goes astray, or none.  LONG is the last 40 of
-; the dots, and ghosts are frightened for as many steps
-(DEFUN MAKE-RINGS ((N . 69))
-   (SETQ DIGITS (LIST 48 49 50 51 52 53 54 55 56 57))
-   (RPLACD (CDDDR (CDDDR (CDDDR DIGITS))) DIGITS)
-   (SETQ LUCK (LIST CAR NULL CADR CAR NULL CADDR CADR))
-   (RPLACD (CDDDR (CDDDR LUCK)) LUCK)
-   (SETQ LONG DOTS)
-   (LOOP
-      (UNTIL (ZEROP N))
-      (SETQ LONG (CDR LONG))
-      (SETQ N (SUB1 N)))
-   'DONE)
-
-(MAKE-RINGS)
-
-; ---- Drawing ----
-;
-; Draw the picture S at the place P.  VDU 10 and 8 move down and
-; back for the bottom half
-(DEFUN DRAW (P S)
-   (VDU 31 (CADAR P) (CDDAR P)
-      17 (CAR S) (CADR S) 10 8 (CADDR S)))
-
-; Draw S halfway from the place P to Q, the next one the way W.  P
-; becomes the upper or left one of the two.  At the ends of the
-; tunnel there is no room to draw it
-(DEFUN HALF (W P Q S)
-   (COND ((OR (EQ W UP) (EQ W LEFT)) (SETQ P Q)))
-   (VDU 31 (CADAR P) (CDDAR P) 17 (CAR S))
-   (COND
-      ((OR (EQ W UP) (EQ W DOWN))
-         (VDU 32 10 8 (CADR S) 10 8 (CADDR S) 10 8 32))
-      ((LESSP (CADAR P) 18)
-         (SETQ S (CDDDR S))
-         (VDU (CAR S) (CADR S) 10 8 8 (CADDR S) (CDDDR S)))))
-
-; Put the tile S in all the places in the list L
-(DEFUN FILL (L S)
-   (LOOP
-      (WHILE L)
-      (RPLACA (CAAR L) S)
-      (DRAW (CAR L) S)
-      (SETQ L (CDR L))))
-
-; Fill the screen with wall, and then make the places
-(DEFUN DRAW-MAZE ((L))
-   (SETQ L LONG)
-   (VDU 31 0 2 17 3)
-   ; 40 times 14 characters
-   (LOOP
-      (WHILE L)
-      (VDU 224 224 224 224 224 224 224 224 224 224 224 224 224 224)
-      (SETQ L (CDR L)))
-   (FILL SPACES SPACE)
-   (FILL DOTS DOT)
-   (FILL PILLS PILL))
-
-(DEFUN MESSAGE (M)
-   (VDU 31 7 30 17 1)
-   (PRINC M))
-
-; ---- The muncher ----
-;
-; It is at PAC and going the way GOING.  WANT is the way of the last
-; key pressed, which it takes as soon as there is an opening
-(DEFUN LOOK (W)
-   (COND ((INKEY (CADDR W)) (SETQ LUCK (CDR LUCK)) (SETQ WANT W))))
-
-(DEFUN MOVE-PAC ((P))
-   (COND (((CAR WANT) PAC) (SETQ GOING WANT)))
-   (SETQ OLD NIL)
-   (COND
-      ((SETQ P ((CAR GOING) PAC))
-         (SETQ OLD PAC)
-         (HALF GOING PAC P SHUT)
-         (SETQ PAC P)
-         (EAT (CAAR P)))))
-
-; The second half of its step
-(DEFUN PAC-ARRIVES ()
-   (COND (OLD (DRAW OLD SPACE)))
-   (DRAW PAC (CDDDR GOING)))
-
-; What was in the place that it has come to
-(DEFUN EAT (TILE)
-   (COND
-      ((EQ TILE SPACE))
-      (T (RPLACA (CAR PAC) SPACE)
-         (SETQ LEFT-OVER (CDR LEFT-OVER))
-         (COND
-            ((EQ TILE DOT)
-               (ADD-SCORE SCORE '(T))
-               (SOUND 17 -8 (COND ((CAR SLOW) 100) (T 120)) 1))
-            (T (ADD-SCORE SCORE '(T T T T T))
-               (SETQ FRIGHT FRIGHT-TIME))))))
-
-; SCORE has four places in the ring of digits, the tens first.  Add 1
-; to the digit at S.  After 9 comes 0, and 1 more for the next digit
-(DEFUN BUMP (S)
-   (COND
-      (S (RPLACA S (CDAR S))
-         (COND ((EQ (CAR S) DIGITS) (BUMP (CDR S)))))))
-
-; Do that for each item of L, and show the score.  MAPC would make
-; a new list of the results, but LOOP makes no garbage
-(DEFUN ADD-SCORE (S L)
-   (LOOP
-      (WHILE L)
-      (BUMP S)
-      (SETQ L (CDR L)))
-   (VDU 31 0 0)
-   (SHOW))
-
-; Print the score.  Its last digit is always 0
-(DEFUN SHOW ()
-   (VDU 17 2 (CAAR (CDDDR SCORE)) (CAAR (CDDR SCORE))
-      (CAADR SCORE) (CAAR SCORE) 48))
-
-; ---- The ghosts ----
-;
-; A ghost is a list (place way side-first): where it is, how it got
-; there, and whether it prefers to go sideways or up and down.
-;
-; F is MOVE-GHOST or TOUCH, to be done for every ghost
-(DEFUN ALL-GHOSTS (F (L))
-   (SETQ L GHOSTS)
-   (LOOP
-      (WHILE L)
-      (F (CAR L))
-      (SETQ L (CDR L))))
-
-; P is where it is, and BACK the way it came from, which it never
-; takes.  SIDE and TALL are the ways that lead to the muncher, or
-; away from it if the ghost is frightened.  Now and then a
-; ghost goes STRAY, or else they would all come together
-(DEFUN MOVE-GHOST (G (P) (BACK) (SIDE) (TALL) (NEXT))
-   (SETQ P (CAR G))
-   (SETQ BACK (CADR (CADR G)))
-   (SETQ SIDE
-      (COND ((LESSP (CADAR PAC) (CADAR P)) LEFT) (T RIGHT)))
-   (SETQ TALL
-      (COND ((LESSP (CDDAR PAC) (CDDAR P)) UP) (T DOWN)))
-   (COND
-      ((OR FRIGHT (EQ G STRAY))
-         (SETQ SIDE (CADR SIDE))
-         (SETQ TALL (CADR TALL))))
-   (OR (AND (CADDR G) (TRY SIDE))
-      (TRY TALL)
-      (TRY SIDE)
-      (TRY (CADR SIDE))
-      (TRY (CADR TALL)))
-   (RPLACA (CDR G) NEXT)
-   (RPLACA G ((CAR NEXT) P))
-   (HALF NEXT P (CAR G) (COND (FRIGHT SCARED) (T GHOST))))
-
-; The second half of its step: tidy the place behind it, which is
-; the next one the opposite way
-(DEFUN ARRIVE (G (P))
-   (SETQ P ((CAR (CADR (CADR G))) (CAR G)))
-   (DRAW P (CAAR P))
-   (DRAW (CAR G) (COND (FRIGHT SCARED) (T GHOST)))
-   (TOUCH G))
-
-; If there is an opening the way W, that is the NEXT way
-(DEFUN TRY (W)
-   (COND
-      ((EQ W BACK) NIL)
-      (((CAR W) P) (SETQ NEXT W) T)))
-
-; Has the ghost G met the muncher?
-(DEFUN TOUCH (G)
-   (COND
-      ((NOT (EQ (CAR G) PAC)))
-      (FRIGHT
-         (ADD-SCORE (CDR SCORE) '(T T))
-         (SOUND 17 -15 200 4)
-         (RPLACA G HOME)
-         (DRAW PAC SHUT))
-      (T (SETQ ALIVE NIL))))
-
-; ---- The game ----
-;
-; One life.  ALIVE is NIL at the end if it was caught
-(DEFUN PLAY ((OLD) (FRIGHT) (GHOSTS) (STRAY) (N . 12))
-   (SETQ ALIVE T)
-   (SETQ GOING LEFT)
-   (SETQ WANT LEFT)
-   (SETQ PAC START)
-   (SETQ GHOSTS
-      (LIST (LIST HOME LEFT T)
-            (LIST (CDADR HOME) RIGHT NIL)
-            (LIST (CDDDR HOME) LEFT NIL)))
-   (DRAW PAC SHUT)
-   (MESSAGE 'READY!!)
-   ; Collect the garbage now, and not in the middle of the chase
-   (RECLAIM)
-   (LOOP
-      (UNTIL (ZEROP N))
-      (TICK)
-      (SETQ N (SUB1 N)))
-   (MESSAGE '! ! ! ! ! ! )
-   (LOOP
-      (LOOK UP) (LOOK LEFT) (LOOK DOWN) (LOOK RIGHT)
-      (MOVE-PAC)
-      (ALL-GHOSTS TOUCH)
-      (WHILE LEFT-OVER)
-      (COND
-         (FRIGHT
-            (SETQ FRIGHT (CDR FRIGHT))))
-      (SETQ BEAT (CDR BEAT))
-      (SETQ SLOW (CDR SLOW))
-      (COND
-         ((CAR (COND (FRIGHT SLOW) (T BEAT)))
-            (ALL-GHOSTS MOVE-GHOST)
-            (TICK)
-            (PAC-ARRIVES)
-            (ALL-GHOSTS ARRIVE))
-         ; While they rest, choose which one goes astray
-         (T (SETQ LUCK (CDR LUCK))
-            (SETQ STRAY ((CAR LUCK) GHOSTS))
-            (TICK)
-            (PAC-ARRIVES)))
-      (WHILE ALIVE (DIE))
-      ; ESCAPE
-      (UNTIL (INKEY -113) (SETQ ALIVE NIL) (SETQ LIVES 1))
-      (TICK))
-   (DRAW PAC SPACE)
-   (ALL-GHOSTS '(LAMBDA (G) (DRAW (CAR G) (CAAAR G)))))
-
-; Keep time, without making any garbage.  This adds a silent note of
-; 5 or 10 hundredths of a second to the queue of sound channel 3.
-; If the queue is full, SOUND waits until there is room
-(DEFUN TICK ()
-   (SOUND 3 0 0 (COND ((CAR SLOW) 1) (T 2))))
-
-(DEFUN DIE ((N . 140))
-   (LOOP
-      (UNTIL (ZEROP N))
-      (SOUND 17 -12 N 2)
-      (DRAW PAC (COND ((SETQ OLD (NOT OLD)) SHUT) (T SPACE)))
-      (TICK)
-      (SETQ N (DIFFERENCE N 10))))
-
-; First ESCAPE becomes an ordinary key, blue takes the place of
-; white, and the cursor is switched off
-(DEFUN MUNCH ((SCORE) (LIVES . 3) (FRIGHT-TIME)
-              (LEFT-OVER) (ALIVE . T))
-   (OSBYTE 229 1)
-   (VDU 12 19 3 4 0 0 0 23 1 0 0 0 0 0 0 0 0 0)
-   (SETQ FRIGHT-TIME LONG)
-   (SETQ SCORE (LIST DIGITS DIGITS DIGITS DIGITS))
-   (LOOP
-      (UNTIL (ZEROP LIVES))
-      ; A new maze.  Each time, ghosts are frightened less long
-      (COND
-         ((NOT LEFT-OVER)
-            (DRAW-MAZE)
-            (SETQ LEFT-OVER DOTS)
-            (COND
-               ((CDDDR (CDDDR (CDDDR FRIGHT-TIME)))
-                  (SETQ FRIGHT-TIME (CDDR (CDDDR FRIGHT-TIME)))))))
-      (VDU 31 13 0 17 2)
-      (PRINC 'LIVES BLANK LIVES)
-      (PLAY)
-      (COND ((NOT ALIVE) (SETQ LIVES (SUB1 LIVES)))))
-   (MESSAGE 'GAME! OVER)
-   (VDU 31 7 31)
-   (SHOW)
-   (OSBYTE 21 0)
-   (OSBYTE 229 0)
-   (VDU 23 1 1 0 0 0 0 0 0 0 31 0 31)
-   'BYE)
-
-; ---- Saving memory ----
-;
-; Each number in a function takes 4 bytes, also if there are more of
-; the same.  SHARE goes through a function, and lets equal numbers
-; use the same 4 bytes
-(SETQ SEEN NIL)
-
-(DEFUN SHARE (L)
-   (LOOP
-      (UNTIL (ATOM L))
-      (COND
-         ((NUMBERP (CAR L)) (RPLACA L (FIND (CAR L) SEEN)))
-         (T (SHARE (CAR L))))
-      (SETQ L (CDR L))))
-
-(DEFUN FIND (N S)
-   (LOOP
-      (WHILE S (SETQ SEEN (CONS N SEEN)) N)
-      (UNTIL (EQ N (CAR S)) (CAR S))
-      (SETQ S (CDR S))))
-
-(MAPC '(LAMBDA (F) (SHARE (EVAL F)))
-   '(DRAW HALF FILL DRAW-MAZE MESSAGE LOOK MOVE-PAC PAC-ARRIVES
-     EAT BUMP ADD-SCORE SHOW ALL-GHOSTS MOVE-GHOST ARRIVE TRY
-     TOUCH PLAY TICK DIE MUNCH))
-
-; Throw away what is no longer needed
-(MAPC '(LAMBDA (N) (SET N NIL))
-   '(SHARE FIND SEEN DEFUN MAZE COLUMNS TURN-ONTO
-     BUILD BUILD-ROW PLACE JOIN MAKE-WAYS
-     MAKE-RINGS
-     SPRINT CHARCOUNT XTAB QUASIQUOTE QQ_ DEFMACRO BYTES))
-(RECLAIM)
-```
-
-## 23.21 Letting things glide: GAMERAM
-
-However cleverly `MUNCH` is written, LISP has to draw every picture itself, and while it draws it cannot think. `GAMERAM` is a small program for sideways RAM that does the drawing. LISP tells it where things are and which way they go, and then works out the next step while they glide there. There are two versions of the game that use it:
-
-| Program | For | Needs `GAMERAM` | Ghosts | Steps a second | Pieces in a step |
-|---|---|---|---|---|---|
-| `MUNCH` | any machine | no | 3 | 4 on a Model B | 2 |
-| `MUNCH2` | a second processor | no | 4 | 4 | 4 |
-| `MUNCHG` | a Model B or a Master | yes | 3 | 3½ | 8 |
-| `MUNCHG2` | a second processor | yes | 4 | 6 | 8 |
-
-A step is from one place in the maze to the next. The last column shows in how many pieces it is made: with 8, things move by one pixel at a time sideways, and by two lines up or down. `MUNCHG2` is by far the smoothest, because the second processor calculates while the BBC Micro draws. In `MUNCHG` one processor has to do both, so it is a little slower than `MUNCH`, but it moves in smaller pieces. Like `MUNCH`, it makes no garbage while you play.
-
-All four programs are on the disc `LISP600GAMES.ssd`, with LISP and `GAMERAM` themselves.
-
-### Setting it up
-
-`GAMERAM` has nothing to do with `MATHRAM`, and neither needs the other. It is 2K long, and like `MATHRAM` it must be in sideways RAM, not in a ROM, as it keeps its shapes and tables in its own bank. It takes none of LISP's memory. On a Master:
-
-```
-*SRLOAD R.LISP600 8000 4
-*SRLOAD R.GAMERAM 8000 5
-```
-
-Then press CTRL-BREAK. On a Model B, use the loader supplied with the sideways RAM board, and leave the bank writable. `*HELP` should now show `GAMES 0.01`. After `*LISP`, load the version for your machine with nothing else loaded, and play:
-
-```lisp
-(* 'EXEC! MUNCHG2)
-(MODE 5)
-(MUNCH)
-```
-
-On a Master without a second processor, use `MUNCHG` and `(MODE 133)`. If the value of `(MUNCH)` is `GAMERAM AND MODE 5 NEEDED`, `GAMERAM` was not found, or the mode is another one.
-
-### Shapes
-
-LISP talks to `GAMERAM` with `OSWORD` number 180. The first four numbers of every list are the length of the list, the length of the answer, the operation, and 255, which `GAMERAM` replaces by 0 if all is well. Operation 2 defines a shape, 8 pixels wide and 16 lines high. This is the muncher with its mouth shut, shape 1:
-
-```lisp
-(OSWORD 180 '(21 4 2 255 1
-   0 60 126 126 126 255 255 255
-   255 255 255 126 126 126 60 0))
-```
-
-These lines are in the file, and not in a function, so LISP can forget them.
-
-### One list for a whole step
-
-A step is sent with a single call. `STEP` holds the numbers for it: first those for the step as a whole, and then eight for each thing that moves.
-
-```lisp
-(SETQ STEP
-   (APPEND '(47 4 3 255 5 8 0) (NOUGHTS 40)))
-(SETQ COUNT (CDDDR (CDR STEP)))
-(SETQ THINGS (CDDDR COUNT))
-```
-
-Operation 3 is *go*. There are 5 things, which move in 8 pictures. The eight numbers of a thing are
-
-```
-x  y  dx  dy  shape  middle  colour  eaten
-```
-
-`x` and `y` are where it is, in pixels, and `dx` and `dy` are added to them in each picture. `middle` is the shape for the middle half of the step, which opens and shuts the muncher's mouth. `eaten` is a shape that disappears when it is half way, and that is how a dot is eaten.
-
-As section 23.20 explains, new lists and numbers would bring the garbage collector into the game. The same list is therefore used all the time, and `RPLACA` changes the numbers in it. As the numbers themselves come from the lists that describe the places and directions, nothing new is made at all:
-
-```lisp
-(DEFUN PUT (S P W)
-   (SETQ W (COND (W (CDR (CDDDR W))) (T '(0 . 0))))
-   (RPLACA S (CADAR P))
-   (SETQ S (CDR S))
-   (RPLACA S (CDDAR P))
-   (RPLACA (CDR S) (CAR W))
-   (RPLACA (CDDR S) (CDR W)))
-```
-
-`S` is the part of the list for one thing, `P` the place it leaves, and `W` its direction, which now ends with `dx` and `dy`. A ghost remembers its own part of the list, so finding it takes no time either.
-
-### Working while things move
-
-```lisp
-(DEFUN GO ()
-   (OSWORD 180 STEP))
-```
-
-*Go* does not wait until the step has been made. It returns at once, and LISP reads the keys and lets the ghosts choose their next way while everything is still gliding. If LISP is ready first, the next *go* waits for the end of the step. This keeps the game at an even speed, and there is no need for `TICK`.
-
-It also means that LISP is always one step ahead of the screen. `MUNCHG` and `MUNCHG2` therefore compare the place that a ghost is leaving, and not only the one it goes to, with that of the muncher.
-
-### Drawing without flicker
-
-`GAMERAM` draws each time the television starts a new picture. It uses exclusive-or, as `CUBE` does in section 23.17: drawing something a second time takes it away. In each line of a shape, the old one is taken away just before the new one is drawn. Ghosts can cross each other and the dots without damage. A dot shows in another colour as long as a ghost is over it.
-
-A full description of its operations is in [`src/games`](../src/games/README.md). Nothing in it is about mazes or ghosts, so it can be used for other games. It can move up to five things, with 16 shapes.
-
-### Points to remember
-
-- Let something else do what LISP is slow at, and give it a whole step's work in one call.
-- A list that is needed over and over again can be changed with `RPLACA`, instead of making a new one.
-- If a program can go on while its last request is being carried out, two processors really do work at the same time.
-
-### Suggestions for further work
-
-1. Change the 8 pictures in a step of `MUNCHG2` to 16, with `dx` and `dy` half as large. Why is that not possible sideways?
-2. Give the ghosts a second shape for the middle of a step, with their feet in another position.
-3. Write another game with `GAMERAM`, such as one in which you catch things that fall down.
-
-### The listings
-
-`MUNCH2`, `MUNCHG` and `MUNCHG2` are too long to repeat here, as much of them is the same as in section 23.20. They are annotated: read them in [`src/lispsrc`](../src/lispsrc), or with `*TYPE MUNCHG2` on the disc.
-
 # Chapter 24: Calculating with MATHRAM
 
 `MATHRAM` is a machine-code program that calculates for LISP. It adds four things that LISP lacks or does slowly:
@@ -3713,6 +2911,919 @@ The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a
    'DONE)
 
 ; Clear out the garbage, so that there is room for MODE 4
+(RECLAIM)
+```
+
+# Chapter 25: How MUNCH works
+
+`MUNCH` is a game in the style of Pac-Man, written in LISP. You steer a muncher through a maze, and eat all the dots while ghosts chase you. The large dots frighten the ghosts for a while, and then you can catch them.
+
+A game like this has to do a lot in a short time, and on a Model B it has little memory to do it in. This chapter takes the program apart to show how lists help with both. Section 25.1 is about playing it. Sections 25.2 to 25.5 explain the version that needs nothing but LISP, sections 25.6 and 25.7 the other three, and section 25.9 has the complete listing.
+
+## 25.1 Playing the game
+
+Load `MUNCH` in MODE 7, with nothing else loaded, which takes more than a minute:
+
+```lisp
+(* 'EXEC! MUNCH)
+(MODE 5)
+(MUNCH)
+```
+
+On a Master, use `(MODE 133)` instead of `(MODE 5)`. The cursor keys move the muncher, and ESCAPE stops the game. A dot is worth 10 points, a large dot 50, and a ghost 200. There are three lives, and when the maze is empty a new one starts, in which the ghosts are frightened less long. Start LISP again after playing, as the file throws away some parts of LISP to make room.
+
+There are four versions, all on the disc `LISP600GAMES.ssd`. `MUNCH` is also on `LISP600BOOK.ssd`.
+
+| Program | For | Needs `GAMERAM` | Ghosts | Steps a second | Pieces in a step |
+|---|---|---|---|---|---|
+| `MUNCH` | any machine | no | 3 | 4 on a Model B | 2 |
+| `MUNCH2` | a second processor | no | 4 | 4 | 4 |
+| `MUNCHG` | a Model B or a Master | yes | 3 | 3½ | 8 |
+| `MUNCHG2` | a second processor | yes | 4 | 6 | 8 |
+
+A step is from one place in the maze to the next, and the last column shows in how many pieces it is made. The more there are, the more smoothly things move. `GAMERAM` is a small program for sideways RAM, described in section 25.6.
+
+## 25.2 The maze
+
+### A maze made of links
+
+The obvious way to store a maze is as a table, in which a program looks up what is at column *x* and row *y*. LISP has no tables, and finding an item in a list means walking along it. But a game hardly ever needs to know what is at some *x* and *y*. It needs to know what is *next to* the place where something is now. So each place in the maze is a list that contains the places around it:
+
+```lisp
+((tile . (x . y)) . ((up . left) . (down . right)))
+```
+
+`tile` is the picture that is there, such as a dot, and `x` and `y` say where to draw it. The other four are the neighbouring places themselves, or NIL where there is a wall. If `P` is a place, then
+
+| Expression | Value |
+|---|---|
+| `(CAADR P)` | the place above it |
+| `(CDADR P)` | the place on its left |
+| `(CADDR P)` | the place below it |
+| `(CDDDR P)` | the place on its right |
+
+All four are built into LISP, so one call of a machine-code function takes a step through the maze, and at the same time tells whether there is a wall. There is no arithmetic, and nothing new is stored.
+
+Lists like these go round in circles: the place to the right of `P` has `P` on its left. LISP and its garbage collector can deal with that, but `PRINT` cannot, as it would never come to the end. The functions that make the maze therefore return `DONE`, and never a place.
+
+### The tunnel
+
+The row in the middle is open at both ends. `BUILD-ROW` joins its last place to its first, so the place at the left end has the one at the right end as its left neighbour. That is all there is to the tunnel. Whatever goes in at one side comes out at the other, and the functions that choose where the muncher and the ghosts go need no line about it. Only `HALF`, which draws things between two places, leaves out its picture there, as there is no room for it on the screen.
+
+### Making the maze
+
+The maze is typed in as a picture, of which only the left half is needed:
+
+```lisp
+(SETQ MAZE '(
+   #ooooooo##
+   #O##o##o##
+   #ooooooooo
+   …
+```
+
+`BUILD` splits each row into characters with `EXPLODE`, adds its reflection, and gives it to `BUILD-ROW`. That makes a place for each character that is not a wall, and `JOIN` links it both ways to the one above it and the one on its left. Together these link every place to all its neighbours:
+
+```lisp
+(DEFUN JOIN (P A L)
+   (COND (A (RPLACA (CADR P) A) (RPLACA (CDDR A) P)))
+   (COND (L (RPLACD (CADR P) L) (RPLACD (CDDR L) P))))
+```
+
+The places are also put into three lists, `DOTS`, `PILLS` and `SPACES`, so that the maze can be filled again for the next round.
+
+### Drawing the maze
+
+A tile is a list `(colour top bottom)`. Its picture is two characters, one above the other, which were defined with `VDU 23`:
+
+```lisp
+(SETQ DOT '(2 226 227))
+(SETQ PILL '(2 228 229))
+(SETQ SPACE '(2 32 32))
+```
+
+`DRAW-MAZE` first fills the screen with wall, and then `FILL` puts a tile in every place of a list, and draws it. As the lists contain no walls, those are left standing. There is one copy of each tile, and all places with a dot contain that same list. To find out what is in a place, a single `EQ` is therefore enough.
+
+## 25.3 One step of the game
+
+### Who does what
+
+These are the most important functions, with the ones they call:
+
+```
+MUNCH                    the whole game: mazes, lives, the end
+  DRAW-MAZE              a new maze
+  PLAY                   one life
+    LOOK                 read a key
+    MOVE-PAC             the first half of the muncher's step
+      EAT                what was in the new place
+    MOVE-GHOST           choose a way, and the first half of a step
+    TICK                 wait
+    PAC-ARRIVES, ARRIVE  the second half
+    TOUCH                has a ghost met the muncher?
+    DIE                  it has
+```
+
+### The loop in PLAY
+
+`PLAY` puts everything in its place, shows `READY!` and then goes round this loop, once for every step:
+
+1. `LOOK` reads the four cursor keys.
+2. `MOVE-PAC` moves the muncher to its next place, and draws it halfway. If there was a dot, `EAT` takes it away.
+3. `TOUCH` looks whether the muncher has walked into a ghost.
+4. If no dots are left, the loop ends.
+5. `MOVE-GHOST` moves each ghost, and draws it halfway. This is left out when the ghosts rest.
+6. `TICK` waits, so that the halfway pictures can be seen.
+7. `PAC-ARRIVES` and `ARRIVE` draw everything in its new place. `ARRIVE` also calls `TOUCH`, as a ghost may have walked into the muncher.
+8. If the muncher was caught, `DIE` plays the sad sound, and the loop ends. It also ends if ESCAPE is pressed.
+9. `TICK` waits again.
+
+The muncher is looked at both before and after the ghosts move. Without step 3, a ghost and the muncher in neighbouring places could change places, and pass through each other.
+
+### Directions as values
+
+A direction is a list `(move back key . picture)`:
+
+```lisp
+(SETQ LEFT (CONS CDADR '(NIL -26 2 234 235)))
+```
+
+Its first item is the function `CDADR` itself, not its name. If `W` is a direction, `((CAR W) P)` is therefore the next place that way from `P`, whichever direction it is. The second item becomes the opposite direction, `-26` is the `INKEY` number of the key, and the rest is the picture of the muncher facing that way. The functions that move things need not contain a separate case for each direction:
+
+```lisp
+(DEFUN MOVE-PAC ((P))
+   (COND (((CAR WANT) PAC) (SETQ GOING WANT)))
+   (SETQ OLD NIL)
+   (COND
+      ((SETQ P ((CAR GOING) PAC))
+         (SETQ OLD PAC)
+         (HALF GOING PAC P SHUT)
+         (SETQ PAC P)
+         (EAT (CAAR P)))))
+```
+
+`WANT` is the direction of the last key pressed, and `GOING` the direction in which the muncher is moving. It turns as soon as there is an opening, so a key can be pressed a little before the corner.
+
+### A step to the left
+
+Suppose that the muncher is at the place `P`, that it goes to the left, and that there is a dot in the next place. Then this happens:
+
+- `((CAR GOING) PAC)` is `(CDADR P)`, the place on the left. It is not NIL, so there is no wall.
+- `HALF` draws the muncher between the two places, with its mouth shut.
+- `PAC` becomes the new place, and `(CAAR PAC)`, its tile, is `DOT`.
+- `EAT` puts `SPACE` there with `RPLACA`, adds 10 to the score and makes a sound.
+- After the wait, `PAC-ARRIVES` draws `SPACE` in the old place, and the muncher in the new one, this time with its mouth open to the left.
+
+All that has changed in the maze is a single pointer, from the tile with the dot to the empty one.
+
+### Two pictures for every step
+
+Moving a whole square at a time looks jerky, so everything that moves is drawn twice in each step: first by `HALF`, halfway between the old place and the new one, and then in the new place by `PAC-ARRIVES` and `ARRIVE`. A square is one character wide and two high. Up and down, halfway is therefore just one line further, and the same characters can be used. Sideways it is half a character, so there are four more characters for each picture, which hold it moved along by half the width.
+
+A ghost need not remember where it came from. Its way is known, so the place behind it is the next one the opposite way.
+
+### Keeping time
+
+Between the pictures the program has to wait, or everything would move at the speed at which LISP happens to work. `TICK` does that with sound channel 3, which the game does not use:
+
+```lisp
+(DEFUN TICK ()
+   (SOUND 3 0 0 (COND ((CAR SLOW) 1) (T 2))))
+```
+
+It adds a silent note of 5 or 10 hundredths of a second to the queue. When the queue is full, `SOUND` waits until there is room. If LISP is late with one step, there are still some notes in the queue, and it can catch up with the next.
+
+## 25.4 The ghosts
+
+A ghost is a list `(place way side-first)`: where it is, how it got there, and whether it prefers to go sideways or up and down.
+
+### What the ghosts think
+
+A ghost never turns back. At every place it tries the directions one by one, those that lead towards the muncher first:
+
+```lisp
+(OR (AND (CADDR G) (TRY SIDE))
+   (TRY TALL)
+   (TRY SIDE)
+   (TRY (CADR SIDE))
+   (TRY (CADR TALL)))
+```
+
+`SIDE` is left or right and `TALL` up or down, whichever is nearer to the muncher. `TRY` sets `NEXT` and returns T if that way is open, and then `OR` stops. The first ghost prefers to go sideways and the others up or down, so they do not all take the same path. If a ghost is frightened, `SIDE` and `TALL` are changed into their opposites, and the same lines make it run away.
+
+Two more things make them less perfect. A ghost rests at one beat in five, so the muncher is a little faster, and each time one ghost may be chosen to go astray until the next rest. The beats are kept in another list that goes round in a circle, `(T T T T NIL T T T T NIL …)`, so that no counting is needed.
+
+### When they meet
+
+`TOUCH` compares the place of a ghost with that of the muncher. They are lists, but `EQ` only looks whether they are the same one, and that is what matters here:
+
+```lisp
+(DEFUN TOUCH (G)
+   (COND
+      ((NOT (EQ (CAR G) PAC)))
+      (FRIGHT
+         (ADD-SCORE (CDR SCORE) '(T T))
+         (SOUND 17 -15 200 4)
+         (RPLACA G HOME)
+         (DRAW PAC SHUT))
+      (T (SETQ ALIVE NIL))))
+```
+
+If the ghosts are frightened, this one goes back to `HOME`, by changing the first item of its list. If not, `ALIVE` becomes NIL, and `PLAY` does the rest.
+
+### Lives and new mazes
+
+`PLAY` is one life. It ends for one of three reasons, and `MUNCH` can tell which from two variables:
+
+| | `ALIVE` | `LEFT-OVER` |
+|---|---|---|
+| the maze is empty | T | NIL |
+| the muncher was caught | NIL | the dots that are left |
+| ESCAPE was pressed | NIL, and `LIVES` is 1 | the dots that are left |
+
+`MUNCH` draws a new maze only if `LEFT-OVER` is NIL. After a lost life, the dots that were eaten are still gone, because they are gone from the maze itself.
+
+## 25.5 Memory and garbage
+
+### Fitting it into memory
+
+In MODE 5 a Model B has about 11,500 bytes for LISP, and the 128 places alone take nearly 4,000 of them. These things made the game fit:
+
+- **The maze is made while the file is loaded, in MODE 7.** The functions that make it are then set to NIL at the end of the file, so that the garbage collector can reclaim them. The picture of the maze goes as well.
+- **Numbers are shared.** Each number that LISP reads or works out takes 4 bytes. All places in a column use the same number from the list `COLUMNS` as their `x`. At the end of the file, `SHARE` does this for the numbers in the functions as well. The number 17 occurs nine times, for example, and afterwards all nine are the same one. This alone saves more than 300 bytes.
+- **The characters are defined by `VDU 23` lines in the file,** and not by a function. The computer remembers the shapes, so LISP can forget the lines.
+- **Parts of LISP that the game does not use are thrown away too,** such as `SPRINT` and `DEFMACRO`, and in the end even `DEFUN`. They return when LISP is started again.
+
+That leaves about 1,200 bytes.
+
+### Making no garbage at all
+
+When those bytes are used up the garbage has to be collected. That takes 0.8 seconds on a Model B, and the game stands still. In the first version of this program it happened every five seconds. Now it never happens while you play, because nothing in the game makes garbage any more.
+
+`CAR`, `SETQ`, `RPLACA`, `VDU`, `SOUND` and `INKEY` for a key use no memory. Every new number does, such as the values of `(SUB1 N)`, `(TIME)` or `(RANDOM 5)`, and so does every new list. The solution is to count without numbers, by walking along lists that are there already:
+
+- **The dots that are left.** `LEFT-OVER` begins as `DOTS`, the list of all the dots. For each dot eaten it becomes its own CDR, and when it is NIL the maze is empty. It does not matter that the dots are not eaten in that order, as only the length counts.
+- **Fright.** `LONG` is the last part of `DOTS`, 40 items long. The ghosts are frightened until `FRIGHT` has come to its end.
+- **The score.** `DIGITS` is a ring with the characters 0 to 9: after 9 comes 0 again. `SCORE` is a list of four places in that ring, one for each digit. To add 1 is to go one place further, and if that place is 0, the next digit goes on as well:
+
+  ```lisp
+  (DEFUN BUMP (S)
+     (COND
+        (S (RPLACA S (CDAR S))
+           (COND ((EQ (CAR S) DIGITS) (BUMP (CDR S)))))))
+  ```
+
+- **Chance.** `LUCK` is a ring too, with the functions `CAR`, `CADR`, `CADDR` and `NULL` in it. `((CAR LUCK) GHOSTS)` is one of the three ghosts, or NIL. The ring also goes one place further whenever a key is pressed, so the player cannot foresee which it will be.
+- **Time.** A loop that waits until `(TIME)` is large enough makes a new number each time round. `TICK`, in section 25.3, waits without looking at the clock.
+
+`MAPC` is not as innocent as it looks: it makes a list of the values of the function, even if nobody wants it. The game uses `LOOP` instead.
+
+There are still a few numbers in what happens between lives. `PLAY` therefore calls `RECLAIM` when `READY!` is shown, where a short pause seems natural. In tests of a minute on a Model B, the garbage was collected at those moments only.
+
+## 25.6 Letting things glide: GAMERAM
+
+However cleverly `MUNCH` is written, LISP has to draw every picture itself, and while it draws it cannot think. `GAMERAM` is a small program for sideways RAM that does the drawing. LISP tells it where things are and which way they go, and then works out the next step while they glide there. `MUNCHG` and `MUNCHG2` use it. Sideways, things now move by one pixel at a time, and up or down by two lines.
+
+### Setting it up
+
+`GAMERAM` has nothing to do with `MATHRAM`, and neither needs the other. It is 2K long, and like `MATHRAM` it must be in sideways RAM, not in a ROM, as it keeps its shapes and tables in its own bank. It takes none of LISP's memory. On a Master:
+
+```
+*SRLOAD R.LISP600 8000 4
+*SRLOAD R.GAMERAM 8000 5
+```
+
+Then press CTRL-BREAK. On a Model B, use the loader supplied with the sideways RAM board, and leave the bank writable. `*HELP` should now show `GAMES 0.01`. After `*LISP`, load the version for your machine with nothing else loaded, and play:
+
+```lisp
+(* 'EXEC! MUNCHG2)
+(MODE 5)
+(MUNCH)
+```
+
+On a Master without a second processor, use `MUNCHG` and `(MODE 133)`. If the value of `(MUNCH)` is `GAMERAM AND MODE 5 NEEDED`, `GAMERAM` was not found, or the mode is another one.
+
+### Shapes
+
+LISP talks to `GAMERAM` with `OSWORD` number 180. The first four numbers of every list are the length of the list, the length of the answer, the operation, and 255, which `GAMERAM` replaces by 0 if all is well. Operation 2 defines a shape, 8 pixels wide and 16 lines high. This is the muncher with its mouth shut, shape 1:
+
+```lisp
+(OSWORD 180 '(21 4 2 255 1
+   0 60 126 126 126 255 255 255
+   255 255 255 126 126 126 60 0))
+```
+
+These lines are in the file, and not in a function, so LISP can forget them.
+
+### One list for a whole step
+
+A step is sent with a single call. `STEP` holds the numbers for it: first those for the step as a whole, and then eight for each thing that moves.
+
+```lisp
+(SETQ STEP
+   (APPEND '(47 4 3 255 5 8 0) (NOUGHTS 40)))
+(SETQ COUNT (CDDDR (CDR STEP)))
+(SETQ THINGS (CDDDR COUNT))
+```
+
+Operation 3 is *go*. There are 5 things, which move in 8 pictures. The eight numbers of a thing are
+
+```
+x  y  dx  dy  shape  middle  colour  eaten
+```
+
+`x` and `y` are where it is, in pixels, and `dx` and `dy` are added to them in each picture. `middle` is the shape for the middle half of the step, which opens and shuts the muncher's mouth. `eaten` is a shape that disappears when it is half way, and that is how a dot is eaten.
+
+As section 25.5 explains, new lists and numbers would bring the garbage collector into the game. The same list is therefore used all the time, and `RPLACA` changes the numbers in it. As the numbers themselves come from the lists that describe the places and directions, nothing new is made at all:
+
+```lisp
+(DEFUN PUT (S P W)
+   (SETQ W (COND (W (CDR (CDDDR W))) (T '(0 . 0))))
+   (RPLACA S (CADAR P))
+   (SETQ S (CDR S))
+   (RPLACA S (CDDAR P))
+   (RPLACA (CDR S) (CAR W))
+   (RPLACA (CDDR S) (CDR W)))
+```
+
+`S` is the part of the list for one thing, `P` the place it leaves, and `W` its direction, which now ends with `dx` and `dy`. A ghost remembers its own part of the list, so finding it takes no time either.
+
+### Working while things move
+
+```lisp
+(DEFUN GO ()
+   (OSWORD 180 STEP))
+```
+
+*Go* does not wait until the step has been made. It returns at once, and LISP reads the keys and lets the ghosts choose their next way while everything is still gliding. If LISP is ready first, the next *go* waits for the end of the step. This keeps the game at an even speed, and there is no need for `TICK`.
+
+It also means that LISP is always one step ahead of the screen. `MUNCHG` and `MUNCHG2` therefore compare the place that a ghost is leaving, and not only the one it goes to, with that of the muncher.
+
+### Drawing without flicker
+
+`GAMERAM` draws each time the television starts a new picture. It uses exclusive-or, as `CUBE` does in section 23.17: drawing something a second time takes it away. In each line of a shape, the old one is taken away just before the new one is drawn. Ghosts can cross each other and the dots without damage. A dot shows in another colour as long as a ghost is over it.
+
+A full description of its operations is in [`src/games`](../src/games/README.md). Nothing in it is about mazes or ghosts, so it can be used for other games. It can move up to five things, with 16 shapes.
+
+## 25.7 Two processors: MUNCH2 and MUNCHG2
+
+A second processor has about 34,000 bytes left with the game loaded, and works faster. Both versions for it have a fourth ghost. They have so much memory that they can count with ordinary numbers and still never stop to collect garbage. Play them in `(MODE 5)`, also on a Master: with a second processor, the screen takes none of LISP's memory.
+
+### MUNCH2
+
+`MUNCH2` needs nothing but LISP, and draws everything four times in each step instead of twice.
+
+It needs more characters than the 32 from 224 on. `(OSBYTE 20 3)` at the start of the file gives those from 128 on shapes of their own. The memory for them is in the BBC Micro, and not in the second processor, so LISP loses nothing.
+
+More pictures also take more time, because each of them is sent to the BBC Micro one character at a time. `MUNCH2` makes about four steps a second in quarters, where `MUNCH` makes six in halves on the same machine.
+
+### MUNCHG2
+
+`MUNCHG2` has both speed and smoothness. For every step it sends one list of 47 numbers to the BBC Micro, and no pictures at all. While `GAMERAM` moves the muncher and four ghosts there, the second processor works out the next step undisturbed. In `MUNCHG` one processor has to do both, so it is a little slower than `MUNCH`, although it moves in smaller pieces.
+
+## 25.8 Points to remember
+
+- Store what a program asks for most. Here that is the neighbours of a place, and not its position.
+- A list can contain itself, by way of `RPLACA` and `RPLACD`. Never print such a list. This includes the messages after an error, which show the arguments of each function: the game switches ESCAPE off with `(OSBYTE 229 1)`, and looks for the key itself.
+- Functions are values. They can be kept in a list and called from there, as in `((CAR W) P)`.
+- Functions that are needed only once can be thrown away after use.
+- In a program that must run smoothly, avoid making new numbers and lists, and call `RECLAIM` at a moment when a pause does no harm. A list that exists already can often be used to count.
+- Let something else do what LISP is slow at, and give it a whole step's work in one call.
+- If a program can go on while its last request is being carried out, two processors really do work at the same time.
+
+### Suggestions for further work
+
+1. Design a maze of your own. Every place needs at least two ways out, as a ghost cannot turn back, and the number 69 in `MAKE-RINGS` is the number of dots, large ones included, less 40. `M` and `G` must both be in the middle column, and the places to the left and right of `G` must be open.
+2. Change the numbers in `MAKE-WAYS` to use other keys: Z, X, : and / are −98, −67, −73 and −105.
+3. Let the ghosts become faster in each new maze, by changing `BEAT`.
+4. On a Master or a second processor there is room for more. Add a fourth ghost, or a fruit that appears now and then.
+5. Give each ghost a character of its own. One could aim for a place some steps in front of the muncher, using `GOING`.
+6. Change the 8 pictures in a step of `MUNCHG2` to 16, with `dx` and `dy` half as large. Why is that not possible sideways?
+7. Give the ghosts of `MUNCHG` a second shape for the middle of a step, with their feet in another position.
+8. Write another game with `GAMERAM`, such as one in which you catch things that fall down.
+
+## 25.9 The listings
+
+`MUNCH2`, `MUNCHG` and `MUNCHG2` are too long to repeat here, as much of them is the same as in `MUNCH`. They are annotated: read them in [`src/lispsrc`](../src/lispsrc), or with `*TYPE MUNCHG2` on the disc. This is `MUNCH`:
+
+```lisp
+; MUNCH - a maze game in the style of Pac-Man, for LISP 6.00
+; Written in LISP only: it needs neither UTILS nor MATHRAM.
+; See chapter 25 of the addendum.
+;
+; Load this in MODE 7, with nothing else loaded, then:
+;   (MODE 5)     on a Model B, or with a second processor
+;   (MODE 133)   on a Master
+;   (MUNCH)
+; Use the cursor keys to move, and ESCAPE to stop.
+;
+; To have enough memory on a Model B, the end of this file throws
+; away the parts of LISP that the game does not use: SPRINT, XTAB,
+; CHARCOUNT, BYTES, DEFUN, DEFMACRO and QUASIQUOTE.
+; Start LISP again to have them back.
+;
+; While you play, this makes no garbage at all, so that the game
+; never stops to collect it.  See Counting without numbers, below.
+;
+; Every place in the maze is a list that contains the places next
+; to it, so that a move is only a CAR or CDR, without arithmetic:
+;
+;   ((tile . (x . y)) . ((up . left) . (down . right)))
+;
+; Where there is a wall, it has NIL.  These lists go round in
+; circles, so never let LISP print one!
+
+; ---- Characters ----
+;
+; All but the wall are two characters, one above the other
+; A wall
+(VDU 23 224 0 126 66 66 66 66 126 0)
+; A dot
+(VDU 23 226 0 0 0 0 0 0 24 24)
+(VDU 23 227 24 24 0 0 0 0 0 0)
+; A pill
+(VDU 23 228 0 0 0 0 24 60 60 60)
+(VDU 23 229 60 60 60 24 0 0 0 0)
+; The muncher: mouth shut
+(VDU 23 230 0 60 126 126 126 255 255 255)
+(VDU 23 231 255 255 255 126 126 126 60 0)
+; up
+(VDU 23 232 0 0 66 66 66 231 231 255)
+(VDU 23 233 255 255 255 126 126 126 60 0)
+; left
+(VDU 23 234 0 60 126 62 62 31 31 15)
+(VDU 23 235 15 31 31 62 62 126 60 0)
+; down
+(VDU 23 236 0 60 126 126 126 255 255 255)
+(VDU 23 237 255 231 231 66 66 66 0 0)
+; right
+(VDU 23 238 0 60 126 124 124 248 248 240)
+(VDU 23 239 240 248 248 124 124 126 60 0)
+; A ghost
+(VDU 23 240 0 60 126 126 90 90 219 219)
+(VDU 23 241 255 255 255 255 255 255 182 182)
+; A frightened ghost
+(VDU 23 242 0 60 126 126 90 90 219 255)
+(VDU 23 243 255 170 170 85 255 255 182 182)
+; The same between two places: top left, top right, bottom left,
+; bottom right.  The muncher:
+(VDU 23 244 0 3 7 7 7 15 15 15)
+(VDU 23 245 0 192 224 224 224 240 240 240)
+(VDU 23 246 15 15 15 7 7 7 3 0)
+(VDU 23 247 240 240 240 224 224 224 192 0)
+; A ghost
+(VDU 23 248 0 3 7 7 5 5 13 13)
+(VDU 23 249 0 192 224 224 160 160 176 176)
+(VDU 23 250 15 15 15 15 15 15 11 11)
+(VDU 23 251 240 240 240 240 240 240 96 96)
+; A frightened ghost
+(VDU 23 252 0 3 7 7 5 5 13 15)
+(VDU 23 253 0 192 224 224 160 160 176 240)
+(VDU 23 254 15 10 10 5 15 15 11 11)
+(VDU 23 255 240 160 160 80 240 240 96 96)
+
+; ---- Pictures ----
+;
+; A picture is (colour top bottom), and for things that move also
+; the four characters of the picture halfway between two places
+(SETQ DOT '(2 226 227))
+(SETQ PILL '(2 228 229))
+(SETQ SPACE '(2 32 32))
+(SETQ SHUT '(2 230 231 244 245 246 . 247))
+(SETQ GHOST '(1 240 241 248 249 250 . 251))
+(SETQ SCARED '(3 242 243 252 253 254 . 255))
+
+; ---- Making the maze ----
+;
+; This is done now, and the functions for it are thrown away at the
+; end of the file, as a Model B has no room for them in MODE 5.
+;
+; The left half and the middle; the right half is its reflection.
+; # is a wall, o a dot, O a pill and _ an empty place.  The
+; muncher starts at M, and the ghosts at G
+(SETQ MAZE '(
+   #ooooooo##
+   #O##o##o##
+   #ooooooooo
+   #o##o#o###
+   #oooo#oooo
+   ####o####_
+   ____o#___G
+   ####o#_###
+   #ooooooooo
+   #o##o###o#
+   #O##o###o#
+   #ooooooooM
+))
+
+; The list A backwards, in front of B
+(DEFUN TURN-ONTO (A B)
+   (LOOP
+      (WHILE A B)
+      (SETQ B (CONS (CAR A) B))
+      (SETQ A (CDR A))))
+
+; ABOVE has the places of the row before.  The first and last rows
+; are only wall, and nothing is made for them
+(DEFUN BUILD (ROWS (ABOVE) (Y . 4) (L))
+   (SETQ DOTS NIL)
+   (SETQ PILLS NIL)
+   (SETQ SPACES NIL)
+   (LOOP
+      (WHILE ROWS)
+      (SETQ L (EXPLODE (CAR ROWS)))
+      (SETQ ABOVE
+         (BUILD-ROW
+            (APPEND L (CDR (TURN-ONTO L NIL)))
+            ABOVE
+            COLUMNS))
+      (SETQ Y (PLUS Y 2))
+      (SETQ ROWS (CDR ROWS)))
+   ; The first place first: the garbage collector follows the links
+   ; from there, and that is the quickest order for it
+   ; The pills follow the dots, in the same list
+   (SETQ DOTS (TURN-ONTO DOTS PILLS))
+   (SETQ SPACES (TURN-ONTO SPACES NIL))
+   'DONE)
+
+; All places in a column share the number in COLUMNS, which saves
+; memory
+(SETQ COLUMNS '(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18))
+
+(DEFUN BUILD-ROW (CHARS ABOVE XS (ROW) (P) (LAST))
+   (LOOP
+      (WHILE CHARS)
+      (SETQ P (PLACE (CAR CHARS) (CAR XS)))
+      (COND
+         (P (JOIN P (COND (ABOVE (CAR ABOVE))) LAST)))
+      (SETQ ROW (CONS P ROW))
+      (SETQ LAST P)
+      (SETQ XS (CDR XS))
+      (COND (ABOVE (SETQ ABOVE (CDR ABOVE))))
+      (SETQ CHARS (CDR CHARS)))
+   (SETQ ROW (TURN-ONTO ROW NIL))
+   ; If the row is open at both ends, it is a tunnel
+   (COND ((AND LAST (CAR ROW)) (JOIN (CAR ROW) NIL LAST)))
+   ROW)
+
+; The place for the character C, or NIL for a wall
+(DEFUN PLACE (C X (P))
+   (COND
+      ((EQ C '#) NIL)
+      (T (SETQ P
+            (CONS (CONS NIL (CONS X Y))
+               (CONS (CONS NIL NIL) (CONS NIL NIL))))
+         (COND
+            ((EQ C 'o) (SETQ DOTS (CONS P DOTS)))
+            ((EQ C 'O) (SETQ PILLS (CONS P PILLS)))
+            (T (SETQ SPACES (CONS P SPACES))))
+         (COND
+            ((EQ C 'M) (SETQ START P))
+            ((EQ C 'G) (SETQ HOME P)))
+         P)))
+
+; Join the place P to the one above it and the one on its left
+(DEFUN JOIN (P A L)
+   (COND (A (RPLACA (CADR P) A) (RPLACA (CDDR A) P)))
+   (COND (L (RPLACD (CADR P) L) (RPLACD (CDDR L) P))))
+
+; ---- Directions ----
+;
+; A way is (move back key . picture).  Move is the function that
+; takes a place to the next one, and back is the opposite way
+(DEFUN MAKE-WAYS ()
+   (SETQ UP (CONS CAADR '(NIL -58 2 232 233)))
+   (SETQ LEFT (CONS CDADR '(NIL -26 2 234 235)))
+   (SETQ DOWN (CONS CADDR '(NIL -42 2 236 237)))
+   (SETQ RIGHT (CONS CDDDR '(NIL -122 2 238 239)))
+   (RPLACA (CDR UP) DOWN)
+   (RPLACA (CDR DOWN) UP)
+   (RPLACA (CDR LEFT) RIGHT)
+   (RPLACA (CDR RIGHT) LEFT)
+   ; Lists without end: ghosts rest once in every five beats, and
+   ; once in every two when they are frightened
+   (SETQ BEAT (LIST T T T T NIL))
+   (RPLACD (CDR (CDDDR BEAT)) BEAT)
+   (SETQ SLOW (LIST T NIL))
+   (RPLACD (CDR SLOW) SLOW)
+   'DONE)
+
+(MAKE-WAYS)
+(BUILD MAZE)
+
+; ---- Counting without numbers ----
+;
+; Every new number is garbage a moment later, and a game stands
+; still while garbage is collected.  So this game counts by walking
+; along lists that it has already, with CDR.
+;
+; DIGITS is a ring with the characters 0 to 9.  LUCK is a ring that
+; chooses which ghost goes astray, or none.  LONG is the last 40 of
+; the dots, and ghosts are frightened for as many steps
+(DEFUN MAKE-RINGS ((N . 69))
+   (SETQ DIGITS (LIST 48 49 50 51 52 53 54 55 56 57))
+   (RPLACD (CDDDR (CDDDR (CDDDR DIGITS))) DIGITS)
+   (SETQ LUCK (LIST CAR NULL CADR CAR NULL CADDR CADR))
+   (RPLACD (CDDDR (CDDDR LUCK)) LUCK)
+   (SETQ LONG DOTS)
+   (LOOP
+      (UNTIL (ZEROP N))
+      (SETQ LONG (CDR LONG))
+      (SETQ N (SUB1 N)))
+   'DONE)
+
+(MAKE-RINGS)
+
+; ---- Drawing ----
+;
+; Draw the picture S at the place P.  VDU 10 and 8 move down and
+; back for the bottom half
+(DEFUN DRAW (P S)
+   (VDU 31 (CADAR P) (CDDAR P)
+      17 (CAR S) (CADR S) 10 8 (CADDR S)))
+
+; Draw S halfway from the place P to Q, the next one the way W.  P
+; becomes the upper or left one of the two.  At the ends of the
+; tunnel there is no room to draw it
+(DEFUN HALF (W P Q S)
+   (COND ((OR (EQ W UP) (EQ W LEFT)) (SETQ P Q)))
+   (VDU 31 (CADAR P) (CDDAR P) 17 (CAR S))
+   (COND
+      ((OR (EQ W UP) (EQ W DOWN))
+         (VDU 32 10 8 (CADR S) 10 8 (CADDR S) 10 8 32))
+      ((LESSP (CADAR P) 18)
+         (SETQ S (CDDDR S))
+         (VDU (CAR S) (CADR S) 10 8 8 (CADDR S) (CDDDR S)))))
+
+; Put the tile S in all the places in the list L
+(DEFUN FILL (L S)
+   (LOOP
+      (WHILE L)
+      (RPLACA (CAAR L) S)
+      (DRAW (CAR L) S)
+      (SETQ L (CDR L))))
+
+; Fill the screen with wall, and then make the places
+(DEFUN DRAW-MAZE ((L))
+   (SETQ L LONG)
+   (VDU 31 0 2 17 3)
+   ; 40 times 14 characters
+   (LOOP
+      (WHILE L)
+      (VDU 224 224 224 224 224 224 224 224 224 224 224 224 224 224)
+      (SETQ L (CDR L)))
+   (FILL SPACES SPACE)
+   (FILL DOTS DOT)
+   (FILL PILLS PILL))
+
+(DEFUN MESSAGE (M)
+   (VDU 31 7 30 17 1)
+   (PRINC M))
+
+; ---- The muncher ----
+;
+; It is at PAC and going the way GOING.  WANT is the way of the last
+; key pressed, which it takes as soon as there is an opening
+(DEFUN LOOK (W)
+   (COND ((INKEY (CADDR W)) (SETQ LUCK (CDR LUCK)) (SETQ WANT W))))
+
+(DEFUN MOVE-PAC ((P))
+   (COND (((CAR WANT) PAC) (SETQ GOING WANT)))
+   (SETQ OLD NIL)
+   (COND
+      ((SETQ P ((CAR GOING) PAC))
+         (SETQ OLD PAC)
+         (HALF GOING PAC P SHUT)
+         (SETQ PAC P)
+         (EAT (CAAR P)))))
+
+; The second half of its step
+(DEFUN PAC-ARRIVES ()
+   (COND (OLD (DRAW OLD SPACE)))
+   (DRAW PAC (CDDDR GOING)))
+
+; What was in the place that it has come to
+(DEFUN EAT (TILE)
+   (COND
+      ((EQ TILE SPACE))
+      (T (RPLACA (CAR PAC) SPACE)
+         (SETQ LEFT-OVER (CDR LEFT-OVER))
+         (COND
+            ((EQ TILE DOT)
+               (ADD-SCORE SCORE '(T))
+               (SOUND 17 -8 (COND ((CAR SLOW) 100) (T 120)) 1))
+            (T (ADD-SCORE SCORE '(T T T T T))
+               (SETQ FRIGHT FRIGHT-TIME))))))
+
+; SCORE has four places in the ring of digits, the tens first.  Add 1
+; to the digit at S.  After 9 comes 0, and 1 more for the next digit
+(DEFUN BUMP (S)
+   (COND
+      (S (RPLACA S (CDAR S))
+         (COND ((EQ (CAR S) DIGITS) (BUMP (CDR S)))))))
+
+; Do that for each item of L, and show the score.  MAPC would make
+; a new list of the results, but LOOP makes no garbage
+(DEFUN ADD-SCORE (S L)
+   (LOOP
+      (WHILE L)
+      (BUMP S)
+      (SETQ L (CDR L)))
+   (VDU 31 0 0)
+   (SHOW))
+
+; Print the score.  Its last digit is always 0
+(DEFUN SHOW ()
+   (VDU 17 2 (CAAR (CDDDR SCORE)) (CAAR (CDDR SCORE))
+      (CAADR SCORE) (CAAR SCORE) 48))
+
+; ---- The ghosts ----
+;
+; A ghost is a list (place way side-first): where it is, how it got
+; there, and whether it prefers to go sideways or up and down.
+;
+; F is MOVE-GHOST or TOUCH, to be done for every ghost
+(DEFUN ALL-GHOSTS (F (L))
+   (SETQ L GHOSTS)
+   (LOOP
+      (WHILE L)
+      (F (CAR L))
+      (SETQ L (CDR L))))
+
+; P is where it is, and BACK the way it came from, which it never
+; takes.  SIDE and TALL are the ways that lead to the muncher, or
+; away from it if the ghost is frightened.  Now and then a
+; ghost goes STRAY, or else they would all come together
+(DEFUN MOVE-GHOST (G (P) (BACK) (SIDE) (TALL) (NEXT))
+   (SETQ P (CAR G))
+   (SETQ BACK (CADR (CADR G)))
+   (SETQ SIDE
+      (COND ((LESSP (CADAR PAC) (CADAR P)) LEFT) (T RIGHT)))
+   (SETQ TALL
+      (COND ((LESSP (CDDAR PAC) (CDDAR P)) UP) (T DOWN)))
+   (COND
+      ((OR FRIGHT (EQ G STRAY))
+         (SETQ SIDE (CADR SIDE))
+         (SETQ TALL (CADR TALL))))
+   (OR (AND (CADDR G) (TRY SIDE))
+      (TRY TALL)
+      (TRY SIDE)
+      (TRY (CADR SIDE))
+      (TRY (CADR TALL)))
+   (RPLACA (CDR G) NEXT)
+   (RPLACA G ((CAR NEXT) P))
+   (HALF NEXT P (CAR G) (COND (FRIGHT SCARED) (T GHOST))))
+
+; The second half of its step: tidy the place behind it, which is
+; the next one the opposite way
+(DEFUN ARRIVE (G (P))
+   (SETQ P ((CAR (CADR (CADR G))) (CAR G)))
+   (DRAW P (CAAR P))
+   (DRAW (CAR G) (COND (FRIGHT SCARED) (T GHOST)))
+   (TOUCH G))
+
+; If there is an opening the way W, that is the NEXT way
+(DEFUN TRY (W)
+   (COND
+      ((EQ W BACK) NIL)
+      (((CAR W) P) (SETQ NEXT W) T)))
+
+; Has the ghost G met the muncher?
+(DEFUN TOUCH (G)
+   (COND
+      ((NOT (EQ (CAR G) PAC)))
+      (FRIGHT
+         (ADD-SCORE (CDR SCORE) '(T T))
+         (SOUND 17 -15 200 4)
+         (RPLACA G HOME)
+         (DRAW PAC SHUT))
+      (T (SETQ ALIVE NIL))))
+
+; ---- The game ----
+;
+; One life.  ALIVE is NIL at the end if it was caught
+(DEFUN PLAY ((OLD) (FRIGHT) (GHOSTS) (STRAY) (N . 12))
+   (SETQ ALIVE T)
+   (SETQ GOING LEFT)
+   (SETQ WANT LEFT)
+   (SETQ PAC START)
+   (SETQ GHOSTS
+      (LIST (LIST HOME LEFT T)
+            (LIST (CDADR HOME) RIGHT NIL)
+            (LIST (CDDDR HOME) LEFT NIL)))
+   (DRAW PAC SHUT)
+   (MESSAGE 'READY!!)
+   ; Collect the garbage now, and not in the middle of the chase
+   (RECLAIM)
+   (LOOP
+      (UNTIL (ZEROP N))
+      (TICK)
+      (SETQ N (SUB1 N)))
+   (MESSAGE '! ! ! ! ! ! )
+   (LOOP
+      (LOOK UP) (LOOK LEFT) (LOOK DOWN) (LOOK RIGHT)
+      (MOVE-PAC)
+      (ALL-GHOSTS TOUCH)
+      (WHILE LEFT-OVER)
+      (COND
+         (FRIGHT
+            (SETQ FRIGHT (CDR FRIGHT))))
+      (SETQ BEAT (CDR BEAT))
+      (SETQ SLOW (CDR SLOW))
+      (COND
+         ((CAR (COND (FRIGHT SLOW) (T BEAT)))
+            (ALL-GHOSTS MOVE-GHOST)
+            (TICK)
+            (PAC-ARRIVES)
+            (ALL-GHOSTS ARRIVE))
+         ; While they rest, choose which one goes astray
+         (T (SETQ LUCK (CDR LUCK))
+            (SETQ STRAY ((CAR LUCK) GHOSTS))
+            (TICK)
+            (PAC-ARRIVES)))
+      (WHILE ALIVE (DIE))
+      ; ESCAPE
+      (UNTIL (INKEY -113) (SETQ ALIVE NIL) (SETQ LIVES 1))
+      (TICK))
+   (DRAW PAC SPACE)
+   (ALL-GHOSTS '(LAMBDA (G) (DRAW (CAR G) (CAAAR G)))))
+
+; Keep time, without making any garbage.  This adds a silent note of
+; 5 or 10 hundredths of a second to the queue of sound channel 3.
+; If the queue is full, SOUND waits until there is room
+(DEFUN TICK ()
+   (SOUND 3 0 0 (COND ((CAR SLOW) 1) (T 2))))
+
+(DEFUN DIE ((N . 140))
+   (LOOP
+      (UNTIL (ZEROP N))
+      (SOUND 17 -12 N 2)
+      (DRAW PAC (COND ((SETQ OLD (NOT OLD)) SHUT) (T SPACE)))
+      (TICK)
+      (SETQ N (DIFFERENCE N 10))))
+
+; First ESCAPE becomes an ordinary key, blue takes the place of
+; white, and the cursor is switched off
+(DEFUN MUNCH ((SCORE) (LIVES . 3) (FRIGHT-TIME)
+              (LEFT-OVER) (ALIVE . T))
+   (OSBYTE 229 1)
+   (VDU 12 19 3 4 0 0 0 23 1 0 0 0 0 0 0 0 0 0)
+   (SETQ FRIGHT-TIME LONG)
+   (SETQ SCORE (LIST DIGITS DIGITS DIGITS DIGITS))
+   (LOOP
+      (UNTIL (ZEROP LIVES))
+      ; A new maze.  Each time, ghosts are frightened less long
+      (COND
+         ((NOT LEFT-OVER)
+            (DRAW-MAZE)
+            (SETQ LEFT-OVER DOTS)
+            (COND
+               ((CDDDR (CDDDR (CDDDR FRIGHT-TIME)))
+                  (SETQ FRIGHT-TIME (CDDR (CDDDR FRIGHT-TIME)))))))
+      (VDU 31 13 0 17 2)
+      (PRINC 'LIVES BLANK LIVES)
+      (PLAY)
+      (COND ((NOT ALIVE) (SETQ LIVES (SUB1 LIVES)))))
+   (MESSAGE 'GAME! OVER)
+   (VDU 31 7 31)
+   (SHOW)
+   (OSBYTE 21 0)
+   (OSBYTE 229 0)
+   (VDU 23 1 1 0 0 0 0 0 0 0 31 0 31)
+   'BYE)
+
+; ---- Saving memory ----
+;
+; Each number in a function takes 4 bytes, also if there are more of
+; the same.  SHARE goes through a function, and lets equal numbers
+; use the same 4 bytes
+(SETQ SEEN NIL)
+
+(DEFUN SHARE (L)
+   (LOOP
+      (UNTIL (ATOM L))
+      (COND
+         ((NUMBERP (CAR L)) (RPLACA L (FIND (CAR L) SEEN)))
+         (T (SHARE (CAR L))))
+      (SETQ L (CDR L))))
+
+(DEFUN FIND (N S)
+   (LOOP
+      (WHILE S (SETQ SEEN (CONS N SEEN)) N)
+      (UNTIL (EQ N (CAR S)) (CAR S))
+      (SETQ S (CDR S))))
+
+(MAPC '(LAMBDA (F) (SHARE (EVAL F)))
+   '(DRAW HALF FILL DRAW-MAZE MESSAGE LOOK MOVE-PAC PAC-ARRIVES
+     EAT BUMP ADD-SCORE SHOW ALL-GHOSTS MOVE-GHOST ARRIVE TRY
+     TOUCH PLAY TICK DIE MUNCH))
+
+; Throw away what is no longer needed
+(MAPC '(LAMBDA (N) (SET N NIL))
+   '(SHARE FIND SEEN DEFUN MAZE COLUMNS TURN-ONTO
+     BUILD BUILD-ROW PLACE JOIN MAKE-WAYS
+     MAKE-RINGS
+     SPRINT CHARCOUNT XTAB QUASIQUOTE QQ_ DEFMACRO BYTES))
 (RECLAIM)
 ```
 
