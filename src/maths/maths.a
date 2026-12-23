@@ -86,7 +86,7 @@ ZPLEN  = 50
     !byte 1
 title
     !text "MATHS", 0
-    !text "0.02"
+    !text "0.03"
 copyr
     !text 0, "(C)2026", 0
 
@@ -150,7 +150,7 @@ help
     lda #9
     rts
 helptx
-    !text 13, "MATHS 0.02", 0
+    !text 13, "MATHS 0.03", 0
 ramtx
     !text " needs sideways RAM", 0
 
@@ -221,13 +221,13 @@ optab
     !for i, 7, 15 { !word badop-1 }
     !word opdim-1, opfree-1, opsize-1, opput-1, opget-1, opputi-1
     !word optext-1, opmmul-1, opmadd-1, opmsub-1, opscale-1, optrans-1
-    !word opsolve-1, opdet-1
+    !word opsolve-1, opdet-1, oprot-1, opdraw-1, oppoly-1, opspin-1
 optabe
 
     ; Op 0: version, free workspace in bytes, and number of matrices, at 4 to 8
 opid
     ldy #4
-    lda #2
+    lda #3
     sta (blk),y
     iny
     lda #0
@@ -929,6 +929,7 @@ dotmore                         ; the same, adding to what is in A
 +   rts
 
     !src "matrix.a"
+    !src "shape.a"
 
 codeend
 
@@ -999,6 +1000,16 @@ dest    !word 0
 rowp    !word 0
 colp    !word 0
 sa      !word 0
+ang     !word 0                 ; angle in degrees
+axis    !byte 0
+angs    !fill 12                ; three angles, and what to add to them
+spins   !word 0                 ; pictures to go (must follow angs)
+plotk   !byte 0                 ; next PLOT code
+cen     !fill 4                 ; bytes 10 to 14 of the block for op 31
+hp      !byte 0
+tmsin   !fill 5                 ; these three in this order
+tcos    !fill 5
+tsin    !fill 5
     ; The matrices: how many, their sizes, and where they start.  Entry
     ; nmat+1 of the addresses is where the free space starts
 nmat    !byte 0

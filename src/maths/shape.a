@@ -1,0 +1,660 @@
+    ; Turning and drawing shapes for MATHS.  A shape is a matrix with a
+    ; point in each row: x and y, or x, y and z.  It is seen from the front,
+    ; with x to the right, y up and z towards us, without perspective.
+
+OSWRCH = $FFEE
+
+    ; ---- Op 30: C = the 3 by 3 matrix that turns a point through the
+    ; angle at 10 in the plane of the screen, then the one at 12 about the
+    ; y axis, then the one at 14 about the x axis.  Whole degrees ----
+oprot
+    jsr args
+    lda #3
+    sta nr
+    sta nc
+    jsr needdst
+    ldy #15
+-   lda (blk),y
+    sta angs-10,y
+    dey
+    cpy #10
+    bcs -
+    jsr rotate
+    jmp donec
+
+    ; Matrix X, 3 by 3 at dst, = the rotation through the angles in angs
+rotate
+    jsr clear
+    +copyw dst, dp
+    lda #$81                    ; start with 1 on the diagonal
+    ldy #0
+    sta (dp),y
+    ldy #20
+    sta (dp),y
+    ldy #40
+    sta (dp),y
+    ldx #2
+rotaxis
+    stx axis
+    jsr getang
+    lda ang
+    ora ang+1
+    bne +
+    jmp rotnext                 ; nothing to turn
++
+    jsr trig
+    ldx axis
+    clc
+    lda dst
+    adc rotp,x
+    sta colp
+    lda dst+1
+    adc #0
+    sta colp+1
+    lda rotql,x
+    sta s1
+    lda rotqh,x
+    sta s1+1
+    lda #5
+    sta s2
+    lda #0
+    sta s2+1
+    lda #3
+    sta er
+    ; In each row, with a and b from two columns:
+    ; a, b = a*cos + b*sin, b*cos - a*sin
+rotrow
+    +copyw colp, p1
+    ldx #<tcos
+    ldy #>tcos
+    jsr dot2
+    lda #<tmp
+    sta dp
+    lda #>tmp
+    sta dp+1
+    jsr packa
+    +copyw colp, p1
+    ldx #<tmsin
+    ldy #>tmsin
+    jsr dot2
+    +copyw colp, dp
+    +stepw dp, s1
+    jsr packa
+    +copyw colp, dp
+    ldy #4
+-   lda tmp,y
+    sta (dp),y
+    dey
+    bpl -
+    +step colp, 15
+    dec er
+    beq rotnext
+    jmp rotrow
+rotnext
+    ldx axis
+    dex
+    bmi +
+    jmp rotaxis
++   rts
+
+    ; ang = angle number X of angs, brought into 0 to 359
+getang
+    txa
+    asl
+    tax
+    lda angs,x
+    sta ang
+    lda angs+1,x
+    sta ang+1
+    jmp mod360
+
+    ; For the angles at 10, 12 and 14: where column a is in a row, and
+    ; how far on column b is
+rotp
+    !byte 0, 10, 5
+rotql
+    !byte 5, <(-10), 5
+rotqh
+    !byte 0, $FF, 0
+
+needdst                         ; check or make C; dst = its address
+    jsr needc
+    ldx hc
+    +copyrow mlo, mhi, dst
+    rts
+
+dot2
+    stx p2
+    sty p2+1
+    lda #2
+    sta cnt
+    jmp dot
+
+mod360                          ; bring ang into 0 to 359
+    lda ang+1
+    bpl +
+    clc
+    lda ang
+    adc #<360
+    sta ang
+    lda ang+1
+    adc #>360
+    sta ang+1
+    jmp mod360
++
+-   sec
+    lda ang
+    sbc #<360
+    tax
+    lda ang+1
+    sbc #>360
+    bcc +
+    sta ang+1
+    stx ang
+    bcs -
++   rts
+
+    ; tmsin, tcos, tsin = -sin, cos and sin of ang
+trig
+    lda #<tcos
+    ldx #>tcos
+    jsr cosine
+    lda #<tsin
+    ldx #>tsin
+    jsr sine
+    +copynum tsin, tmsin
+    lda tmsin
+    beq +
+    lda tmsin+1
+    eor #$80
+    sta tmsin+1
++   rts
+
+    ; Store the sine or cosine of ang (0 to 359) at A (low), X (high)
+cosine
+    ldy #90
+    bne +
+sine
+    ldy #0
++   sta dp
+    stx dp+1
+    lda #0
+    sta as
+    sta a3
+    sta a2
+    sta a1
+    sta a0
+    tya
+    clc
+    adc ang
+    tax
+    lda ang+1
+    adc #0
+    tay                         ; X (low), Y (high) = angle, 0 to 449
+-   txa                         ; take off 180 degrees, changing the
+    sec                         ; sign each time
+    sbc #180
+    pha
+    tya
+    sbc #0
+    bcc +
+    tay
+    pla
+    tax
+    lda as
+    eor #$80
+    sta as
+    jmp -
++   pla
+    txa                         ; 0 to 179
+    cmp #91
+    bcc +
+    eor #$FF                    ; 180 - A: carry is set
+    adc #180
++   cmp #90
+    bne +
+    lda #$80                    ; exactly 1
+    sta a4
+    lda #129
+    sta ae
+    jmp packa
++   sta p1                      ; 4 bytes for each degree
+    lda #0
+    asl p1
+    rol
+    asl p1
+    rol
+    sta p1+1
+    clc
+    lda p1
+    adc #<sines
+    sta p1
+    lda p1+1
+    adc #>sines
+    sta p1+1
+    ldy #3
+-   lda (p1),y
+    sta a4,y
+    dey
+    bpl -
+    lda #128
+    sta ae
+    jsr norm
+    jmp packa
+
+    ; ---- Op 32: C = the points of a regular polygon: number at 7 (it must
+    ; divide into 360), radius an integer at 10 ----
+oppoly
+    jsr args
+    lda #<360                   ; tl,th = 360 / vr
+    sta t1
+    lda #>360
+    sta t2
+    lda #0
+    sta sa
+    sta sa+1
+    sta ang
+    sta ang+1
+    lda vr
+    bne +
+    jmp badsize
++   sta nr
+-   sec
+    lda t1
+    sbc vr
+    sta t1
+    lda t2
+    sbc #0
+    sta t2
+    bcs +
+    jmp badsize
++   inc sa
+    bne +
+    inc sa+1
++   lda t1
+    ora t2
+    bne -
+    lda #2
+    sta nc
+    jsr needdst
+    ldy #10
+    lda (blk),y
+    tax
+    iny
+    lda (blk),y
+    jsr float
+    lda #<val
+    sta dp
+    lda #>val
+    sta dp+1
+    jsr packa
+polypt
+    lda #<tmp
+    ldx #>tmp
+    jsr cosine
+    jsr polyput
+    lda #<tmp
+    ldx #>tmp
+    jsr sine
+    jsr polyput
+    +stepw ang, sa
+    dec vr
+    bne polypt
+    jmp donec
+
+dst5
+    +step dst, 5
+    rts
+
+polyput                         ; next number of C = tmp * val
+    lda #<tmp
+    ldx #>tmp
+    jsr sety
+    lda #<val
+    ldx #>val
+    jsr setx
+    jsr mul
+    jsr btoa
+    +copyw dst, dp
+    jsr dst5
+    jmp packa
+
+    ; ---- Op 31: draw the points of matrix A, turned by matrix B (0: not
+    ; turned), with (0, 0) at the screen position at 10 to 13.
+    ; C is the path: the numbers of the points to draw to, from 1, or minus
+    ; the number to move there.  0: all points in order, and back to the
+    ; first.  Byte 9 is the PLOT code for the lines, or 0 for 13.
+    ; Byte 14 is a picture, a matrix with 2 columns that keeps the screen
+    ; positions: what it has is drawn again first, to rub it out ----
+opdraw
+    jsr args
+    jsr getcen
+    jsr drawall
+    jmp done
+
+    ; ---- Op 33: draw several pictures of matrix A, as op 31 does, but
+    ; turned by the angles at 15 to 20 (as for op 30), and adding those at
+    ; 21 to 26 after each picture.  Their number is at 27 and 28.  Returns
+    ; the next angles at 15 to 20 ----
+opspin
+    jsr args
+    jsr getcen
+    ldy #28
+-   lda (blk),y
+    sta angs-15,y
+    dey
+    cpy #15
+    bcs -
+    ldx #5                      ; all six angles into 0 to 359
+-   stx axis
+    jsr getang
+    lda axis
+    jsr putang
+    ldx axis
+    dex
+    bpl -
+    lda #3
+    sta nr
+    sta nc
+    jsr alloc                   ; for the rotation
+    stx hb
+spin
+    lda spins
+    ora spins+1
+    beq spinend
+    ldx hb
+    +copyrow mlo, mhi, dst
+    jsr rotate
+    jsr drawall
+    ldx #2
+-   stx axis
+    txa                         ; add the step to the angle
+    asl
+    tax
+    clc
+    lda angs,x
+    adc angs+6,x
+    sta ang
+    lda angs+1,x
+    adc angs+7,x
+    sta ang+1
+    jsr mod360
+    lda axis
+    jsr putang
+    ldx axis
+    dex
+    bpl -
+    lda spins
+    bne +
+    dec spins+1
++   dec spins
+    jmp spin
+spinend
+    ldy #20
+-   lda angs-15,y
+    sta (blk),y
+    dey
+    cpy #15
+    bcs -
+    lda nsave
+    sta nmat
+    jmp done
+
+putang                          ; angle number A of angs = ang
+    asl
+    tax
+    lda ang
+    sta angs,x
+    lda ang+1
+    sta angs+1,x
+    rts
+
+getcen
+    ldy #14
+-   lda (blk),y
+    sta cen-10,y
+    dey
+    cpy #10
+    bcs -
+    lda vn
+    bne +
+    lda #13
+    sta vn
++   rts
+
+    ; Draw one picture
+drawall
+    ldx ha
+    jsr chk
+    lda mrow,x
+    sta nr
+    lda mcol,x
+    sta kk
+    cmp #2
+    beq +
+    cmp #3
+    bne drawbad
++   ldx hb
+    beq +
+    jsr chk
+    lda mrow,x
+    cmp #2
+    bcc drawbad
+    lda mcol,x
+    cmp kk
+    bcc drawbad
++   ldx hc
+    beq +
+    jsr chk
++   ldx hp
+    beq drawnew
+    jsr chk
+    lda mrow,x
+    cmp nr
+    bne drawbad
+    lda mcol,x
+    cmp #2
+    beq drawnew
+drawbad
+    jmp badsize
+drawnew
+    lda #2
+    sta nc
+    jsr alloc                   ; for the new screen positions
+    stx ht
+    +copyrow mlo, mhi, dst
+    ldx ha
+    +copyrow mlo, mhi, src
+    jsr stride
+    +copyw tl, sa
+    lda #5
+    sta s1
+    sta s2
+    lda #0
+    sta s1+1
+    sta s2+1
+    lda nr
+    sta vr
+    ; Work out all positions before anything is drawn.  One is stored as
+    ; 0, low byte, high byte, 1, 0: calculations take that as 0
+drawpt
+    lda #0
+    sta axis
+drawax
+    ldx hb
+    beq drawflat
+    jsr adrp1
+    lda axis
+    beq +
+    jsr stride
+    +stepw p1, tl
++   +copyw src, p2
+    lda kk
+    sta cnt
+    jsr dot
+    jmp drawfix
+drawflat
+    +copyw src, p1
+    lda axis
+    beq +
+    jsr p15
++   jsr getx
+    jsr xtoa
+drawfix
+    jsr fix
+    lda axis
+    asl
+    tay
+    clc
+    txa
+    adc cen,y
+    tax
+    lda a4
+    adc cen+1,y
+    bvc +
+    jmp fbig
++   pha
+    +copyw dst, dp
+    pla
+    ldy #2
+    sta (dp),y
+    dey
+    txa
+    sta (dp),y
+    ldy #3
+    lda #1
+    sta (dp),y
+    jsr dst5
+    inc axis
+    lda axis
+    cmp #2
+    bcs +
+    jmp drawax
++   +stepw src, sa
+    jsr esc
+    dec vr
+    beq +
+    jmp drawpt
++   ldx hp
+    beq drawit
+    +copyrow mlo, mhi, rowp
+    +copyw rowp, dp
+    ldy #3
+    lda (dp),y
+    beq +                       ; not drawn yet
+    jsr drawpic
++   ldx hp                      ; keep the new positions
+    jsr adrdp
+    ldx ht
+    jsr adrp1
+    lda nr
+    asl
+    sta cw
+    lda #0
+    rol
+    sta cw+1
+-   jsr copy5
+    jsr p15
+    jsr dp5
+    jsr dec16
+    bne -
+drawit
+    ldx ht
+    +copyrow mlo, mhi, rowp
+    jsr drawpic
+    dec nmat                    ; free the temporary matrix
+    rts
+
+    ; Draw the positions at rowp along the path hc
+drawpic
+    lda #4                      ; start with a move
+    sta plotk
+    ldx hc
+    bne drawpath
+    stx vr
+-   lda vr
+    jsr plotpt
+    inc vr
+    lda vr
+    cmp nr
+    bne -
+    cmp #3                      ; two points are only a line
+    bcc +
+    lda #0
+    jsr plotpt
++   rts
+drawpath
+    jsr whole
+    sta src
+    sty src+1
+--  lda src
+    ldx src+1
+    jsr setx
+    lda xs
+    bpl +
+    lda #4                      ; minus: move there
+    sta plotk
+    lda #0
+    sta xs
++   jsr xtoa
+    jsr fix
+    lda a4
+    bne +
+    cpx #0
+    beq +
+    dex
+    cpx nr
+    bcs +
+    txa
+    jsr plotpt
+    +step src, 5
+    jsr dec16
+    bne --
+    rts
++   jmp outside
+
+plotpt                          ; PLOT plotk to position A, from 0
+    sta t1
+    lda #0
+    jsr times5
+    asl tl
+    rol th
+    +copyw rowp, p1
+    +stepw p1, tl
+    jsr esc
+    lda #25
+    jsr OSWRCH
+    lda plotk
+    jsr OSWRCH
+    ldy #1
+    jsr plotco
+    ldy #6
+    lda vn
+    sta plotk
+plotco
+    lda (p1),y
+    jsr OSWRCH
+    iny
+    lda (p1),y
+    jmp OSWRCH
+
+    ; Sines of 0 to 89 degrees, as 32-bit fractions, top byte first
+sines
+    !byte $00, $00, $00, $00, $04, $77, $C2, $CB, $08, $EF, $2C, $65, $0D, $65, $E3, $A4, $11, $DB, $8F, $6D
+    !byte $16, $4F, $D6, $B9, $1A, $C2, $60, $9B, $1F, $32, $D4, $4C, $23, $A0, $D9, $2D, $28, $0C, $16, $CF
+    !byte $2C, $74, $34, $FC, $30, $D8, $DB, $BB, $35, $39, $B3, $59, $39, $96, $64, $6E, $3D, $EE, $97, $E6
+    !byte $42, $41, $F7, $06, $46, $90, $2B, $75, $4A, $D8, $DF, $3E, $4F, $1B, $BC, $DD, $53, $58, $6F, $40
+    !byte $57, $8E, $A1, $D2, $5B, $BE, $00, $7F, $5F, $E6, $37, $BC, $64, $06, $F4, $8A, $68, $1F, $E4, $84
+    !byte $6C, $30, $B5, $DD, $70, $39, $17, $6B, $74, $38, $B8, $AD, $78, $2F, $49, $D1, $7C, $1C, $7B, $B8
+    !byte $80, $00, $00, $00, $83, $D9, $89, $08, $87, $A8, $C9, $F5, $8B, $6D, $76, $BC, $8F, $27, $44, $21
+    !byte $92, $D5, $E7, $C4, $96, $79, $18, $24, $9A, $10, $8C, $A3, $9D, $9B, $FD, $8E, $A1, $1B, $24, $22
+    !byte $A4, $8D, $BA, $92, $A7, $F3, $7C, $0A, $AB, $4C, $24, $B7, $AE, $97, $71, $CC, $B1, $D5, $21, $87
+    !byte $B5, $04, $F3, $34, $B8, $26, $A7, $35, $BB, $39, $FF, $06, $BE, $3E, $BD, $42, $C1, $34, $A5, $A5
+    !byte $C4, $1B, $7D, $16, $C6, $F3, $09, $A9, $C9, $BB, $12, $A0, $CC, $73, $60, $75, $CF, $1B, $BC, $DD
+    !byte $D1, $B3, $F2, $C9, $D4, $3B, $CE, $6D, $D6, $B3, $1D, $45, $D9, $19, $AE, $16, $DB, $6F, $50, $F4
+    !byte $DD, $B3, $D7, $43, $DF, $E7, $13, $BF, $E2, $08, $DA, $7B, $E4, $19, $00, $EA, $E6, $17, $5D, $DB
+    !byte $E8, $03, $C9, $81, $E9, $DE, $1D, $78, $EB, $A6, $34, $C1, $ED, $5B, $EB, $CD, $EE, $FF, $20, $78
+    !byte $F0, $8F, $B2, $13, $F2, $0D, $81, $60, $F3, $78, $70, $9A, $F4, $D0, $63, $74, $F6, $15, $3F, $1B
+    !byte $F7, $46, $EA, $3A, $F8, $65, $4C, $FC, $F9, $70, $51, $0A, $FA, $67, $E1, $94, $FB, $4B, $EB, $4A
+    !byte $FC, $1C, $5C, $64, $FC, $D9, $24, $A1, $FD, $82, $35, $4A, $FE, $17, $81, $2D, $FE, $98, $FC, $A8
+    !byte $FF, $06, $9D, $A1, $FF, $60, $5B, $8C, $FF, $A6, $2F, $69, $FF, $D8, $13, $C6, $FF, $F6, $04, $C0

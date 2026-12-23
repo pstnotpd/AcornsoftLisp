@@ -46,6 +46,21 @@ MAXMAT = 16
     sta .to+1
 }
 
+dp5
+    +step dp, 5
+    rts
+p15
+    +step p1, 5
+    rts
+
+    ; dp or p1 = the address of matrix X
+adrdp
+    +copyrow mlo, mhi, dp
+    rts
+adrp1
+    +copyrow mlo, mhi, p1
+    rts
+
     ; ---- Get the arguments: bytes 4 to 9 of the block ----
 args
     ldy #9
@@ -226,7 +241,7 @@ clear
 --  sta (dp),y
     dey
     bpl --
-    +step dp, 5
+    jsr dp5
     jsr dec16
     bne -
     rts
@@ -346,8 +361,8 @@ opput
     jsr range
     ldx vn
 -   jsr copy5
-    +step p1, 5
-    +step dp, 5
+    jsr p15
+    jsr dp5
     dex
     bne -
     jmp done
@@ -359,8 +374,8 @@ opget
     sta (p1),y
     dey
     bpl --
-    +step p1, 5
-    +step dp, 5
+    jsr p15
+    jsr dp5
     dex
     bne -
     jmp done
@@ -741,7 +756,7 @@ opmmul
     lda #0
     sta s1+1
     ldx hc
-    +copyrow mlo, mhi, dp
+    jsr adrdp
 mrows
     ldx hb
     +copyrow mlo, mhi, colp
@@ -756,7 +771,7 @@ mcols
     sta cnt
     jsr dot
     jsr packa
-    +step dp, 5
+    jsr dp5
     +step colp, 5
     dec cc
     beq +
@@ -799,9 +814,9 @@ opmsub
     sta ys
     jsr sumxy
     jsr packa
-    +step p1, 5
+    jsr p15
     +step p2, 5
-    +step dp, 5
+    jsr dp5
     jsr dec16
     beq +
     jmp -
@@ -821,7 +836,7 @@ atoc                            ; p1 = A, dp = C, cw = elements
     sta p1
     sty p1+1
     ldx hc
-    +copyrow mlo, mhi, dp
+    jsr adrdp
     rts
 
     ; ---- Op 26: C = A times the number at 10 ----
@@ -837,8 +852,8 @@ opscale
     jsr mul
     jsr btoa
     jsr packa
-    +step p1, 5
-    +step dp, 5
+    jsr p15
+    jsr dp5
     jsr dec16
     bne -
     jmp donec
@@ -860,12 +875,12 @@ optrans
     jsr stride
     +copyrow mlo, mhi, colp
     ldx hc
-    +copyrow mlo, mhi, dp
+    jsr adrdp
 --  +copyw colp, p1
     ldx nc
 -   jsr copy5
     +stepw p1, tl
-    +step dp, 5
+    jsr dp5
     dex
     bne -
     +step colp, 5
@@ -983,10 +998,10 @@ copym
     sty p1+1
     pla
     tax
-    +copyrow mlo, mhi, dp
+    jsr adrdp
 -   jsr copy5
-    +step p1, 5
-    +step dp, 5
+    jsr p15
+    jsr dp5
     jsr dec16
     bne -
     rts
@@ -1262,7 +1277,7 @@ swap
     sta (p2),y
     dey
     bpl -
-    +step p1, 5
+    jsr p15
     +step p2, 5
     dec t3
     bne --
