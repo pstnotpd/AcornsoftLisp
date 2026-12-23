@@ -325,7 +325,11 @@ polyput                         ; next number of C = tmp * val
     ; the number to move there.  0: all points in order, and back to the
     ; first.  Byte 9 is the PLOT code for the lines, or 0 for 13.
     ; Byte 14 is a picture, a matrix with 2 columns that keeps the screen
-    ; positions: what it has is drawn again first, to rub it out ----
+    ; positions: what it has is drawn again first, to rub it out.
+    ; Byte 7 is a matrix of faces, or 0.  With faces, hidden lines are left
+    ; out: this is right for solid shapes without hollows.  Each row of it
+    ; is the direction a face points in, and each row of C is then an edge:
+    ; its two points, and the faces it belongs to (0: none) ----
 opdraw
     jsr args
     jsr getcen
@@ -416,6 +420,8 @@ getcen
     dey
     cpy #10
     bcs -
+    lda vr
+    sta hf
     lda vn
     bne +
     lda #13
@@ -458,6 +464,32 @@ drawall
 drawbad
     jmp badsize
 drawnew
+    ldx hf
+    beq drawok
+    jsr chk
+    lda mcol,x
+    cmp #3
+    bne drawbad
+    cmp kk
+    bne drawbad
+    lda nr                      ; their flags must fit in the positions:
+    asl                         ; no solid has more faces than that
+    bcs +
+    cmp mrow,x
+    bcc drawbad
++   lda mrow,x
+    sta mf
+    ldx hc
+    jsr chk
+    lda mcol,x
+    cmp #4
+    bne drawbad
+    ldx hb
+    beq drawok
+    lda mrow,x
+    cmp #3
+    bcc drawbad
+drawok
     lda #2
     sta nc
     jsr alloc                   ; for the new screen positions
@@ -535,6 +567,9 @@ drawfix
     dec vr
     beq +
     jmp drawpt
++   lda hf
+    beq +
+    jsr faces
 +   ldx hp
     beq drawit
     +copyrow mlo, mhi, rowp
@@ -565,10 +600,54 @@ drawit
     dec nmat                    ; free the temporary matrix
     rts
 
+    ; For each face that points towards us, set a flag: the last byte of
+    ; that number in the new positions
+faces
+    ldx ht
+    jsr adrdp
+    ldx hf
+    +copyrow mlo, mhi, src
+    lda mf
+    sta vr
+faceloop
+    ldx hb
+    beq faceflat
+    jsr adrp1                   ; the third row of the rotation
+    jsr stride
+    +stepw p1, tl
+    +stepw p1, tl
+    +copyw src, p2
+    lda #3
+    sta cnt
+    jsr dot
+    jmp facetest
+faceflat
+    +copyw src, p1
+    +step p1, 10
+    jsr getx
+    jsr xtoa
+facetest
+    lda ae                      ; a face seen exactly edge-on may give
+    cmp #112                    ; a very small number instead of 0
+    bcc +
+    lda as
+    bmi +
+    ldy #4
+    lda #1
+    sta (dp),y
++   jsr dp5
+    +step src, 15
+    dec vr
+    beq +
+    jmp faceloop
++   rts
+
     ; Draw the positions at rowp along the path hc
 drawpic
     lda #4                      ; start with a move
     sta plotk
+    lda hf
+    bne drawedges
     ldx hc
     bne drawpath
     stx vr
@@ -585,34 +664,102 @@ drawpic
 +   rts
 drawpath
     jsr whole
-    sta src
-    sty src+1
---  lda src
-    ldx src+1
-    jsr setx
-    lda xs
+    sta dp
+    sty dp+1
+-   ldy #0
+    jsr small
+    bit neg
     bpl +
-    lda #4                      ; minus: move there
-    sta plotk
+    ldx #4                      ; minus: move there
+    stx plotk
++   jsr plotnum
+    jsr dp5
+    jsr dec16
+    bne -
+    rts
+
+    ; Draw the edges in hc that belong to a face with its flag set
+drawedges
+    ldx hc
+    jsr adrdp
+    lda mrow,x
+    sta vr
     lda #0
-    sta xs
-+   jsr xtoa
-    jsr fix
-    lda a4
+    sta lastp
+edge
+    ldy #10
+    jsr seen
     bne +
-    cpx #0
+    ldy #15
+    jsr seen
+    beq edgenext
++   ldy #0
+    jsr small
+    tax
+    beq badpoint
+    cmp lastp                   ; no move if we are there already
+    beq +
+    ldx #4
+    stx plotk
+    jsr plotnum
++   ldy #5
+    jsr small
+    sta lastp
+    jsr plotnum
+edgenext
+    +step dp, 20
+    dec vr
+    bne edge
+    rts
+
+    ; Z clear if the face whose number is at (dp)+Y can be seen
+seen
+    jsr small
+    tax
     beq +
     dex
-    cpx nr
-    bcs +
+    cpx mf
+    bcs badpoint
     txa
-    jsr plotpt
-    +step src, 5
-    jsr dec16
-    bne --
-    rts
-+   jmp outside
+    sta t1
+    lda #0
+    jsr times5
+    +copyw rowp, p1
+    +stepw p1, tl
+    ldy #4
+    lda (p1),y
++   rts
+badpoint
+    jmp outside
 
+    ; A = the integer at (dp)+Y, 0 to 255 without its sign, which is the
+    ; top bit of neg.  Much quicker than FIX
+small
+    lda (dp),y
+    beq smallend
+    sec
+    sbc #128+8
+    beq +
+    bcs badpoint                ; more than 255
++   tax
+    iny
+    lda (dp),y
+    sta neg
+    ora #$80
+    cpx #0
+    beq smallend
+-   lsr
+    inx
+    bne -
+smallend
+    rts
+
+plotnum                         ; PLOT to point number A, from 1
+    sec
+    sbc #1
+    bcc badpoint
+    cmp nr
+    bcs badpoint
 plotpt                          ; PLOT plotk to position A, from 0
     sta t1
     lda #0

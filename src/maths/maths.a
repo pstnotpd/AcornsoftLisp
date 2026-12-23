@@ -86,7 +86,7 @@ ZPLEN  = 50
     !byte 1
 title
     !text "MATHS", 0
-    !text "0.03"
+    !text "0.04"
 copyr
     !text 0, "(C)2026", 0
 
@@ -150,7 +150,7 @@ help
     lda #9
     rts
 helptx
-    !text 13, "MATHS 0.03", 0
+    !text 13, "MATHS 0.04", 0
 ramtx
     !text " needs sideways RAM", 0
 
@@ -227,7 +227,7 @@ optabe
     ; Op 0: version, free workspace in bytes, and number of matrices, at 4 to 8
 opid
     ldy #4
-    lda #3
+    lda #4
     sta (blk),y
     iny
     lda #0
@@ -1007,6 +1007,9 @@ spins   !word 0                 ; pictures to go (must follow angs)
 plotk   !byte 0                 ; next PLOT code
 cen     !fill 4                 ; bytes 10 to 14 of the block for op 31
 hp      !byte 0
+hf      !byte 0                 ; the faces, and how many
+mf      !byte 0
+lastp   !byte 0                 ; point the last edge ended at
 tmsin   !fill 5                 ; these three in this order
 tcos    !fill 5
 tsin    !fill 5

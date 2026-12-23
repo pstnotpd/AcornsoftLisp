@@ -2,7 +2,7 @@
 
 `MATHS` adds floating-point arithmetic, matrix calculations and fast drawing of turned shapes to the BBC Micro as OSWORD &B3 (179), for LISP 6.00's `OSWORD` or any other language. The LISP file `MATHS` has functions that make it easy to use from LISP.
 
-**It is not a ROM image.** It must run from sideways RAM, because it keeps its workspace and matrices in its own 16K bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD and `*HELP` shows `MATHS 0.03 needs sideways RAM`.
+**It is not a ROM image.** It must run from sideways RAM, because it keeps its workspace and matrices in its own 16K bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD and `*HELP` shows `MATHS 0.04 needs sideways RAM`.
 
 ## Using it from LISP
 
@@ -53,7 +53,7 @@ LISP's garbage collector doesn't know about matrices, and there can be 16 at mos
 (WITH-MATRICES (DET (MMUL A A)))
 ```
 
-The functions in `MATHS` take 6,282 bytes of LISP's heap, which leaves 13,968 bytes free on a Model B in MODE 7. The matrices themselves take none.
+The functions in `MATHS` take 6,203 bytes of LISP's heap, which leaves 13,960 bytes free on a Model B in MODE 7. The matrices themselves take none.
 
 A mistake gives error 15, with a message such as `(MATRIX IS SINGULAR)`.
 
@@ -61,7 +61,7 @@ Small rounding errors can show: `(MMUL A (INVERSE A))` prints 5.82076609E-11 whe
 
 ### Turning shapes
 
-The file `MSHAPES` draws shapes that turn, in two or three dimensions. Load it after `MATHS`, with `(* 'EXEC! MSHAPES)`; it takes another 2,710 bytes. On a Model B type `(MODE 4)`, on a Master `(MODE 129)`, and then try:
+The file `MSHAPES` draws shapes that turn, in two or three dimensions. Load it after `MATHS`, with `(* 'EXEC! MSHAPES)`; it takes another 2,733 bytes. On a Model B type `(MODE 4)`, on a Master `(MODE 129)`, and then try:
 
 | Call | What it does |
 |---|---|
@@ -76,14 +76,16 @@ A shape is a matrix with a point in each row: x and y, or x, y and z, measured f
 |---|---|
 | `(ROTATION z y x)` | Makes the matrix that turns a shape by `z` degrees in the plane of the screen, then `y` about the upright axis, then `x` about the level one. Leave out `x`, or `y` and `x`, if they are 0 |
 | `(POLYGON n r)` | Makes a shape with `n` corners, each `r` from the middle. 360 must be a multiple of `n` |
-| `(MDRAW a r path x y pic)` | Draws shape `a`, turned by the matrix `r`, with its middle at (`x`, `y`) |
+| `(MDRAW a r path x y pic faces)` | Draws shape `a`, turned by the matrix `r`, with its middle at (`x`, `y`) |
 | `(PICTURE a)` | Makes an empty picture for shape `a`, for the last argument of `MDRAW` and `MSPIN` |
-| `(MSPIN a path n angles steps pic x y)` | Draws `n` pictures of `a`. `angles` is a list `(z y x)`, and `steps` is the list to add to it after each picture. Returns the angles for the next picture |
+| `(MSPIN a path n angles steps pic x y faces)` | Draws `n` pictures of `a`. `angles` is a list `(z y x)`, and `steps` is the list to add to it after each picture. Returns the angles for the next picture |
 
 - Only `a` is needed for `MDRAW`, and the first five arguments for `MSPIN`. 0 stands for no rotation, path or picture, and the middle is at (640, 512) unless you give another.
 - A path is a matrix of point numbers, counted from 1. Each means "draw to this point", or with a minus "move there". Without a path the points are joined in order, and back to the first.
 - With a picture, the previous drawing is drawn again first. In exclusive-or, after `(VDU 18 3 1)`, that rubs it out. Make a new picture after clearing the screen.
 - Lines are drawn without their last point, so that corners aren't rubbed out in exclusive-or.
+
+- With `faces`, hidden lines are left out. This works for solid shapes without hollows. `faces` is a matrix with the direction `(x y z)` in which each face points, in whole numbers. The path must then be a list of edges, each with its two points and the numbers of its two faces, or 0 for none. It's quickest if an edge starts where the last one ended. Leaving lines out usually saves more time than finding them takes: in a test with a solid of 20 edges, pictures were drawn 16% faster.
 
 A pyramid, for example:
 
@@ -92,6 +94,15 @@ A pyramid, for example:
    (200 -150 200) (-200 -150 200) (0 250 0))))
 (SETQ E (MATRIX '((1 2 3 4 1 5 3 -2 5 4))))
 (MDRAW P (ROTATION 0 30 20) E)
+```
+
+The same without its hidden lines. The faces are the bottom, back, right, front and left:
+
+```lisp
+(SETQ E (MATRIX '((1 2 1 2) (2 3 1 3) (3 4 1 4) (4 1 1 5)
+   (1 5 2 5) (5 2 2 3) (3 5 3 4) (5 4 4 5))))
+(SETQ F (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
+(MDRAW P (ROTATION 0 30 20) E 640 512 0 F)
 ```
 
 Times on a Model B in jsbeeb, in MODE 4, including making the matrices and collecting garbage:
@@ -125,7 +136,7 @@ Numbers are in BBC BASIC's 5-byte format, with about 9 digits: the exponent plus
 
 | Operation | Result |
 |---|---|
-| 0 | bytes 4, 5: version (3); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
+| 0 | bytes 4, 5: version (4); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
 | 1, 2, 3, 4 | first number +, −, ×, ÷ second number |
 | 5 | the 16-bit integer in bytes 4, 5 as a floating-point number |
 | 6 | the floating-point number as the nearest 16-bit integer, in bytes 4, 5 |
@@ -178,11 +189,11 @@ A shape is a matrix with 2 or 3 columns and a point in each row. Angles are whol
 | Operation | What it does |
 |---|---|
 | 30 | C = the 3 × 3 matrix that turns a shape by the angle at byte 10 in the plane of the screen, then the one at 12 about the y axis, then the one at 14 about the x axis |
-| 31 | Draws shape A, turned by matrix B, along path C, with its middle at the x at byte 10 and the y at 12. Byte 9 is the `PLOT` code for the lines, or 0 for 13. Byte 14 is a picture. B, C and the picture can be 0 |
+| 31 | Draws shape A, turned by matrix B, along path C, with its middle at the x at byte 10 and the y at 12. Byte 9 is the `PLOT` code for the lines, or 0 for 13. Byte 14 is a picture. B, C and the picture can be 0. Byte 7 is a matrix of faces, or 0 to draw all lines |
 | 32 | C = a regular polygon with the number of corners in byte 7, and the integer at byte 10 as its radius |
-| 33 | Draws as many pictures of A as the number at byte 27. Bytes 6 and 9 to 14 are as for 31. The angles are at 15, 17 and 19, in the order of operation 30, and those at 21, 23 and 25 are added to them after each picture. Returns the next angles at 15 to 20 |
+| 33 | Draws as many pictures of A as the number at byte 27. Bytes 6, 7 and 9 to 14 are as for 31. The angles are at 15, 17 and 19, in the order of operation 30, and those at 21, 23 and 25 are added to them after each picture. Returns the next angles at 15 to 20 |
 
-For operations 30 and 32, C is as for 23 to 28. A path is a matrix of any shape with point numbers from 1, negative to move instead of draw. A picture is a matrix with 2 columns and as many rows as A, filled with 0 to begin with. Operations 31 and 33 keep the screen positions in it in a form of their own, which calculations take as 0.
+For operations 30 and 32, C is as for 23 to 28. A path is a matrix of any shape with point numbers from 1, negative to move instead of draw. With a matrix of faces, which has 3 columns with the direction each face points in, C has 4 columns instead: the two points of an edge and the numbers of its two faces, or 0. An edge is drawn if one of its faces points towards the front. A shape can have at most twice as many faces as points. Point and face numbers must be integers. A picture is a matrix with 2 columns and as many rows as A, filled with 0 to begin with. Operations 31 and 33 keep the screen positions in it in a form of their own, which calculations take as 0.
 
 Drawing needs room for 10 bytes a point and a free matrix number while it works, and operation 33 for a 3 × 3 matrix as well. All positions are worked out before the old picture is rubbed out. If ESCAPE is pressed, a picture may be left half drawn.
 
@@ -206,7 +217,7 @@ If the status isn't 0, any matrix the operation made is freed again.
 
 ## Size and speed
 
-The program is 9K, 2K of it a table of squares, which leaves 7,188 bytes of the bank for matrices. That is room for three of 21 × 21, or for solving 26 equations. Measured in jsbeeb at 2 MHz:
+The program is 9.2K, 2K of it a table of squares, which leaves 6,929 bytes of the bank for matrices. That is room for three of 21 × 21, or for solving 25 equations. Measured in jsbeeb at 2 MHz:
 
 | Size | Multiply | Solve, one right-hand side | Inverse | Determinant |
 |---|---|---|---|---|
@@ -222,7 +233,7 @@ The program is 9K, 2K of it a table of squares, which leaves 7,188 bytes of the 
 | One term of a dot product, small integers | 725 | 0.36 ms |
 
 | Rotation about two axes | 19,000 | 9.5 ms |
-| Working out a cube's 8 points and sending 16 `PLOT`s, without the time to draw them | 78,400 | 39 ms |
+| Working out a cube's 8 points and sending 16 `PLOT`s, without the time to draw them | 71,600 | 36 ms |
 
 `MATHS` itself adds about 1 ms to each call; the operating system and LISP take some time as well.
 
