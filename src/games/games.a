@@ -1,0 +1,881 @@
+    ; GAMES - things that glide over the screen, called with OSWORD &B4.
+    ;
+    ; This is not a ROM image for an EPROM: it must run from sideways RAM,
+    ; because it keeps its workspace in its own bank.  It takes no memory
+    ; from the current language, and any language can use it, also one in
+    ; a second processor.
+    ;
+    ; The block for OSWORD &B4 (180) at (X, Y) is
+    ;   0  its length, and at 1 the length of the answer, which is 4 or
+    ;      more, both for the sake of a second processor
+    ;   2  the operation, from 0 to 5
+    ;   3  the status afterwards: 0 for good, 1 for an unknown operation,
+    ;      2 for a bad number.  Put 255 there before the call: it stays
+    ;      255 if this program is not there.
+    ;   4  what the operation needs:
+    ;
+    ; 0  Identify: gives the version at 4, the number of things there can
+    ;    be at 5, and the number of shapes at 6.
+    ; 1  Start: forget all things on the screen, for use after clearing it
+    ;    or changing mode.  The mode must be 5, or 133 on a Master.  If
+    ;    it is another, or a shadow mode on another machine, the status
+    ;    is 2 and nothing is started.
+    ; 2  Shape: 4 is its number, from 1 to 16, and 5 to 20 are its 16
+    ;    lines of 8 pixels, from the top down.  It keeps them until the
+    ;    power goes off.
+    ; 3  Go: wait until the last step has ended, and begin a new one.  It
+    ;    does not wait for the new one.  4 is how many things there are, 5
+    ;    how many pictures there are in the step (a picture of the
+    ;    television takes 1/50 of a second), and 6 is 0, or a larger
+    ;    number of pictures to spread them over.  Then 8 bytes for each:
+    ;      0 x and 1 y of its top left corner, in pixels from the top left
+    ;        of the screen.  y is from 0 to 240.  x is from 0 to 152; with
+    ;        a larger x it is not shown, so it can leave the screen at
+    ;        either side
+    ;      2 and 3 what is added to x and y in each picture (255 is -1)
+    ;      4 its shape, or 0 to take it away
+    ;      5 the shape for the middle half of the step, or 0 for the same
+    ;      6 its colour, from 1 to 3
+    ;      7 0, or a shape in colour 2 that it rubs out half way, which
+    ;        must be exactly at the place where it is going
+    ; 4  End: take all things away, and stop using the event.
+    ; 5  Wait until the last step has ended.
+    ;
+    ; Everything is drawn in exclusive-or, during event 4.  What has
+    ; not been changed is not drawn again.
+    ;
+    ; Assemble with: acme -o GAMERAM games.a
+
+    !cpu 6502
+    * = $8000
+
+OSBYTE = $FFF4
+OSNEWL = $FFE7
+OSASCI = $FFE3
+EVNTV  = $220
+EXTE   = $D9F+3*16              ; extended vector for EVNTV
+SCREEN = $5800                  ; MODE 5
+ACCCON = $FE34                  ; on a Master
+OSWNUM = $B4
+NSPR   = 5
+NSHAPE = 16
+VERSION = 1
+
+    ; Zero page, saved on entry and put back on exit
+ZP     = $30
+scr    = ZP                     ; where the new picture goes
+fp     = ZP+2
+rowa   = ZP+4                   ; a line of the shape, shifted
+rowb   = ZP+5
+mask   = ZP+6
+colour = ZP+7
+lines  = ZP+8
+which  = ZP+9
+shift  = ZP+10
+old    = ZP+11                  ; where the old picture is
+SPRZP  = 13
+blk    = ZP+13                  ; the caller's block
+ZPLEN  = 15
+
+    !byte 0, 0, 0               ; no language entry
+    jmp service
+    !byte $82                   ; service entry, 6502 code
+    !byte copyr-$8000
+    !byte 1
+title
+    !text "GAMES", 0
+    !text "0.01"
+copyr
+    !text 0, "(C)2026", 0
+
+service
+    cmp #8
+    beq osword
+    cmp #9
+    beq help
+    rts
+osword
+    lda $EF
+    cmp #OSWNUM
+    bne notours
+    jsr writable
+    bne notours                 ; status stays as the caller set it
+    tya
+    pha
+    txa
+    pha
+    php
+    jsr call
+    plp
+    pla
+    tax
+    pla
+    tay
+    lda #0                      ; claim the call
+    rts
+notours
+    lda #8
+    rts
+
+help
+    tya
+    pha
+    txa
+    pha
+    ldx #0
+-   lda helptx,x
+    beq +
+    jsr OSASCI
+    inx
+    bne -
++   jsr writable
+    beq +
+    ldx #0
+-   lda ramtx,x
+    beq +
+    jsr OSASCI
+    inx
+    bne -
++   jsr OSNEWL
+    pla
+    tax
+    pla
+    tay
+    lda #9
+    rts
+helptx
+    !text 13, "GAMES 0.01", 0
+ramtx
+    !text " needs sideways RAM", 0
+
+    ; Z set if this bank can be written to.  Keeps X and Y
+writable
+    lda probe
+    eor #$FF
+    sta probe
+    cmp probe
+    rts
+probe
+    !byte $55
+
+call
+    ldx #ZPLEN-1
+-   lda ZP,x
+    sta zpsave,x
+    dex
+    bpl -
+    lda $F0                     ; before interrupts can change them
+    sta blk
+    lda $F1
+    sta blk+1
+    cli
+    cld
+    ldy #2
+    lda (blk),y
+    tax
+    lda #1                      ; status for an unknown operation
+    cpx #6
+    bcs +
+    lda optabh,x
+    pha
+    lda optabl,x
+    pha
+    rts                         ; to the operation, which ends with the
+done                            ; status in A
++   ldy #3
+    sta (blk),y
+    ldx #ZPLEN-1
+-   lda zpsave,x
+    sta ZP,x
+    dex
+    bpl -
+    rts
+optabl
+    !byte <(opid-1), <(opstart-1), <(opshape-1), <(opgo-1), <(opend-1), <(opwait-1)
+optabh
+    !byte >(opid-1), >(opstart-1), >(opshape-1), >(opgo-1), >(opend-1), >(opwait-1)
+
+opid
+    ldy #6
+    lda #NSHAPE
+    sta (blk),y
+    dey
+    lda #NSPR
+    sta (blk),y
+    dey
+    lda #VERSION
+    sta (blk),y
+    jmp good
+
+opwait
+    jsr finish
+    jmp good
+
+    ; Wait for the end of the step
+finish
+    jsr ours                    ; if there is no event, it never ends
+    beq +
+    lda #0
+    sta frame
++
+-   lda frame
+    bne -
+    rts
+
+    ; Z set if EVNTV is ours
+ours
+    lda EVNTV
+    cmp #<($FF00+3*16)
+    bne +
+    lda EVNTV+1
+    cmp #>($FF00+3*16)
+    bne +
+    lda EXTE+2
+    cmp $F4
+    bne +
+    lda EXTE+1
+    cmp #>evntent
++   rts
+
+opstart
+    lda #129                    ; which machine?
+    ldx #0
+    ldy #255
+    jsr OSBYTE
+    ldy #1
+    cpx #$FD                    ; Master 128
+    beq +
+    cpx #$F5                    ; Master Compact
+    beq +
+    dey
++   sty master
+    lda #135                    ; which mode?
+    jsr OSBYTE
+    tya
+    and #127
+    cmp #5
+    bne .cannot
+    lda master
+    bne +
+    lda #132                    ; where does the screen begin?
+    jsr OSBYTE
+    cpy #>SCREEN
+    beq +
+.cannot
+    jmp bad
++
+    lda #0
+    sta frame
+    ldx #tabend-sprx-1
+-   sta sprx,x
+    dex
+    bpl -
+    jsr ours
+    bne +
+    jmp good
++   php
+    sei
+    lda EVNTV
+    sta oldevnt
+    lda EVNTV+1
+    sta oldevnt+1
+    lda #<evntent
+    sta EXTE
+    lda #>evntent
+    sta EXTE+1
+    lda $F4
+    sta EXTE+2
+    lda #<($FF00+3*16)
+    sta EVNTV
+    lda #>($FF00+3*16)
+    sta EVNTV+1
+    plp
+    lda #14                     ; an event for each picture
+    ldx #4
+    jsr OSBYTE
+    jmp good
+
+opend
+    jsr ours
+    bne good
+    jsr finish
+    php
+    sei
+    jsr shadow
+    jsr wipe
+    jsr unshadow
+    lda oldevnt
+    sta EVNTV
+    lda oldevnt+1
+    sta EVNTV+1
+    plp
+    lda #13
+    ldx #4
+    jsr OSBYTE
+    jmp good
+
+good
+    lda #0
+    jmp done
+bad
+    lda #2
+    jmp done
+
+opshape
+    ldy #4
+    lda (blk),y
+    beq bad
+    cmp #NSHAPE+1
+    bcs bad
+    jsr picture
+    lda blk                     ; the data are at 5
+    clc
+    adc #5
+    sta old
+    lda blk+1
+    adc #0
+    sta old+1
+    ldy #15
+-   lda (old),y
+    sta (fp),y
+    dey
+    bpl -
+    jmp good
+
+opgo
+    ldy #4
+    lda (blk),y
+    cmp #NSPR+1
+    bcs bad
+    pha
+    jsr finish
+    ldy #7
+    ldx #0
+    pla
+    beq .started
+    sta lines
+.next
+    lda (blk),y
+    sta newx
+    iny
+    lda (blk),y
+    sta newy
+    iny
+    lda (blk),y
+    sta sprdx,x
+    iny
+    lda (blk),y
+    sta sprdy,x
+    iny
+    lda (blk),y
+    jsr .shape
+    cmp sprch,x                 ; must it be drawn again?
+    beq +
+    inc sprnew,x
++   sta sprch,x
+    iny
+    lda (blk),y
+    jsr .shape
+    sta spralt,x
+    iny
+    stx which
+    lda (blk),y
+    and #3
+    tax
+    lda colours,x
+    ldx which
+    cmp sprk,x
+    beq +
+    inc sprnew,x
++   sta sprk,x
+    iny
+    lda (blk),y
+    jsr .shape
+    sta spreat,x
+    iny
+    lda newx
+    cmp sprx,x
+    beq +
+    inc sprnew,x
++   sta sprx,x
+    lda newy
+    cmp spry,x
+    beq +
+    inc sprnew,x
++   sta spry,x
+    inx
+    dec lines
+    bne .next
+.started
+    ldy #5
+    lda (blk),y
+    beq .quick
+    pha
+    lsr
+    sta half                    ; pictures to go when it is half way
+    lsr
+    sta early                   ; the other shape is for the middle
+    pla
+    sta whole
+    sec
+    sbc early
+    sta late
+    iny
+    lda (blk),y
+    sta spread
+    lsr
+    sta spracc
+    lda whole
+    sta frame                   ; the event does the rest
+.quick
+    jmp good
+.shape                          ; a shape that isn't there becomes none
+    cmp #NSHAPE+1
+    bcc +
+    lda #0
++   rts
+
+    ; If a Master shows the shadow screen, make that the memory from
+    ; &3000 to &7FFF.  Interrupts must be off, from here to UNSHADOW
+shadow
+    lda master
+    beq +
+    lda ACCCON
+    sta oldacc
+    lsr
+    bcc +
+    lda oldacc
+    ora #4
+    sta ACCCON
++   rts
+unshadow
+    lda master
+    beq +
+    lda oldacc
+    sta ACCCON
++   rts
+
+    ; Here from EVNTV, with interrupts off and the event in A.  Event 4
+    ; comes at the start of each picture of the television
+evntent
+    cmp #4
+    bne .noevent
+    pha
+    lda frame
+    beq .idle
+    lda spread                  ; go on in WHOLE out of SPREAD pictures
+    beq .go
+    lda spracc
+    clc
+    adc whole
+    sta spracc
+    cmp spread
+    bcc .idle
+    sbc spread
+    sta spracc
+.go
+    txa
+    pha
+    tya
+    pha
+    cld
+    ldx #SPRZP-1
+-   lda ZP,x
+    sta sprsave,x
+    dex
+    bpl -
+    jsr shadow
+    jsr onestep
+    jsr unshadow
+    ldx #SPRZP-1
+-   lda sprsave,x
+    sta ZP,x
+    dex
+    bpl -
+    pla
+    tay
+    pla
+    tax
+.idle
+    pla
+.noevent
+    jmp (oldevnt)
+
+    ; Everything is drawn in exclusive-or, one line at a time: the old
+    ; line goes and the new one comes at once, so that the beam never
+    ; finds a thing missing, and they can cross without harm
+onestep
+    ldx #NSPR-1
+.move
+    stx which
+    lda sprdx,x
+    ora sprdy,x
+    ora sprnew,x
+    beq .same                   ; it looks the same as before
+    clc
+    lda sprx,x
+    adc sprdx,x
+    sta sprx,x
+    clc
+    lda spry,x
+    adc sprdy,x
+    sta spry,x
+    lda #0
+    sta sprnew,x
+    lda sprx,x                  ; beyond the side of the screen?
+    cmp #153
+    lda #0
+    bcs .drawit
+    lda sprch,x
+    beq .drawit
+    lda frame                   ; pictures to go, with this one
+    cmp late
+    beq +
+    bcs .own
++   cmp early
+    beq .own
+    bcc .own
+    lda spralt,x
+    bne .drawit
+.own
+    lda sprch,x
+.drawit
+    jsr redraw
+    ldx which
+    lda frame                   ; half way?
+    cmp half
+    bne .same
+    lda spreat,x
+    beq .same
+    jsr eat
+    ldx which
+.same
+    dex
+    bpl .move
+    dec frame
+    bne .rts2
+    lda #0                      ; they stay where they are
+    ldx #2*NSPR-1
+.stop
+    sta sprdx,x                 ; and SPRDY
+    dex
+    bpl .stop
+    ldx #NSPR-1
+.stop2
+    sta spreat,x
+    dex
+    bpl .stop2
+.rts2
+    rts
+
+    ; Take them all away
+wipe
+    ldx #NSPR-1
+.w1
+    stx which
+    lda #0
+    sta sprch,x
+    jsr redraw
+    ldx which
+    dex
+    bpl .w1
+    rts
+
+    ; The pointer at ZP+X to the line below
+nextline
+    lda ZP,x
+    and #7
+    cmp #7
+    beq +
+    inc ZP,x                    ; can't carry
+    rts
++   clc                         ; to the next row of characters
+    lda ZP,x
+    adc #<(320-7)
+    sta ZP,x
+    lda ZP+1,x
+    adc #>(320-7)
+    sta ZP+1,x
+    rts
+
+    ; SCR = address of the pixel at (A, Y).  Keeps X
+address
+    pha
+    tya
+    lsr
+    lsr
+    lsr
+    sta scr+1                   ; the row, times 320
+    lsr
+    ror mask
+    lsr
+    ror mask
+    clc
+    adc scr+1
+    adc #>SCREEN
+    sta scr+1
+    lda mask
+    and #$C0
+    sta scr
+    tya
+    and #7
+    ora scr
+    sta scr
+    pla
+    asl                         ; 2 bytes a pixel, in steps of 8
+    php
+    and #$F8
+    plp
+    bcc +
+    inc scr+1
+    clc
++   adc scr
+    sta scr
+    bcc +
+    inc scr+1
++   rts
+
+    ; Rub out shape A at the place where thing X will be at the end of
+    ; the step, FRAME-1 pictures from now
+eat
+    pha
+    lda sprx,x
+    sta newx
+    lda spry,x
+    sta newy
+    ldy frame
+-   dey
+    beq +
+    clc
+    lda newx
+    adc sprdx,x
+    sta newx
+    clc
+    lda newy
+    adc sprdy,x
+    sta newy
+    jmp -
++   ldy newy
+    lda newx
+    pha
+    and #3
+    sta shift
+    pla
+    jsr address
+    pla
+    jsr picture
+    lda #$F0
+    sta colour
+    ldy #0
+    sty lines
+.eline
+    jsr shiftrow
+    lda rowa
+    lsr
+    lsr
+    lsr
+    lsr
+    ldy #0
+    jsr .dots
+    lda rowa
+    and #15
+    ldy #8
+    jsr .dots
+    lda rowb
+    lsr
+    lsr
+    lsr
+    lsr
+    beq +
+    ldy #16
+    jsr .dots
++   ldx #scr-ZP
+    jsr nextline
+    inc lines
+    ldy lines
+    cpy #16
+    bne .eline
+    rts
+.dots
+    tax
+    lda nibble,x
+    and colour
+    eor (scr),y
+    sta (scr),y
+    rts
+
+    ; ROWA and ROWB = line LINES of the shape, moved SHIFT pixels
+shiftrow
+    ldy lines
+    lda (fp),y
+    sta rowa
+    lda #0
+    sta rowb
+    ldy shift
+    beq +
+-   lsr rowa
+    ror rowb
+    dey
+    bne -
++   rts
+
+picture                         ; FP = the lines of shape A, 1 to 16
+    sec
+    sbc #1
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #<shapes
+    sta fp
+    lda #>shapes
+    adc #0
+    sta fp+1
+    rts
+
+    ; Draw thing X as shape A, or not at all if that is 0, and take away its old picture
+redraw
+    pha
+    lda sprlo,x
+    sta old
+    lda sprhi,x
+    sta old+1                   ; 0 if there is none
+    lda sprk,x
+    sta colour
+    lda sprx,x
+    and #3
+    sta shift
+    lda #0
+    sta scr+1
+    pla
+    beq .gone
+    jsr picture
+    ldy spry,x
+    lda sprx,x
+    jsr address
+.gone
+    lda scr
+    sta sprlo,x
+    lda scr+1
+    sta sprhi,x
+    ora old+1
+    bne +
+    rts
++
+    lda base48,x
+    tax
+    lda #0
+    sta lines
+.line
+    lda old+1
+    beq .noold
+    ldy #0
+    lda under,x
+    eor (old),y
+    sta (old),y
+    ldy #8
+    lda under+1,x
+    eor (old),y
+    sta (old),y
+    ldy #16
+    lda under+2,x
+    eor (old),y
+    sta (old),y
+.noold
+    lda scr+1
+    beq .nonew
+    jsr shiftrow
+    lda rowa
+    lsr
+    lsr
+    lsr
+    lsr
+    tay
+    lda nibble,y
+    and colour
+    sta under,x
+    ldy #0
+    eor (scr),y
+    sta (scr),y
+    lda rowa
+    and #15
+    tay
+    lda nibble,y
+    and colour
+    sta under+1,x
+    ldy #8
+    eor (scr),y
+    sta (scr),y
+    lda rowb
+    lsr
+    lsr
+    lsr
+    lsr
+    tay
+    lda nibble,y
+    and colour
+    sta under+2,x
+    ldy #16
+    eor (scr),y
+    sta (scr),y
+.nonew
+    inx
+    inx
+    inx
+    stx mask
+    lda old+1
+    beq +
+    ldx #old-ZP
+    jsr nextline
++   lda scr+1
+    beq +
+    ldx #scr-ZP
+    jsr nextline
++   ldx mask
+    inc lines
+    lda lines
+    cmp #16
+    beq .done
+    jmp .line
+.done
+    rts
+
+nibble
+    !for i, 0, 15 { !byte i*17 }
+colours
+    !byte 0, $0F, $F0, $FF
+base48
+    !byte 0, 48, 96, 144, 192
+
+    ; ---- Workspace, in our own bank ----
+zpsave  !fill ZPLEN
+sprsave !fill SPRZP
+oldevnt !word 0
+master  !byte 0                 ; not 0 on a Master
+oldacc  !byte 0
+frame   !byte 0                 ; pictures to go in this step
+whole   !byte 0                 ; how many there were
+half    !byte 0
+early   !byte 0
+late    !byte 0
+spread  !byte 0
+spracc  !byte 0
+newx    !byte 0
+newy    !byte 0
+    ; Tables with a byte for each thing
+sprx    !fill NSPR              ; in pixels
+spry    !fill NSPR              ; in lines
+sprdx   !fill NSPR              ; SPRDY must follow
+sprdy   !fill NSPR
+sprch   !fill NSPR              ; shapes
+spralt  !fill NSPR
+spreat  !fill NSPR
+sprk    !fill NSPR              ; colour mask
+sprlo   !fill NSPR              ; where it is drawn; high byte 0 if not
+sprhi   !fill NSPR
+sprnew  !fill NSPR              ; not 0 if it must be drawn again
+tabend
+    !align 255, 0
+shapes  !fill NSHAPE*16         ; 16 lines each
+under   !fill NSPR*48           ; what each has drawn
