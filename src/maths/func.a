@@ -1,0 +1,513 @@
+    ; Functions of one number, for MATHS: SIN, COS, TAN and ATN in degrees,
+    ; SQRT, EXP and LN.  They work on a block of numbers, fr, less than 256
+    ; bytes long, so that a number is known by its offset in it.
+
+RANGE = 11                      ; no value: SQRT or LN of such a number
+
+    ; ---- Op 34: C = function number vn of each element of A ----
+opfunc
+    jsr args
+    jsr chkfunc
+    ldx ha
+    jsr chk
+    lda mrow,x
+    sta nr
+    lda mcol,x
+    sta nc
+    jsr needc
+    ldx ha
+    jsr whole
+    sta src
+    sty src+1
+    ldx hc
+    +copyrow mlo, mhi, dst
+-   +copyw src, p1
+    jsr getx
+    jsr func
+    +copyw dst, dp
+    jsr packa
+    +step src, 5
+    jsr dst5
+    jsr esc
+    jsr dec16
+    bne -
+    jmp donec
+
+    ; ---- Op 35: function number vn of the integer at 10, with a power of
+    ; ten at 12, times the integer at 13: nearest integer at 10 ----
+opfunci
+    jsr args
+    jsr chkfunc
+    jsr at10
+    jsr getint
+    jsr atox
+    jsr func
+    ldx #rt-fr
+    jsr str
+    ldy #13
+    lda (blk),y
+    tax
+    iny
+    lda (blk),y
+    jsr float
+    ldx #rs-fr
+    jsr str
+    ldx #rt-fr
+    ldy #rs-fr
+    jsr mulr
+    jsr fix
+    txa
+    ldy #10
+    sta (blk),y
+    iny
+    lda a4
+    sta (blk),y
+    jmp done
+
+chkfunc
+    lda vn
+    cmp #(functabe-functab)/2
+    bcc +
+    jmp badop
++   rts
+
+    ; A = function vn of X
+func
+    lda vn
+    asl
+    tax
+    lda functab+1,x
+    pha
+    lda functab,x
+    pha
+    rts
+functab
+    !word fsin-1, fcos-1, ftan-1, fatn-1, fsqrt-1, fexp-1, fln-1
+functabe
+
+    ; ---- Arithmetic on the numbers in fr, at offsets X and Y ----
+regx                            ; X = number X
+    txa
+    clc
+    adc #<fr
+    sta p1
+    lda #0
+    adc #>fr
+    sta p1+1
+    jmp getx
+regy                            ; Y = number Y
+    tya
+    clc
+    adc #<fr
+    sta p2
+    lda #0
+    adc #>fr
+    sta p2+1
+    jmp gety
+savex                           ; store X in rx
+    jsr xtoa
+    ldx #rx-fr
+str                             ; store A as number X.  Spoils A, keeps X
+    txa
+    clc
+    adc #<fr
+    sta dp
+    lda #0
+    adc #>fr
+    sta dp+1
+    jmp packa
+sqr                             ; A = rz = number X squared
+    txa
+    tay
+    jsr mulr
+    ldx #rz-fr
+    jmp str
+regxy
+    sty t1
+    jsr regx
+    ldy t1
+    jmp regy
+mula                            ; A = A * number Y.  Spoils rt
+    sty t1
+    ldx #rt-fr
+    jsr str
+    ldy t1
+mulr                            ; A = number X * number Y
+    jsr regxy
+    jsr mul
+    jmp btoa
+madr                            ; A = A + number X * number Y
+    jsr regxy
+    jsr mul
+    jmp add
+divr                            ; A = number X / number Y
+    jsr regxy
+    jsr div
+    jmp btoa
+addr                            ; A = A + number Y
+    jsr regy
+    jmp addy
+
+    ; A = polynomial in rz.  The first coefficient, for the highest power,
+    ; is number X, and Y more follow it
+poly
+    stx pc
+    sty pn
+    jsr regx
+    jsr xtoa
+-   ldx #rt-fr
+    jsr str
+    ldx #rt-fr
+    ldy #rz-fr
+    jsr mulr
+    clc
+    lda pc
+    adc #5
+    sta pc
+    tay
+    jsr addr
+    dec pn
+    bne -
+    rts
+
+    ; ---- SIN, COS and TAN: x = a whole number of degrees + f.  Uses the
+    ; table for the first, and sin(a+f) = sin a + cos a sin f
+    ; + sin a (cos f - 1) ----
+fsin
+    jsr angred
+    jmp sincore
+fcos
+    jsr angred
+    jsr add90
+    jmp sincore
+ftan
+    jsr angred
+    jsr sincore
+    ldx #rs-fr
+    jsr str
+    jsr add90
+    jsr sincore
+    ldx #rt-fr
+    jsr str
+    ldx #rs-fr
+    ldy #rt-fr
+    jmp divr
+
+angred
+    jsr savex
+    jsr xtoa
+    jsr fix                     ; fails from 32768 degrees up
+    stx ang
+    lda a4
+    sta ang+1
+    jsr float
+    lda as                      ; f = x - a
+    eor #$80
+    sta as
+    ldy #rx-fr
+    jsr addr
+    ldy #krad-fr                  ; to radians
+    jsr mula
+    ldx #rone-fr
+    jsr str
+    ldy #rone-fr
+    jsr mulr
+    ldx #rz-fr                  ; rsf = sin f = f - f*f*f/6
+    jsr str
+    ldy #km6-fr
+    jsr mulr
+    ldy #rone-fr
+    jsr mula
+    ldy #rone-fr
+    jsr addr
+    ldx #rsf-fr
+    jsr str
+    ldx #k24-fr                 ; rcm = cos f - 1 = f*f*(f*f/24 - 1/2)
+    ldy #1
+    jsr poly
+    ldy #rz-fr
+    jsr mula
+    ldx #rcm-fr
+    jmp str
+
+add90
+    jsr mod360
+    clc
+    lda ang
+    adc #90
+    sta ang
+    bcc +
+    inc ang+1
++   rts
+
+sincore
+    jsr mod360
+    jsr trig
+    ldx #tcos-fr
+    ldy #rsf-fr
+    jsr mulr
+    ldx #tsin-fr
+    ldy #rcm-fr
+    jsr madr
+    ldy #tsin-fr
+    jmp addr
+
+    ; ---- ATN: 1/x for x from 1, then ATN x = 30 + ATN((x*s-1)/(x+s)), with
+    ; s the square root of 3, for x from 1/4, and then a polynomial ----
+fatn
+    lda xs
+    pha
+    lda #0
+    sta xs
+    sta neg
+    lda xe
+    cmp #129
+    ror neg                     ; top bit: take from 90
+    jsr savex
+    bit neg
+    bpl +
+    ldx #k1-fr
+    ldy #rx-fr
+    jsr divr
+    ldx #rx-fr
+    jsr str
++   lda rx
+    cmp #127
+    ror neg                     ; and now top bit: add 30
+    bpl +
+    ldx #rx-fr
+    ldy #ks3-fr
+    jsr mulr
+    ldy #km1-fr
+    jsr addr
+    ldx #rone-fr
+    jsr str
+    ldx #rx-fr
+    jsr regx
+    jsr xtoa
+    ldy #ks3-fr
+    jsr addr
+    ldx #rt-fr
+    jsr str
+    ldx #rone-fr
+    ldy #rt-fr
+    jsr divr
+    ldx #rx-fr
+    jsr str
++   ldx #rx-fr
+    jsr sqr
+    ldx #catn-fr
+    ldy #5
+    jsr poly
+    ldy #rx-fr
+    jsr mula
+    bit neg
+    bpl +
+    ldy #k30-fr
+    jsr addr
++   bit neg
+    bvc +
+    lda as
+    eor #$80
+    sta as
+    ldy #k90-fr
+    jsr addr
++   pla
+    eor as
+    sta as
+    rts
+
+    ; ---- SQRT: a guess within 7%, and 3 times g = (g + x/g)/2 ----
+fsqrt
+    lda xe
+    bne +
+    jmp xtoa
++   lda xs
+    bmi norange
+    jsr savex
+    lda xe
+    lsr                         ; carry: odd exponent
+    php
+    adc #64
+    sta rs
+    lda x3
+    lsr
+    plp
+    bcc +
+    eor #$40
++   sta rs+1
+    lda #0
+    sta rs+2
+    sta rs+3
+    sta rs+4
+    lda #3
+    sta pn
+-   ldx #rx-fr
+    ldy #rs-fr
+    jsr divr
+    ldy #rs-fr
+    jsr addr
+    dec ae
+    ldx #rs-fr
+    jsr str
+    dec pn
+    bne -
+    ldx #rs-fr
+    jsr regx
+    jmp xtoa
+norange
+    lda #RANGE
+    jmp fail
+
+    ; ---- LN: x = m * 2^n with m from 0.707 to 1.414, and s = (m-1)/(m+1) ----
+fln
+    lda xe
+    beq norange
+    lda xs
+    bmi norange
+    lda xe
+    sec
+    sbc #128
+    sta en
+    ldy #128
+    lda x3
+    cmp #$B5
+    bcs +
+    iny
+    dec en
++   sty xe
+    jsr savex
+    jsr xtoa
+    ldy #km1-fr
+    jsr addr
+    ldx #rone-fr
+    jsr str
+    ldx #rx-fr
+    jsr regx
+    jsr xtoa
+    ldy #k1-fr
+    jsr addr
+    ldx #rt-fr
+    jsr str
+    ldx #rone-fr
+    ldy #rt-fr
+    jsr divr
+    ldx #rone-fr
+    jsr str
+    jsr sqr
+    ldx #clnn-fr
+    ldy #5
+    jsr poly
+    ldy #rone-fr
+    jsr mula
+    ldx #rs-fr
+    jsr str
+    ldx en
+    lda #0
+    cpx #$80
+    bcc +
+    lda #$FF
++   jsr float
+    ldy #kln2-fr
+    jsr mula
+    ldy #rs-fr
+    jmp addr
+
+    ; ---- EXP: x = n * ln 2 + r, and then e^r * 2^n ----
+fexp
+    lda xe
+    cmp #136                    ; 128 or more
+    bcc +
+    lda xs
+    bmi expzero
+expbig
+    jmp toobig
++   jsr savex
+    ldx #rx-fr
+    ldy #kil2-fr
+    jsr mulr
+    jsr fix
+    stx en
+    lda a4
+    sta en+1
+    jsr float
+    ldx #rs-fr
+    jsr str
+    ldy #kmhi-fr
+    jsr mulr
+    ldy #rx-fr
+    jsr addr
+    ldx #rs-fr
+    ldy #kmlo-fr
+    jsr madr
+    ldx #rz-fr
+    jsr str
+    ldx #cexp-fr
+    ldy #7
+    jsr poly
+    clc
+    lda ae
+    adc en
+    tax
+    lda #0
+    adc en+1
+    bmi expzero
+    bne expbig
+    stx ae                      ; 0 here is the number 0
+    rts
+expzero
+    lda #0
+    sta ae
+    rts
+
+    ; ---- The numbers: constants, made by a program, then variables ----
+fr
+k1      !byte $81, $00, $00, $00, $00   ; 1
+km1     !byte $81, $80, $00, $00, $00   ; -1
+krad    !byte $7B, $0E, $FA, $35, $13   ; pi/180
+km6     !byte $7E, $AA, $AA, $AA, $AB   ; -1/6
+k24     !byte $7C, $2A, $AA, $AA, $AB   ; 1/24
+km2     !byte $80, $80, $00, $00, $00   ; -1/2
+kil2    !byte $81, $38, $AA, $3B, $29   ; 1/ln 2
+kmhi    !byte $80, $B1, $80, $00, $00   ; -ln 2 in two parts: this one times
+kmlo    !byte $74, $5E, $80, $82, $E3   ; a small integer is exact
+kln2    !byte $80, $31, $72, $17, $F8   ; ln 2
+ks3     !byte $81, $5D, $B3, $D7, $43   ; square root of 3
+k30     !byte $85, $70, $00, $00, $00   ; 30
+k90     !byte $87, $34, $00, $00, $00   ; 90
+clnn    !byte $7E, $48, $DF, $24, $A5   ; ln((1+s)/(1-s))/s in powers of s*s, highest power first
+        !byte $7E, $63, $0F, $06, $93
+        !byte $7F, $12, $4A, $20, $4A
+        !byte $7F, $4C, $CC, $CB, $0C
+        !byte $80, $2A, $AA, $AA, $AB
+        !byte $82, $00, $00, $00, $00
+cexp    !byte $74, $50, $AB, $CE, $18   ; e to the r, highest power first
+        !byte $77, $36, $BE, $15, $CE
+        !byte $7A, $08, $88, $61, $9C
+        !byte $7C, $2A, $AA, $53, $0E
+        !byte $7E, $2A, $AA, $AA, $B4
+        !byte $80, $00, $00, $00, $15
+        !byte $81, $00, $00, $00, $00
+        !byte $81, $00, $00, $00, $00
+catn    !byte $83, $87, $D2, $16, $3A   ; ATN(x)/x in degrees, in powers of x*x, highest power first
+        !byte $83, $48, $F5, $85, $A7
+        !byte $84, $82, $E7, $52, $79
+        !byte $84, $37, $58, $6A, $79
+        !byte $85, $98, $C9, $EA, $F5
+        !byte $86, $65, $2E, $E0, $D3
+rx      !fill 5
+rone     !fill 5
+rz      !fill 5
+rt      !fill 5
+rs      !fill 5
+rsf     !fill 5
+rcm     !fill 5
+tmsin   !fill 5                 ; these three in this order
+tcos    !fill 5
+tsin    !fill 5
+    !if * - fr > 256 {
+        !error "Too many numbers"
+    }
+pc      !byte 0
+pn      !byte 0
+en      !word 0

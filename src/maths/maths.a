@@ -31,6 +31,7 @@ NOMAT  = 7                      ; no matrix with that number
 BADSIZE = 8                     ; sizes don't match, or C is A or B
 NOROOM = 9                      ; no room for the matrix
 OUTSIDE = 10                    ; elements outside the matrix
+                                ; 11: see func.a
 
     ; ---- Zero page, saved on entry and put back on exit ----
 ZP     = $30
@@ -86,7 +87,7 @@ ZPLEN  = 50
     !byte 1
 title
     !text "MATHS", 0
-    !text "0.04"
+    !text "0.05"
 copyr
     !text 0, "(C)2026", 0
 
@@ -150,7 +151,7 @@ help
     lda #9
     rts
 helptx
-    !text 13, "MATHS 0.04", 0
+    !text 13, "MATHS 0.05", 0
 ramtx
     !text " needs sideways RAM", 0
 
@@ -222,12 +223,13 @@ optab
     !word opdim-1, opfree-1, opsize-1, opput-1, opget-1, opputi-1
     !word optext-1, opmmul-1, opmadd-1, opmsub-1, opscale-1, optrans-1
     !word opsolve-1, opdet-1, oprot-1, opdraw-1, oppoly-1, opspin-1
+    !word opfunc-1, opfunci-1
 optabe
 
     ; Op 0: version, free workspace in bytes, and number of matrices, at 4 to 8
 opid
     ldy #4
-    lda #4
+    lda #5
     sta (blk),y
     iny
     lda #0
@@ -261,6 +263,7 @@ addxy
     jmp result
 sumxy                           ; A = X + Y
     jsr xtoa
+addy                            ; A = A + Y
     ldx #4                      ; Y to B
 -   lda ye,x
     sta be,x
@@ -930,6 +933,7 @@ dotmore                         ; the same, adding to what is in A
 
     !src "matrix.a"
     !src "shape.a"
+    !src "func.a"
 
 codeend
 
@@ -1010,9 +1014,6 @@ hp      !byte 0
 hf      !byte 0                 ; the faces, and how many
 mf      !byte 0
 lastp   !byte 0                 ; point the last edge ended at
-tmsin   !fill 5                 ; these three in this order
-tcos    !fill 5
-tsin    !fill 5
     ; The matrices: how many, their sizes, and where they start.  Entry
     ; nmat+1 of the addresses is where the free space starts
 nmat    !byte 0

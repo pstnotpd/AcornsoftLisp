@@ -394,6 +394,18 @@ opputi
     +copyw p1, src
     +copyw dp, dst
 -   +copyw src, p1
+    jsr getint
+    +copyw dst, dp
+    jsr packa
+    +step src, 3
+    +step dst, 5
+    dec vn
+    beq +
+    jmp -
++   jmp done
+
+    ; A = the integer at (p1), times the power of ten after it
+getint
     ldy #2
     lda (p1),y
     sta pw
@@ -405,15 +417,7 @@ opputi
     tax
     pla
     jsr float
-    jsr scale10
-    +copyw dst, dp
-    jsr packa
-    +step src, 3
-    +step dst, 5
-    dec vn
-    beq +
-    jmp -
-+   jmp done
+    ; fall into SCALE10
 
     ; ---- A = A * 10 to the power pw (signed) ----
 scale10
