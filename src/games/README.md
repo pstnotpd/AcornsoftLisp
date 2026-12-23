@@ -6,7 +6,7 @@
 
 The disc image [LISP600GAMES.ssd](../../doc/LISP600GAMES.ssd) has it as `R.GAMERAM`. On a Master, type `*SRLOAD R.GAMERAM 8000 5` and press CTRL-BREAK. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
 
-Section 25.6 of the [addendum](../../doc/ADDENDUM.md) shows how two versions of the game `MUNCH` use it.
+Chapter 26 of the [addendum](../../doc/ADDENDUM.md#chapter-26-moving-shapes-with-gameram) is an introduction for LISP, with the file `GLIDE`, and section 25.6 shows how two versions of the game `MUNCH` use it.
 
 ## The parameter block
 
@@ -30,7 +30,7 @@ The status is 0 if all is well, 1 for an unknown operation, and 2 for a number o
 | 4 | End: take all things away, and stop | nothing |
 | 5 | Wait until the last step has ended | nothing |
 
-Start works in MODE 5, and in its shadow version, MODE 133, on a Master. In other modes, and in shadow modes of other machines, it gives status 2. Always use End before changing the mode or leaving the program.
+Start works in MODE 5, and in its shadow version, MODE 133, on a Master. In other modes, and in shadow modes of other machines, it gives status 2. Always use End before changing the mode or leaving the program. The screen must not scroll between Start and End, because `GAMES` takes it to begin at &5800.
 
 For Go, byte 4 is the number of things, byte 5 the number of pictures in the step, and byte 6 is 0 or a larger number of pictures to spread them over. A picture of the television takes 1/50 second. Then follow 8 bytes for each thing:
 
