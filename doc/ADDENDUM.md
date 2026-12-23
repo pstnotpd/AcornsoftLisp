@@ -1,4 +1,4 @@
-# LISP on the BBC Microcomputer: addendum for LISP 5.10
+# LISP on the BBC Microcomputer: addendum for LISP 5.10 and 6.00
 
 ## 23.13 New control structures with macros
 

@@ -1,4 +1,4 @@
-# LISP 5.10: what's new for programmers
+# LISP 5.10 and 6.00: what's new for programmers
 
 LISP 5.10 is Acornsoft LISP 4.08 with the shadow screen mode fix from 5.01. It adds three things to the language:
 - **comments**;
@@ -7,7 +7,9 @@ LISP 5.10 is Acornsoft LISP 4.08 with the shadow screen mode fix from 5.01. It a
 
 This guide explains how to use them. [Changes](../src/Changes) describes how they are implemented.
 
-`*HELP LISP` shows `LISP 5.10`. `*ROMS` shows `LISP 05`, the same as 5.00 and 5.01, and `VERSION` is 5.
+LISP 6.00 is 5.10 with one new function, [`OSWORD`](#osword).
+
+`*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. In 5.10 they are `LISP 5.10`, `LISP 05` (the same as 5.00 and 5.01) and 5.
 
 ## Comments
 
@@ -133,13 +135,13 @@ Step 3 comes before step 4, so the expansion **cannot see the macro's own parame
 
 ## OSWORD
 
-`(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK`. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
+New in 6.00: `(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK`. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
 
 ## Memory
 
 The new definitions make the image in the ROM 755 bytes longer, which means 712 bytes less free heap after `(RECLAIM)`:
 
-| Machine | Free bytes (5.10) |
+| Machine | Free bytes (6.00) |
 |---|---|
 | Model B, MODE 7 | 20,250 |
 | Master, MODE 7 | 23,066 |
@@ -152,12 +154,12 @@ On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes
 [`make-ssd.py`](../src/make-ssd.py), in the `src` folder, puts the ROM on a DFS disc image. Run it in `src`, where the ROM is built:
 
 ```
-python3 make-ssd.py LISP510.ssd "LISP 5.10" LISP510=LISP510.rom
+python3 make-ssd.py LISP600.ssd "LISP 6.00" LISP600=LISP600
 ```
 
 On a Master, load it into sideways RAM bank 4, then press CTRL-BREAK:
 
 ```
-*SRLOAD LISP510 8000 4
+*SRLOAD LISP600 8000 4
 *LISP
 ```

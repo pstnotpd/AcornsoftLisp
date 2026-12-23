@@ -1,4 +1,4 @@
-(setq version 5)
+(setq version 6)
 
 (setq linewidth 31)
 

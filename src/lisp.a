@@ -32,6 +32,8 @@
     ;; Macro parameter lists 20/12/26
     ;; Speed: escape check, binding space, GC, head symbol 20/12/26
     ;; Speed: HILISP $D600, RESERV, frames, arguments 20/12/26
+
+    ;; Version 6.00: 5.10 plus OSWORD
     ;; (OSWORD n list) 23/12/26
     
     ;; *******************************

@@ -2,39 +2,39 @@
 Files related to Acornsoft Lisp
 
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
-- [src](src): the source of the ROM, version 5.10.
-- [doc](doc): guides to LISP 5.10.
-  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10: comments, read macros for quasiquote, and macros.
+- [src](src): the source of the ROM, version 6.00.
+- [doc](doc): guides to LISP 6.00.
+  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD`, new in 6.00.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds five sample applications (macros, FILTER, LET, SHAPES and CUBE) to chapter 23 of the book.
-  - [doc/LISP510BOOK.ssd](doc/LISP510BOOK.ssd) is a DFS disc image containing:
+  - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`, and the original ROM images `R.LISP2` and `R.LISP5`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES` and `CUBE`;
     - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
-    - `LISP510`, the generated LISP 5.10 ROM image.
+    - `LISP600`, the generated LISP 6.00 ROM image.
 
-    See [Running LISP 5.10](#running-lisp-510) below.
+    See [Running LISP 6.00](#running-lisp-600) below.
 
 The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0). It is the manual for Acornsoft LISP. The guides refer to its chapters and appendices.
 
-## Running LISP 5.10
+## Running LISP 6.00
 
 ### Loading the ROM into sideways RAM
 
-LISP 5.10 is a 16K language ROM, kept on the disc image as the file `LISP510`. It doesn't need to be put in an EPROM: it can be loaded into sideways RAM.
+LISP 6.00 is a 16K language ROM, kept on the disc image as the file `LISP600`. It doesn't need to be put in an EPROM: it can be loaded into sideways RAM.
 
 **On a BBC Master 128,** or an emulator set up as one:
 
-1. Put `doc/LISP510BOOK.ssd` in drive 0.
-2. Type `*SRLOAD LISP510 8000 4` to load the ROM into sideways RAM bank 4. Any of the banks 4 to 7 will do.
-3. Press CTRL-BREAK, so that the machine finds the new ROM. `*ROMS` should now list `LISP 05`.
+1. Put `doc/LISP600BOOK.ssd` in drive 0.
+2. Type `*SRLOAD LISP600 8000 4` to load the ROM into sideways RAM bank 4. Any of the banks 4 to 7 will do.
+3. Press CTRL-BREAK, so that the machine finds the new ROM. `*ROMS` should now list `LISP 06`.
 4. Type `*LISP` to start LISP. It shows the prompt `Evaluate :`.
 
 Sideways RAM keeps its contents until the power is switched off, so after a later BREAK, `*LISP` is all that's needed.
 
-**On a Model B or B+ with sideways RAM,** load the file `LISP510` at &8000 into a free sideways RAM bank, using the loader that came with the sideways RAM board. Then press CTRL-BREAK and type `*LISP`.
+**On a Model B or B+ with sideways RAM,** load the file `LISP600` at &8000 into a free sideways RAM bank, using the loader that came with the sideways RAM board. Then press CTRL-BREAK and type `*LISP`.
 
-LISP 5.10 also runs on a 6502 second processor, where it has about 47K of memory for programs and data, against about 20K on a Model B.
+LISP 6.00 also runs on a 6502 second processor, where it has about 47K of memory for programs and data, against about 20K on a Model B.
 
 ### Running the example programs
 
@@ -112,6 +112,8 @@ The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a cha
 [doc/OBLIST.md](doc/OBLIST.md) describes all of these.
 
 ## Speed improvements in 5.10
+
+The figures in this section were measured on LISP 5.10. LISP 6.00 has the same interpreter and runs at the same speed.
 
 The LISP 5.10 interpreter has been tuned for speed, without changing what any program does. Compared with the first 5.10 build, LISP code runs about 13–16% faster (about 1.15 times as fast), and garbage collection is about 10% faster.
 

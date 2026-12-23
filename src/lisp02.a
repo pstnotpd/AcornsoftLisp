@@ -31,7 +31,7 @@ ARGTXT
 WRMTXT
     !text $0d, "Warm or cold start (W/C) ?", $80+' '
 HLPTXT
-    !text $0d, "LISP 5.10", $80+$0d
+    !text $0d, "LISP 6.00", $80+$0d
 
 				; Set up message offsets
 	

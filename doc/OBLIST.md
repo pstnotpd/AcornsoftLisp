@@ -1,11 +1,11 @@
-# LISP 5.10 reference: every OBLIST entry
+# LISP 6.00 reference: every OBLIST entry
 
-This guide describes every identifier that `(OBLIST)` returns in LISP 5.10 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 156 entries:
+This guide describes every identifier that `(OBLIST)` returns in LISP 6.00 after the book's `UTILS` file has been loaded with `(* 'EXEC! UTILS)`. That is 156 entries:
 
-- 137 come with LISP 5.10 itself, from the ROM and its built-in image.
+- 138 come with LISP 6.00 itself, from the ROM and its built-in image.
 - 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
 
-The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)** or **(not in book)**.
+The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD`, the only new name in 6.00, was tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.
 
 For comments, read macros, quasiquote and `DEFMACRO`, see also [LISP510.md](LISP510.md).
 
@@ -316,7 +316,7 @@ To time a function `TEDIUM`:
 | `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. |
 | `(CALL addr a)` | Subr | Calls machine code at `addr` with `a` (optional) in the accumulator, and returns the accumulator afterwards. `(CALL -32)` calls OSRDCH and waits for a key. |
 | `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. |
-| `(OSWORD n list)` | Subr | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer. |
+| `(OSWORD n list)` | Subr **(6.00)** | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer. |
 | `(ADVAL n)` | Subr | Analogue input `n` (1 to 4), joystick fire buttons (0), or the state of a buffer (negative `n`). `(ADVAL -1)` is meant to give the number of characters waiting in the keyboard buffer. |
 
 `OSWORD` keeps the low byte of each number, so `-1` is sent as 255, and stores at most 256 bytes. The list must have a number for every byte the call reads or writes. Read the reply with `PEEK` in the same expression as the call, because LISP uses the same buffer when it reads names and for `SOUND`, `ENVELOPE` and other functions. This gives the 8 rows of the letter A's shape, from OSWORD 10:
@@ -394,7 +394,7 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `NIL` | NIL | False, and the empty list. `()` reads as NIL. |
 | `F` | NIL | Can be used for false, alongside `T`. |
 | `UNDEFINED` | UNDEFINED | The value of every new identifier. Identifiers with this value and no properties are left out of `OBLIST`, and the garbage collector can remove them. Its property list is `UNDEFINED`. |
-| `VERSION` | 5 | The LISP version. **(5.10)** |
+| `VERSION` | 6 | The LISP version. **(6.00)** |
 | `LINEWIDTH` | 31 | See [Editor and pretty-printer](#editor-and-pretty-printer). |
 | `BLANK` | `! ` (a space) | For printing: `(PRINT 'A BLANK 'B)`. |
 | `CR` | the RETURN character | `(PRINC CR)` starts a new line. Equal to `(CHARACTER 13)`. |

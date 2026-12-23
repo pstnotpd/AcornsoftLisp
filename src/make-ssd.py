@@ -3,7 +3,7 @@
 Usage: python3 make-ssd.py out.ssd TITLE [--boot N] NAME=path[,load[,exec]] ...
 
 Load and exec addresses are hex and default to FF8000 (the ROM area of the
-I/O processor). Names may carry a directory, e.g. R.LISP510; the default is $.
+I/O processor). Names may carry a directory, e.g. R.LISP600; the default is $.
 """
 import sys
 

@@ -1,5 +1,5 @@
-ROM=	LISP510
-ROMlc=	LISP510lc
+ROM=	LISP600
+ROMlc=	LISP600lc
 
 CFLAGS=	-Wall -g -O3
 
