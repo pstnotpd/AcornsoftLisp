@@ -25,15 +25,13 @@
     ;; Version 4.08
     ;; Simplify escape checking 20/11/24
 
-    ;; Version 5.10: 4.08 plus the shadow mode fix from 5.01
+    ;; Version 6.00: 4.08 plus the shadow mode fix from 5.01
     ;; Shadow screen modes as in 5.01 20/12/26
     ;; Comments (; to end of line) in the reader 20/12/26
     ;; Read macros ~ , ,@ and MACRO; image up to 4.5K 20/12/26
     ;; Macro parameter lists 20/12/26
     ;; Speed: escape check, binding space, GC, head symbol 20/12/26
     ;; Speed: HILISP $D600, RESERV, frames, arguments 20/12/26
-
-    ;; Version 6.00: 5.10 plus OSWORD and RANDOM
     ;; (OSWORD n list) 23/12/26
     ;; (RANDOM n) 23/12/26
     

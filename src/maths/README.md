@@ -6,7 +6,7 @@
 
 ## Using it from LISP
 
-Sections 23.19 to 23.22 of the [addendum](../../doc/ADDENDUM.md) are an introduction with examples: floating point, matrices, sines and logarithms, and turning shapes.
+Chapter 24 of the [addendum](../../doc/ADDENDUM.md) is an introduction with examples: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
 
 The disc image [LISP600BOOK.ssd](../../doc/LISP600BOOK.ssd) has the program as `R.MATHRAM`, and the LISP functions as `MATHS`. On a Master:
 

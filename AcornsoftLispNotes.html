@@ -287,7 +287,7 @@
     <p>Fsubrs are assembler functions that are called with a list of
       their unevaluated arguments in WSA.  They are used to implement
       the built-in control structures such as "cond" and "loop".</p>
-    <p>From version 5.10 there is a fifth kind, the macro: a list
+    <p>From version 6.00 there is a fifth kind, the macro: a list
       whose car is MACRO and whose parameters are bound to the
       unevaluated arguments: a single symbol, as in a fexpr, gets the
       whole list, and a parameter list gets one argument for each
@@ -372,7 +372,7 @@
     <p>Whichever kind of function was called, it ends by jumping to POP
       which pops the stack frame and returns from EVALU.</p>
 
-    <p>A macro (version 5.10 on) is found by FUN in the same way as
+    <p>A macro (version 6.00 on) is found by FUN in the same way as
       a lambda expression: a list whose car is MACRO.  Both symbols
       are in the first page of the image, so FUN compares the high
       byte of the car once and then the low byte with each.  For a
@@ -396,8 +396,8 @@
     <h3>Reading</h3>
 
     <p>The reader recognises a few characters at the start of an
-      item.  A semicolon skips to the next carriage return (5.10 on).
-      A quote reads the next item X and returns (QUOTE X); from 5.10,
+      item.  A semicolon skips to the next carriage return (6.00 on).
+      A quote reads the next item X and returns (QUOTE X); from 6.00,
       ~, , and ,@ do the same with QUASIQUOTE, UNQUOTE and
       UNQUOTE-SPLICING.  For a comma the reader reads one more
       character and, if it is not @, puts it back with PUTBCK.  The
@@ -546,12 +546,12 @@
 
     <p>At a cold start the vector table and the image are copied from
       the ROM to RAM as whole pages, IMALEN pages starting at the
-      vector table (0xa400).  Before version 5.10 this was 0x12 pages,
+      vector table (0xa400).  Before version 6.00 this was 0x12 pages,
       so an image could be at most 4096 bytes (0xa600 to 0xb5ff); a
       longer one was cut short and the start-up hung in UNREL.  From
-      5.10 it is 0x14 pages, so the image can be up to 4608 bytes and
-      reach the Tube relocation table at 0xb800.  The 5.10 image is
-      4578 bytes.</p>
+      6.00 it is 0x14 pages, so the image can be up to 4608 bytes and
+      reach the Tube relocation table at 0xb800.  The 6.00 image is
+      4046 bytes.</p>
       
     <h2>The Tube</h2>
 
@@ -559,7 +559,7 @@
       operating system copies the ROM to the same address (0x8000) on
       the second processor and runs it there.  The interpreter
       detects this and takes advantage of the extra memory available
-      by copying itself to a higher address (0xd600 in 5.10; 0xd700 before).  It then needs
+      by copying itself to a higher address (0xd600 in 6.00; 0xd700 before).  It then needs
       to adjust all the addresses in the code, which it does by means
       of a table stored in the ROM which lists all the addresses that
       need changing.</p>

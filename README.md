@@ -4,16 +4,14 @@ Files related to Acornsoft Lisp
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
 - [src](src): the source of the ROM, version 6.00.
   - [src/maths](src/maths): `MATHS`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
-- [doc](doc): guides to LISP 6.00.
-  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD`, `OSBYTE`, `BYTES`, `RANDOM` and decimals such as `3.14`, new in 6.00.
-  - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds ten sections to chapter 23 of the book: macros, FILTER, LET, SHAPES, CUBE, `RANDOM`, and four on `MATHRAM` (floating point, matrices, sines and logarithms, and turning shapes).
+- [doc](doc): the guide to LISP 6.00, and the disc.
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds six sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE and `RANDOM`), and a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes).
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
-    - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
+    - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements);
     - `R.LISP600`, the generated LISP 6.00 ROM image;
-    - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. See [Using it from LISP](src/maths/README.md#using-it-from-lisp).
+    - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. Section 24.1 of the [addendum](doc/ADDENDUM.md) explains how to set it up.
 
     See [Running LISP 6.00](#running-lisp-600) below.
 
@@ -54,7 +52,7 @@ LISP reads the file as if it were being typed, and shows `Value is :` and the na
 - `REVERSE`, `LAST` and `FLATTEN`;
 - `CONCAT`, `DIGIT` and `NUMOB` for working with names and digits;
 - `RDF`, which reads and evaluates a file without showing each value;
-- `TRACE` and `UNTRACE`, which show the arguments and value of every call to a function. In 5.10 they also work on Fexprs, Fsubrs and macros, showing a macro's expansion;
+- `TRACE` and `UNTRACE`, which show the arguments and value of every call to a function. They also work on Fexprs, Fsubrs and macros, showing a macro's expansion;
 - `LAMBDAP`, `FLAMBDAP` and `MACROP`, which tell what kind of function a value is.
 
 ```lisp
@@ -85,12 +83,12 @@ Then try:
 | `SHAPES` | addendum 23.16 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
-| `REALS` | addendum 23.19 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
-| `LINEFIT` | addendum 23.20 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
-| `TRIG` | addendum 23.21 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
-| `DODECA` | addendum 23.22 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
+| `REALS` | addendum 24.2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
+| `LINEFIT` | addendum 24.3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
+| `TRIG` | addendum 24.4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
+| `DODECA` | addendum 24.5 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
 
-The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 5.10 or later, and take no memory once a program is loaded.
+The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 
 `*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
 
@@ -100,13 +98,11 @@ To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and ans
 
 The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a changed version of the file in Appendix B of the book and on the book's original disc. Programs that use `UTILS` work as before.
 
-- **`APPEND` is removed.** LISP 5.10 has `APPEND` built in, in its image, because quasiquote's `,@` needs it. The two versions do the same job, so loading `UTILS` no longer replaces it.
-- **`LAMBDAP`, `FLAMBDAP` and `MACROP` are new.** They tell what kind of function a value is:
+- **`APPEND` is removed.** LISP 6.00 has `APPEND` built in, in its image, because quasiquote's `,@` needs it. The two versions do the same job, so loading `UTILS` no longer replaces it.
+- **`LAMBDAP`, `FLAMBDAP` and `MACROP` are added.** The first two are from chapter 22 of the book, and the third is new. They tell what kind of function a value is:
   - `(LAMBDAP x)` is T for a LAMBDA whose arguments are evaluated, such as one made by `DEFUN` with a parameter list;
   - `(FLAMBDAP x)` is T for a LAMBDA with a single atom as its parameter (a Fexpr), whose arguments are not evaluated;
-  - `(MACROP x)` is T for a 5.10 macro.
-
-  `LAMBDAP` and `FLAMBDAP` come from an experimental `UTILS2`.
+  - `(MACROP x)` is T for a macro.
 - **`TRACE` works on every kind of function.** The book's `TRACE` always evaluated the arguments, so a traced Fexpr, Fsubr or macro was given the wrong arguments. Now:
   - a Subr or LAMBDA is traced as before;
   - for an Fsubr or Fexpr, the arguments are shown and passed on unevaluated;
@@ -118,13 +114,11 @@ The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a cha
   - Tracing something that isn't a function gives `(name NOT-A-FUNCTION)`.
   - `UNTRACE` of a function that isn't traced used to set it to NIL. Now it gives `(name NOT-TRACED)`.
 
-[doc/OBLIST.md](doc/OBLIST.md) describes all of these.
+[Appendix D.2 of the addendum](doc/ADDENDUM.md#d2-names-added-by-utils) describes all of these.
 
-## Speed improvements in 5.10
+## Speed improvements
 
-The figures in this section were measured on LISP 5.10. LISP 6.00 has the same interpreter and runs at the same speed.
-
-The LISP 5.10 interpreter has been tuned for speed, without changing what any program does. Compared with the first 5.10 build, LISP code runs about 13–16% faster (about 1.15 times as fast), and garbage collection is about 10% faster.
+The LISP 6.00 interpreter has been tuned for speed, without changing what any program does. Compared with the same interpreter before tuning, LISP code runs about 13–16% faster (about 1.15 times as fast), and garbage collection is about 10% faster.
 
 | Change | What it does | Time saved |
 |---|---|---|
@@ -154,53 +148,55 @@ The same tests are on the disc, and in [src/lispsrc/BENCH](src/lispsrc/BENCH), s
 (BENCH)
 ```
 
-Each test prints two numbers in hundredths of a second: the time it took, and how much of that went in collecting garbage. On a Model B (emulated in jsbeeb), the first 5.10 build and this version gave:
+Each test prints two numbers in hundredths of a second: the time it took, and how much of that went in collecting garbage. On a Model B (emulated in jsbeeb), LISP before tuning and LISP 6.00 gave:
 
-| Test | First 5.10 build | This version |
+| Test | Before tuning | LISP 6.00 |
 |---|---|---|
 | `FIB` | (560 0) | (485 0) |
-| `TAK` | (525 0) | (441 0) |
+| `TAK` | (525 0) | (440 0) |
 | `CONS` | (473 0) | (408 0) |
-| `GC` | (24 23) | (21 21) |
+| `GC` | (24 23) | (19 19) |
 
-`BENCH` uses `DEFMACRO` and the `~` read macro, so it needs LISP 5.10. To time a test under an older version of LISP, type its definition and then, for example, `(PROGN (RECLAIM) (RESET) (FIB 15) (LIST (TIME) (GCTIME)))`.
+`GC` gains more here than in the tables above and below, because `EDIT` was moved out of LISP's memory after those were made, which leaves less to scan.
+
+`BENCH` uses `DEFMACRO` and the `~` read macro, so it needs LISP 6.00. To time a test under an older version of LISP, type its definition and then, for example, `(PROGN (RECLAIM) (RESET) (FIB 15) (LIST (TIME) (GCTIME)))`.
 
 In real programs the gain depends on how much time goes into the interpreter and how much into the operating system. Drawing with `SHAPES`, for example, became 8–10% faster.
 
 ### Compared with LISP 5.00
 
-LISP 5.00 (and 4.07) checked for ESCAPE by calling OSWORD 5 for every expression evaluated. Version 4.08 replaced that with a direct test of the ESCAPE flag, and 5.10 has that change as well as its own speed-ups. Measured in the same way as above on a Model B, against the original 5.00 ROM:
+LISP 5.00 (and 4.07) checked for ESCAPE by calling OSWORD 5 for every expression evaluated. Version 4.08 replaced that with a direct test of the ESCAPE flag, and 6.00 has that change as well as its own speed-ups. Measured in the same way as above on a Model B, against the original 5.00 ROM:
 
-| Benchmark | 5.00 | First 5.10 build | This version | Time saved since 5.00 | Speed-up |
+| Benchmark | 5.00 | Before tuning | LISP 6.00 | Time saved since 5.00 | Speed-up |
 |---|---|---|---|---|---|
 | `(FIB 15)` | 7.98 s | 5.63 s | 4.87 s | 39% | 1.64× |
 | `(TAK 12 8 4)` | 7.08 s | 5.27 s | 4.43 s | 37% | 1.60× |
 | Building a 1500-element list with `CONS` | 7.01 s | 4.77 s | 4.11 s | 41% | 1.71× |
 | One garbage collection | 0.40 s | 0.43 s | 0.39 s | 2% | 1.02× |
 
-So LISP code runs about 1.6 to 1.7 times as fast as under 5.00. Two thirds to three quarters of the gain was already in the first 5.10 build, which was 25–32% faster than 5.00. The change that affects speed between those two is the 4.08 escape check; the other 4.07 and 4.08 changes are bug fixes. The rest of the gain comes from the speed-ups listed above.
+So LISP code runs about 1.6 to 1.7 times as fast as under 5.00. Two thirds to three quarters of the gain was already there before the tuning, when LISP took 25–32% less time than 5.00. The change that affects speed between those two is the 4.08 escape check; the other 4.07 and 4.08 changes are bug fixes. The rest of the gain comes from the speed-ups listed above.
 
-A garbage collection takes about as long as under 5.00. The 5.10 workspace holds more built-in definitions (the macro and quasiquote support, and `APPEND`), so there is more to scan, and the faster collector makes up for it.
+A garbage collection takes about as long as under 5.00. The 6.00 workspace holds more built-in definitions (the macro and quasiquote support, and `APPEND`), so there is more to scan, and the faster collector makes up for it.
 
-With a 6502 second processor the difference is far larger, because under 5.00 every OSWORD 5 has to go across the Tube to the host and back. 5.00 is slower on a second processor than on a plain Model B, while 5.10 is faster:
+With a 6502 second processor the difference is far larger, because under 5.00 every OSWORD 5 has to go across the Tube to the host and back. 5.00 is slower on a second processor than on a plain Model B, while 6.00 is faster:
 
-| Benchmark | 5.00 | First 5.10 build | This version | Time saved since 5.00 | Speed-up |
+| Benchmark | 5.00 | Before tuning | LISP 6.00 | Time saved since 5.00 | Speed-up |
 |---|---|---|---|---|---|
 | `(FIB 15)` | 9.79 s | 3.60 s | 3.12 s | 68% | 3.14× |
 | `(TAK 12 8 4)` | 8.57 s | 3.37 s | 2.83 s | 67% | 3.03× |
 | Building a 1500-element list with `CONS` | 8.70 s | 3.05 s | 2.63 s | 70% | 3.31× |
 | One garbage collection | 0.27 s | 0.29 s | 0.26 s | 4% | 1.04× |
 
-So on a second processor LISP code runs about 3 times as fast as under 5.00. The 5.10 speed-ups alone save 13–16%, and 11% of a garbage collection, the same as on a Model B.
+So on a second processor LISP code runs about 3 times as fast as under 5.00. The tuning alone saves 13–16%, and 11% of a garbage collection, the same as on a Model B.
 
 A real program gains less, as part of its time goes into the operating system, for example in drawing lines. `SHAPES` (addendum 23.16) was timed with `(PROGN (RECLAIM) (RESET) drawing (TIME))`, after `(MODE 4)`. The file was loaded without its comments, which 5.00 cannot read.
 
-| Drawing | Model B: 5.00 | First 5.10 build | This version | Speed-up | Second processor: 5.00 | First 5.10 build | This version | Speed-up |
+| Drawing | Model B: 5.00 | Before tuning | LISP 6.00 | Speed-up | Second processor: 5.00 | Before tuning | LISP 6.00 | Speed-up |
 |---|---|---|---|---|---|---|---|---|
 | `(POLY-CIRCLE 640 512 400)` | 1.65 s | 1.31 s | 1.20 s | 1.38× | 1.73 s | 0.78 s | 0.71 s | 2.44× |
 | `(DRAW-SHAPE ARROW 640 512 30)` | 1.08 s | 0.85 s | 0.78 s | 1.38× | 1.14 s | 0.53 s | 0.48 s | 2.38× |
 | `(ROSETTE ARROW 45)` | 10.54 s | 8.73 s | 7.89 s | 1.34× | 9.17 s | 4.22 s | 3.84 s | 2.39× |
 | `(SPIN ARROW 10 6)` | 15.73 s | 13.04 s | 11.78 s | 1.34× | 13.68 s | 6.30 s | 5.72 s | 2.39× |
 
-So `SHAPES` draws about 1.35 times as fast as under 5.00 on a Model B, and about 2.4 times as fast on a second processor. The 5.10 speed-ups alone save 8–10% on both. On a Model B, `ROSETTE` and `SPIN` include garbage collection, about 1.6 s and 2.4 s of their time; with a second processor there is enough memory that none is needed.
+So `SHAPES` draws about 1.35 times as fast as under 5.00 on a Model B, and about 2.4 times as fast on a second processor. The tuning alone saves 8–10% on both. On a Model B, `ROSETTE` and `SPIN` include garbage collection, about 1.6 s and 2.4 s of their time; with a second processor there is enough memory that none is needed.
 

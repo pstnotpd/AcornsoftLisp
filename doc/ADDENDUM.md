@@ -1,10 +1,246 @@
-# LISP on the BBC Microcomputer: addendum for LISP 5.10 and 6.00
+# LISP on the BBC Microcomputer: addendum for LISP 6.00
+
+This is an addendum to *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0), the manual for Acornsoft LISP. Wherever this addendum, or a comment in one of its programs, says "the book", it means that one.
+
+Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.18, about what LISP 6.00 has added since. It also adds a chapter 24, about `MATHRAM`, a program for sideways RAM that calculates for LISP. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
+
+The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in the folder [`src/lispsrc`](../src/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
+
+- [What is new in LISP 6.00](#what-is-new-in-lisp-600)
+  - [Comments](#comments)
+  - [Read macros](#read-macros)
+  - [Quasiquote](#quasiquote)
+  - [Macros](#macros)
+  - [Decimals](#decimals)
+  - [New functions](#new-functions)
+  - [The editor](#the-editor)
+  - [Screen modes](#screen-modes)
+  - [Memory](#memory)
+  - [Speed and corrections](#speed-and-corrections)
+- [Chapter 23, continued: Sample LISP applications](#chapter-23-continued-sample-lisp-applications)
+  - [23.13 New control structures with macros](#2313-new-control-structures-with-macros)
+  - [23.14 Searching for names: FILTER](#2314-searching-for-names-filter)
+  - [23.15 Local variables: LET](#2315-local-variables-let)
+  - [23.16 Drawing with whole numbers: SHAPES](#2316-drawing-with-whole-numbers-shapes)
+  - [23.17 A spinning cube: CUBE](#2317-a-spinning-cube-cube)
+  - [23.18 Random numbers: RANDOM](#2318-random-numbers-random)
+- [Chapter 24: Calculating with MATHRAM](#chapter-24-calculating-with-mathram)
+  - [24.1 Setting up and using MATHRAM](#241-setting-up-and-using-mathram)
+  - [24.2 Calculating with fractions: REALS](#242-calculating-with-fractions-reals)
+  - [24.3 Tables of numbers: matrices](#243-tables-of-numbers-matrices)
+  - [24.4 Sines, roots and logarithms: MFUNCS](#244-sines-roots-and-logarithms-mfuncs)
+  - [24.5 Shapes that turn: MSHAPES and DODECA](#245-shapes-that-turn-mshapes-and-dodeca)
+- [Appendix D: The OBLIST of LISP 6.00](#appendix-d-the-oblist-of-lisp-600)
+  - [Kinds of entry](#kinds-of-entry)
+  - [D.1 Names built into LISP](#d1-names-built-into-lisp)
+  - [D.2 Names added by UTILS](#d2-names-added-by-utils)
+
+# What is new in LISP 6.00
+
+The book describes the LISP of 1983. This part describes how the ROM of LISP 6.00 differs from it. Programs written for the earlier versions run as before, with three small exceptions: the characters `;`, `~` and `,` now have a special meaning, a dot straight after a digit no longer makes a dotted pair, and `EDIT` has to be loaded before it can be used.
+
+| Change | What it is |
+|---|---|
+| [Comments](#comments) | `;` starts a comment |
+| [Read macros](#read-macros) and [quasiquote](#quasiquote) | `~`, `,` and `,@` build a list from a template |
+| [Macros](#macros) | `DEFMACRO` defines new control structures and shorthand |
+| [Decimals](#decimals) | `3.14` is read as one item |
+| [New functions](#new-functions) | `OSWORD`, `OSBYTE`, `BYTES`, `RANDOM` and `APPEND` |
+| [The editor](#the-editor) | `EDIT` is loaded from the disc when it is needed |
+| [Screen modes](#screen-modes) | shadow modes on a Master leave more memory for LISP |
+| [Speed and corrections](#speed-and-corrections) | programs run faster, and some old faults are gone |
+
+`*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. The [README](../README.md#running-lisp-600) explains how to load and start LISP. [Appendix D](#appendix-d-the-oblist-of-lisp-600) describes every built-in name, and [Changes](../src/Changes) explains how the changes were made.
+
+## Comments
+
+A semicolon starts a comment, which runs to the end of the line:
+
+```lisp
+; Factorial, the recursive way
+(DEFUN FACT (N)
+  (COND ((ZEROP N) 1)            ; 0! = 1
+        (T (TIMES N (FACT (SUB1 N))))))
+
+;; (SETQ DEBUG T)   a whole line commented out
+```
+
+- **A comment can go wherever a new item could start:** at the start of a line, after a complete expression, or between the parts of an unfinished one, as in `FACT` above.
+- **A comment ends at a carriage return,** which is how BBC files end their lines. Files written on another computer need CR line endings.
+- **Inside a name, `;` is an ordinary character,** so `A;B` is a single atom.
+- **Each line, comment included, must fit in 127 characters** when typed or read with `*EXEC`.
+- **Comments are dropped when the text is read.** They don't take up heap and don't appear when a function is printed or edited.
+
+## Read macros
+
+The reader turns four prefix characters into short lists:
+
+| Typed | Reads as |
+|---|---|
+| `'X` | `(QUOTE X)` (as before) |
+| `~X` | `(QUASIQUOTE X)` |
+| `,X` | `(UNQUOTE X)` |
+| `,@X` | `(UNQUOTE-SPLICING X)` |
+
+- **`~` stands in for the usual backquote,** which the BBC keyboard doesn't have. In MODE 7, `~` is displayed as `÷`.
+- **`,` and `~` end an atom,** so `(A,B)` reads as `(A (UNQUOTE B))`.
+- **To use these characters in a name, escape them with `!`,** as for spaces and brackets: `A!,B` is the atom `A,B`. `PRINT` adds the `!` itself, so printed atoms read back correctly.
+- **Results print in full,** e.g. `(QUASIQUOTE …)`, just as `'X` prints as `(QUOTE X)`.
+
+## Quasiquote
+
+A quasiquoted expression is a template. It's copied as it stands, except for the parts marked with a comma:
+- `,X` puts in the value of `X`.
+- `,@X` puts in the elements of the list `X`, which must be the value of a list element.
+
+```lisp
+(SETQ X 1)
+(SETQ L '(A B))
+~(X ,X)            ; (X 1)
+~(P ,@L Q)         ; (P A B Q)
+~(P . ,X)          ; (P . 1)
+~(SUM ,(PLUS X 2)) ; (SUM 3)
+```
+
+`QUASIQUOTE` is defined in LISP in the ROM image ([`init.lsp`](../src/init.lsp)). It turns the template into code made of `CONS`, `APPEND` and `QUOTE`, then evaluates that code where the `~` was used. Because of that:
+- **Unquoted expressions see the variables of the function that uses `~`,** including its parameters.
+- **Avoid a variable called `X_` inside an unquote.** It's `QUASIQUOTE`'s own parameter and would hide yours. Names ending in `_` are used by the built-in LISP definitions for this reason.
+- **Nested quasiquotes (`~` inside `~`) are not supported.**
+
+`APPEND` is now built in too: `(APPEND '(1 2) '(3))` gives `(1 2 3)`. It copies its first argument.
+
+These are the names involved:
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(QUASIQUOTE template)` | Fexpr, image | `~template` is read as `(QUASIQUOTE template)`. Returns the template with its `UNQUOTE` and `UNQUOTE-SPLICING` parts replaced. `~(A ,N ,@'(B C))` gives (A 1 B C) when N is 1. |
+| `UNQUOTE` | Variable (marker) | `,x` is read as `(UNQUOTE x)`. Inside a quasiquote template, it puts in the value of `x`. Its own value is NIL; it is only a marker. |
+| `UNQUOTE-SPLICING` | Variable (marker) | `,@x` is read as `(UNQUOTE-SPLICING x)`. Inside a template, it splices in the elements of the list `x`. Its own value is NIL. |
+| `(QQ_ template)` | Expr, image | Internal to `QUASIQUOTE`: turns a template into the `CONS`, `APPEND` and `QUOTE` calls that build it. Not meant to be called directly. |
+
+## Macros
+
+A macro is a function that receives its arguments **unevaluated** and returns an **expression**. That expression is then evaluated in place of the call. Together with quasiquote, this lets you add new control structures and shorthand.
+
+### Defining macros with DEFMACRO
+
+`DEFMACRO` works like `DEFUN`, but the arguments are **not evaluated**. With a parameter list, each parameter gets one unevaluated argument:
+
+```lisp
+(DEFMACRO INC (V) ~(SETQ ,V (ADD1 ,V)))
+(SETQ N 1)
+(INC N)            ; evaluates (SETQ N (ADD1 N)), giving 2
+
+(DEFMACRO MYIF (C A B) ~(COND (,C ,A) (T ,B)))
+(MYIF T 'YES (CAR 'X))   ; YES: (CAR 'X) is never evaluated
+```
+
+For `(INC N)`, `V` is bound to the atom `N`, not to its value. The body builds `(SETQ N (ADD1 N))`, and LISP then evaluates that.
+
+Default values work as they do for `DEFUN`:
+
+```lisp
+(DEFMACRO ADDN (X (K . 1)) ~(PLUS ,X ,K))
+(ADDN 5)           ; 6
+(ADDN 5 10)        ; 15
+```
+
+With a single atom instead of a parameter list, that atom gets the whole list of unevaluated arguments. Use this for a macro that takes any number of arguments:
+
+```lisp
+(DEFMACRO UNLESS L ~(COND (,(CAR L) NIL) (T ,@(CDR L))))
+(UNLESS NIL 'YES)  ; YES
+(UNLESS T 'NO)     ; NIL
+```
+
+Here `L` is bound to `(NIL (QUOTE YES))`.
+
+### How a macro is called
+
+`DEFMACRO` sets the name to a list `(MACRO params body …)`, as `DEFUN` sets one to `(LAMBDA …)`. You can also write one directly:
+
+```lisp
+(SETQ INC '(MACRO (V) (LIST 'SETQ V (LIST 'ADD1 V))))
+```
+
+When LISP evaluates a call whose function is a `MACRO` list:
+1. The parameters are bound to the unevaluated arguments.
+2. The body is evaluated. The value of its last expression is the **expansion**.
+3. The parameters are unbound again.
+4. The expansion is evaluated, and its value is the value of the call.
+
+Step 3 comes before step 4, so the expansion **cannot see the macro's own parameters.** For example:
+
+```lisp
+(DEFUN F (L) (INC L) L)
+(F 41)             ; 42: the L in (SETQ L (ADD1 L)) is F's L, not INC's V
+```
+
+### Things to know about macros
+- **Argument counts work as for a function.** A missing argument with no default gives error 6, "Wrong number of arguments"; extra arguments are ignored.
+- **The macro is expanded again every time the call is evaluated.** A macro inside a loop is slower than writing the expansion out.
+- **A macro must be defined before a call to it is evaluated,** but it can be defined after a function that uses it.
+- **Macros aren't hygienic.** Like classic LISP macros, an expansion can refer to, or clash with, the caller's variables.
+- **Macros can't be passed to `APPLY`, `MAP` or `MAPC` as functions.** They give error 22, "APPLY argument". Macros only work as the head of an expression that is evaluated.
+
+## Decimals
+
+A dot straight after a digit is part of the atom, so `3.14`, `-0.5` and `6.02E-23` are each read as one identifier. LISP itself can't calculate with them, but the functions in `MATHS`, `MFUNCS` and `REALS` can, with the help of `MATHRAM`: see [section 24.2](#242-calculating-with-fractions-reals). Quote them outside a quoted list: `(FMUL '3.14 2)`.
+
+So `(1.2)` is a list with one item, and not the dotted pair `(1 . 2)`, as it was in earlier versions. Put spaces round the dot of a pair whose first half ends in a digit. LISP always prints pairs with the spaces, so files saved by LISP aren't affected.
+
+## New functions
+
+| Call | What it does |
+|---|---|
+| `(OSWORD n list)` | Calls the operating system's OSWORD routine with the bytes in the list |
+| `(OSBYTE a x y)` | Calls OSBYTE, and returns the list (A X Y flags): `(CADDR (OSBYTE 135))` is the screen mode |
+| `(BYTES addr n)` | Gives `n` bytes of memory as a list, such as the reply to `OSWORD` |
+| `(RANDOM n)` | Gives a random number from 0 to `n` − 1. See [section 23.18](#2318-random-numbers-random) |
+| `(APPEND a b)` | Joins two lists. It used to be in `UTILS` |
+
+The first three are described in full under [Memory, images and the machine](#memory-images-and-the-machine).
+
+## The editor
+
+`EDIT`, and the function `SED` that does its work, are no longer built in. This leaves about 750 bytes more for programs that don't need them. `(* 'EXEC! EDIT)` loads them from the disc, and they then work as section 23.8 of the book describes. `SPRINT` is still built in.
+
+## Screen modes
+
+`MODE` now accepts the shadow modes 128 to 135 of a Master, whose screen takes none of LISP's memory. `(MODE 128)` leaves 20K more than `(MODE 0)`, and looks the same.
+
+## Memory
+
+After `(RECLAIM)`, with nothing else loaded, LISP 6.00 has this much memory free:
+
+| Machine | Free bytes |
+|---|---|
+| Model B, MODE 7 | 20,755 |
+| Master, MODE 7 | 23,571 |
+| Second processor | 48,147 |
+
+On a Master, the shadow modes 128 to 135 leave a lot more than the ordinary modes: 20K more in MODE 128 than in MODE 0.
+
+## Speed and corrections
+
+LISP code runs about 1.6 times as fast as under LISP 5.00 on a Model B, and about 3 times as fast with a second processor. The [README](../README.md#speed-improvements) has the measurements, and explains where the gain comes from.
+
+These faults of version 4.06 have been corrected:
+
+- `ZEROP`, `ONEP` and `MINUSP` could give the wrong answer when called through `APPLY`.
+- A garbage collection at an unlucky moment could spoil a number, or the value of a parameter.
+- `(ASSOC key NIL)` gave an error instead of NIL.
+- `DEFUN` could not define a function called `X`.
+- `BAND` and `BOR` without arguments gave each other's answers.
+- "Function expected" had the wrong error number. It is now 5, as in Appendix C of the book.
+
+# Chapter 23, continued: Sample LISP applications
 
 ## 23.13 New control structures with macros
 
 The control structures of Acornsoft LISP are `COND`, `LOOP`, `UNTIL`, `WHILE`, `AND`, `OR` and `PROGN`. They are built into the system, and a program written in LISP cannot add new ones by defining functions. The reason is that a function always has its arguments evaluated before it starts, while a control structure has to decide for itself which of its arguments are evaluated, and when. `COND` must not evaluate the actions of a clause whose condition is `NIL`, and `LOOP` must evaluate its arguments over and over again.
 
-LISP 5.10 adds the *macro*, which removes this limitation. A macro is defined much like a function, but it is handed its arguments unevaluated. Its job is not to compute an answer but to build an expression: LISP then evaluates that expression in place of the call. A macro therefore lets the programmer describe a new piece of notation in terms of the notation LISP already understands.
+LISP 6.00 adds the *macro*, which removes this limitation. A macro is defined much like a function, but it is handed its arguments unevaluated. Its job is not to compute an answer but to build an expression: LISP then evaluates that expression in place of the call. A macro therefore lets the programmer describe a new piece of notation in terms of the notation LISP already understands.
 
 This section develops a small collection of macros, kept on the disc in the file `MACROS`, and then uses them in two short programs. Along the way it introduces the three other facilities that make macros convenient: the read macros `~`, `,` and `,@`; the function `GENSYM`; and comments in program files. The complete file can be loaded with
 
@@ -14,7 +250,7 @@ This section develops a small collection of macros, kept on the disc in the file
 
 ### The read macros
 
-Most macros build expressions that look much like a piece of program with a few gaps filled in. Building such a list with `CONS` and `LIST` soon becomes tedious, so LISP 5.10 provides a shorthand, known as *quasiquote*. In LISP 5.10 a quasiquoted expression is introduced by the character `~`, since the BBC Microcomputer's keyboard has no backquote character. (In mode 7 the `~` appears on the screen as `÷`.)
+Most macros build expressions that look much like a piece of program with a few gaps filled in. Building such a list with `CONS` and `LIST` soon becomes tedious, so LISP 6.00 provides a shorthand, known as *quasiquote*. In LISP 6.00 a quasiquoted expression is introduced by the character `~`, since the BBC Microcomputer's keyboard has no backquote character. (In mode 7 the `~` appears on the screen as `÷`.)
 
 An expression preceded by `~` is treated like a quoted one, except that any part of it preceded by a comma is evaluated and its value put in its place. A part preceded by `,@` must evaluate to a list, and the members of that list are put in its place. Thus, if `B` has the value `2` and `C` the value `(X Y)`,
 
@@ -298,20 +534,20 @@ The file `MACROS` on the disc contains the definitions above, together with line
 ; (PUSH item variable) adds item to the front of a list
 ```
 
-In LISP 5.10 a semicolon starts a *comment*: the reader ignores it and everything after it up to the end of the line. Comments are not kept in memory, so they cost nothing once a file has been read in, and they make program files much easier to understand when they are looked at later. A semicolon inside an identifier, as in `A;B`, is an ordinary character, and `!;` can be used to put one at the start of an identifier.
+In LISP 6.00 a semicolon starts a *comment*: the reader ignores it and everything after it up to the end of the line. Comments are not kept in memory, so they cost nothing once a file has been read in, and they make program files much easier to understand when they are looked at later. A semicolon inside an identifier, as in `A;B`, is an ordinary character, and `!;` can be used to put one at the start of an identifier.
 
 ### Suggestions for further work
 
 - Write a macro `POP`, so that `(POP STACK)` removes the first item from the list in `STACK` and returns it. It will need a variable of its own, named with `GENSYM`, to hold the item while `STACK` is changed.
 - Write a macro `DOLIST`, so that `(DOLIST (X '(A B C)) (PRINT X))` evaluates its actions once for each member of a list, with `X` bound to each member in turn.
 - Extend `FOR` to accept an optional step, as in `(FOR (I 10 1 -1) (PRINT I))`, counting downwards when the step is negative.
-- Rewrite some of the programs in the earlier sections of this chapter using `WHEN`, `UNLESS`, `PUSH` and `FOR`, and compare the results.
+- Rewrite some of the programs in chapter 23 of the book using `WHEN`, `UNLESS`, `PUSH` and `FOR`, and compare the results.
 
 ### The complete listing
 
 ```lisp
-; MACROS - new control structures for LISP 5.10
-; Needs LISP 5.10: macros, ~ , ,@ and comments
+; MACROS - new control structures for LISP 6.00
+; Needs LISP 6.00: macros, ~ , ,@ and comments
 
 ; EXPAND shows the expression a macro call builds
 (DEFUN EXPAND (X (D))
@@ -436,7 +672,7 @@ A pattern at the end of a name is found in a similar way. Each tail of the name,
     (T NIL)))
 ```
 
-`EQUAL-LISTS` is a simple version of `EQUAL` from Appendix B. It is enough for lists of characters, since it compares their members with `EQ`, and having it here means that `FILTER` does not depend on any other file being loaded. `(MATCH-SUFFIX '(D R) '(C A D R))` gives `T`, and `(EQUAL-LISTS '(A B) '(A B C))` gives `NIL`.
+`EQUAL-LISTS` is a simple version of `EQUAL` from Appendix B of the book. It is enough for lists of characters, since it compares their members with `EQ`, and having it here means that `FILTER` does not depend on any other file being loaded. `(MATCH-SUFFIX '(D R) '(C A D R))` gives `T`, and `(EQUAL-LISTS '(A B) '(A B C))` gives `NIL`.
 
 ### Filtering a list
 
@@ -490,7 +726,7 @@ give `(CAR CAAR CADR)`, `(CADR LOAD)` and `(CDR CADR CDDR)`. If the last argumen
 
 ### Searching the whole system
 
-The most useful list to search is the one returned by `OBLIST`. In LISP 5.10, with `FILTER` loaded,
+The most useful list to search is the one returned by `OBLIST`. In LISP 6.00, with `FILTER` loaded,
 
 ```lisp
 (FILTER 'CA (OBLIST) 'PREFIX)
@@ -667,11 +903,11 @@ There is one case where this `LET` goes wrong. Try
 (LET ((Y SEXPR)) Y)
 ```
 
-The answer should be `MINE`, but it is `(((Y SEXPR)) Y)`, the argument list of `LET` itself. The value expressions, and the body, are evaluated by the `EVAL` inside `LET`, at a time when `LET`'s own parameter `SEXPR` is bound. Any use of a variable called `SEXPR` in a `LET` therefore sees the wrong value. This is the same kind of variable capture that affected `BADSWAP` in section 23.13. With a function, the only defence is to give the parameter a name that nobody is likely to use. The definitions of `DEFUN` and `DEFMACRO` in LISP 5.10 use `X_` for this reason.
+The answer should be `MINE`, but it is `(((Y SEXPR)) Y)`, the argument list of `LET` itself. The value expressions, and the body, are evaluated by the `EVAL` inside `LET`, at a time when `LET`'s own parameter `SEXPR` is bound. Any use of a variable called `SEXPR` in a `LET` therefore sees the wrong value. This is the same kind of variable capture that affected `BADSWAP` in section 23.13. With a function, the only defence is to give the parameter a name that nobody is likely to use. The definitions of `DEFUN` and `DEFMACRO` in LISP 6.00 use `X_` for this reason.
 
 ### LET as a macro
 
-In LISP 5.10 there is a better solution. A macro builds an expression which is evaluated *after* the macro's own parameter has been unbound, so it cannot capture anything. Using quasiquote, and `MAPC` to pick out the variables and the values, the whole of `LET` fits on one line:
+In LISP 6.00 there is a better solution. A macro builds an expression which is evaluated *after* the macro's own parameter has been unbound, so it cannot capture anything. Using quasiquote, and `MAPC` to pick out the variables and the values, the whole of `LET` fits on one line:
 
 ```lisp
 (DEFMACRO LET2 L
@@ -702,17 +938,17 @@ The macro is shorter than the function version, needs no helper functions, and c
 
 ### The file LETFINL
 
-The file is called `LETFINAL` in the repository's [`src/lispsrc`](../src/lispsrc) folder, and `LETFINL` on the disc, since DFS file names are limited to seven characters. It uses comments starting with `;`, including one at the end of a line, so it can be read only by LISP 5.10. Besides the definitions above it contains, commented out, an unfinished second version called `LET2`. That version collects the variables and the values in a single pass, and keeps its working list in a variable whose name comes from `GENSYM`. It is not needed now that `LET` can be written as a macro, and it shares its name with the macro version above, so it should be left commented out if both are to be used.
+The file is called `LETFINAL` in the repository's [`src/lispsrc`](../src/lispsrc) folder, and `LETFINL` on the disc, since DFS file names are limited to seven characters. It uses comments starting with `;`, including one at the end of a line, so it can be read only by LISP 6.00. Besides the definitions above it contains, commented out, an unfinished second version called `LET2`. That version collects the variables and the values in a single pass, and keeps its working list in a variable whose name comes from `GENSYM`. It is not needed now that `LET` can be written as a macro, and it shares its name with the macro version above, so it should be left commented out if both are to be used.
 
 ### Suggestions for further work
 
 - Write a macro `LET*` in which each value can use the variables bound before it, so that `(LET* ((X 1) (Y X)) Y)` gives `1`. It can be built from nested `LET2`s, one for each binding.
 - Allow a binding to be just a variable, as in `(LET2 (X (Y 2)) …)`, with `X` starting as `NIL`.
-- Rewrite some of the functions from earlier chapters that use the `(W)` trick for local variables, using `LET2` instead, and compare the two styles.
+- Rewrite some of the functions in the book that use the `(W)` trick for local variables, using `LET2` instead, and compare the two styles.
 
 ## 23.16 Drawing with whole numbers: SHAPES
 
-The `GRAPH` program of section 23.9 builds pictures out of boxes and circles. Its circles are really octagons, worked out with 7/10 as an approximation to the cosine of 45 degrees. Round circles, and shapes that turn round a point, need sines and cosines, and Acornsoft LISP has only whole numbers between −32768 and 32767. This section shows that whole numbers are enough. It builds a small collection of drawing functions, kept on the disc in the file `SHAPES`, which draw circles in two ways and turn any shape through any whole number of degrees. The file can be loaded with
+The `GRAPH` program of section 23.9 of the book builds pictures out of boxes and circles. Its circles are really octagons, worked out with 7/10 as an approximation to the cosine of 45 degrees. Round circles, and shapes that turn round a point, need sines and cosines, and Acornsoft LISP has only whole numbers between −32768 and 32767. This section shows that whole numbers are enough. It builds a small collection of drawing functions, kept on the disc in the file `SHAPES`, which draw circles in two ways and turn any shape through any whole number of degrees. The file can be loaded with
 
 ```lisp
 (* 'EXEC! SHAPES)
@@ -960,7 +1196,7 @@ To make a shape move, it must be drawn, then rubbed out, and drawn again in its 
 - Add a function `ELLIPSE` that draws an ellipse with different radii across and up, by using two radii in `POLY-CIRCLE`.
 - Write `(POLYGON N R)` to draw a regular polygon with `N` sides, such as a pentagon or a hexagon, using `SIN` and `COS` of multiples of 360 ÷ `N` degrees.
 - Make `SPIN` smoother by working out the turned points once and drawing them twice, instead of turning them all again to rub the shape out.
-- Make the `CIRCLE` of section 23.9 draw with `POLY-CIRCLE`, and add a picture `TURN` to `GRAPH`, so that a picture can be turned through any angle, using the formula of `DRAW-SHAPE`.
+- Make the `CIRCLE` of section 23.9 of the book draw with `POLY-CIRCLE`, and add a picture `TURN` to `GRAPH`, so that a picture can be turned through any angle, using the formula of `DRAW-SHAPE`.
 - Measure how much time goes in `SMUL`, using `(RESET)` and `(TIME)`, by drawing the same shape with `SMUL` replaced by a function that simply returns 0.
 
 ### The complete listing
@@ -968,7 +1204,7 @@ To make a shape move, it must be drawn, then rubbed out, and drawn again in its 
 The file `SHAPES` contains the definitions exactly as given above, with comments:
 
 ```lisp
-; SHAPES - fast circles and rotating shapes, LISP 5.10
+; SHAPES - fast circles and rotating shapes, LISP 6.00
 ; Sines are kept at scale 10000: 7071 means 0.7071
 
 ; (GPLOT k x y) is BASIC's PLOT k,x,y
@@ -1116,7 +1352,7 @@ The file `SHAPES` contains the definitions exactly as given above, with comments
 
 ## 23.17 A spinning cube: CUBE
 
-The shapes of section 23.16 are flat: they turn in the plane of the screen. This section draws a solid, a wire cube that turns round its upright axis while tipped towards the viewer, and redraws it fast enough to watch it spin. It is a small program, kept on the disc in the file `CUBE`, and it needs nothing else loaded. It also brings together most of what LISP 5.10 adds: comments, macros with parameter lists and default values, the read macros `~`, `,` and `,@`, `GENSYM`, and the built-in `APPEND`. The file can be loaded with
+The shapes of section 23.16 are flat: they turn in the plane of the screen. This section draws a solid, a wire cube that turns round its upright axis while tipped towards the viewer, and redraws it fast enough to watch it spin. It is a small program, kept on the disc in the file `CUBE`, and it needs nothing else loaded. It also brings together most of what LISP 6.00 adds: comments, macros with parameter lists and default values, the read macros `~`, `,` and `,@`, `GENSYM`, and the built-in `APPEND`. The file can be loaded with
 
 ```lisp
 (* 'EXEC! CUBE)
@@ -1230,7 +1466,7 @@ Plotting a point needs `VDU 25`, as `GPLOT` did in section 23.16:
    (VDU 25 K (CAR P) (QUOTIENT (CAR P) 256) (CDR P) (QUOTIENT (CDR P) 256)))
 ```
 
-`GPLOT` took away the low byte before dividing by 256, so that negative coordinates worked. The corners of the cube are always on the screen, so their coordinates are never negative, and plain `QUOTIENT` gives the high byte. `VDU` sends only the low byte of each number, so the coordinate itself serves as its own low byte. `PLOT` has the same name as the function in `GRAPH` (section 23.9), so the two files should not be loaded together.
+`GPLOT` took away the low byte before dividing by 256, so that negative coordinates worked. The corners of the cube are always on the screen, so their coordinates are never negative, and plain `QUOTIENT` gives the high byte. `VDU` sends only the low byte of each number, so the coordinate itself serves as its own low byte. `PLOT` has the same name as the function in `GRAPH` (section 23.9 of the book), so the two files should not be loaded together.
 
 ### Finding the corners
 
@@ -1328,14 +1564,14 @@ A first version of this program was ten times slower, at about 6 seconds a pictu
 The file `CUBE` contains the definitions exactly as given above, with comments:
 
 ```lisp
-; CUBE - a spinning wire cube, LISP 5.10
+; CUBE - a spinning wire cube, LISP 6.00
 ; Needs nothing else loaded.
 ;
 ;   (MODE 4)           on a Model B  (on a Master: (MODE 129))
 ;   (SPIN-CUBE 60)     60 pictures, 6 degrees apart: one whole turn
 ;   (SPIN-CUBE 30 2)   30 pictures, 12 degrees apart
 ;
-; It shows what 5.10 adds: comments, the ~ , ,@ read macros,
+; It shows what 6.00 adds: comments, the ~ , ,@ read macros,
 ; DEFMACRO with parameter lists and defaults, GENSYM, and the
 ; built-in APPEND.
 
@@ -1601,26 +1837,117 @@ A computer cannot throw dice. `RANDOM` keeps a number of 16 bits, and scrambles 
    ~(THE ,(PICK NOUNS) ,(PICK VERBS) THE ,(PICK NOUNS)))
 ```
 
-## 23.19 Calculating with fractions: REALS and MATHRAM
+# Chapter 24: Calculating with MATHRAM
 
-LISP's numbers are whole numbers from −32768 to 32767. The programs `SHAPES` and `CUBE` got round this by scaling their sines, at the cost of some care to avoid overflow. This section describes another way. `MATHRAM` is a machine-code program of about 10K that sits in a bank of sideways RAM next to LISP, and calculates in *floating point*, as BASIC does. This and the next three sections all make use of it, and need LISP 6.00 and a computer with sideways RAM.
+`MATHRAM` is a machine-code program that calculates for LISP. It adds four things that LISP lacks or does slowly:
 
-### Loading MATHRAM
+- arithmetic with fractions, to about nine digits (section 24.2);
+- calculations with whole tables of numbers (24.3);
+- sines, logarithms, square roots and similar functions (24.4);
+- turning shapes and drawing them (24.5).
 
-`MATHRAM` must be in sideways *RAM*. It keeps its numbers in the rest of its own bank, so they take none of LISP's memory; it would not work as a ROM. On a Master, it is loaded together with LISP from the disc:
+Section 24.1 explains how to set it up, and each of the others has example programs that use it. This chapter needs LISP 6.00 and a computer with sideways RAM. LISP itself, and all the programs of chapter 23, work without it.
+
+## 24.1 Setting up and using MATHRAM
+
+This section describes how to load `MATHRAM`, how to find out whether it works, and how LISP uses it.
+
+### Why sideways RAM
+
+The BBC Microcomputer has room for several programs at the same addresses, from &8000 to &BFFF, in what are called sideways *banks*. LISP occupies one bank, and `MATHRAM` another. As the operating system switches between them, `MATHRAM` takes none of LISP's memory.
+
+`MATHRAM` is about 10.7K long, and keeps its numbers and tables in the rest of its own bank, where 5,416 bytes are free for them. The bank must therefore be RAM, and it must be possible to write to it. `MATHRAM` would not work in a ROM or an EPROM.
+
+### Loading it
+
+On a Master, LISP and `MATHRAM` are loaded from the disc into two different banks. Any of the banks 4 to 7 will do:
 
 ```
 *SRLOAD R.LISP600 8000 4
 *SRLOAD R.MATHRAM 8000 5
 ```
 
-CTRL-BREAK must then be pressed, to let the computer find the new programs. On a Model B, use the loader supplied with the sideways RAM board, and leave the bank that holds `MATHRAM` writable. After `*LISP`, the file `MATHS` defines the LISP functions that make use of it:
+Then press CTRL-BREAK, to let the computer find the new programs. On a Model B, use the loader supplied with the sideways RAM board to load both files at &8000, leave the bank that holds `MATHRAM` writable, and press CTRL-BREAK. Both programs stay there until the computer is switched off.
+
+`*HELP` shows whether all is well. Its list should contain the lines
+
+```
+LISP 6.00
+MATHS 0.06
+```
+
+as `MATHS` is the name by which `MATHRAM` announces itself. If the second line is `MATHS 0.06 needs sideways RAM`, the bank cannot be written to. Many sideways RAM boards have a switch for this.
+
+### The LISP files
+
+`MATHRAM` is of little use without some LISP functions that call it. After `*LISP`, load the file `MATHS`:
 
 ```lisp
 (* 'EXEC! MATHS)
 ```
 
-This takes about 20 seconds, and is needed for everything that follows. The functions described in this section are in the file `REALS`, which is loaded after it:
+This takes about 20 seconds, and is needed for everything that follows. `(MCOUNT)`, which counts the tables in the sideways RAM, is a quick test: the value should be 0 to begin with. If `MATHRAM` cannot be found, any such call gives the error `(MATHRAM IS NOT IN SIDEWAYS RAM)`.
+
+The other files are loaded after `MATHS`, and only when they are needed:
+
+| File | What it is for | Section | Memory |
+|---|---|---|---|
+| `MATHS` | tables of numbers, and calling `MATHRAM` | 24.3 | 6,362 bytes |
+| `REALS` | calculating with fractions | 24.2 | 2,344 bytes |
+| `MFUNCS` | sines, roots and logarithms | 24.4 | 1,565 bytes |
+| `MSHAPES` | turning shapes | 24.5 | 2,733 bytes |
+
+The last column is the part of LISP's memory that the functions take. A Model B in MODE 7 has 14,359 bytes left with `MATHS` loaded. A graphics mode takes much more, so load only what a program uses, and load it in MODE 7. `SAVE` can keep a workspace with all the files in it, to save the time of loading them again.
+
+### How LISP calls MATHRAM
+
+The link between LISP and `MATHRAM` is the function `OSWORD`, new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read a single byte, and `(BYTES address n)`, another new function, gives a list of several. This call asks for the whole number 7 in floating point:
+
+```lisp
+(PROGN
+   (OSWORD 179 '(14 14 5 255 7 0 0 0 0 0 0 0 0 0))
+   (BYTES 1539 6))
+```
+
+The first two numbers say that 14 bytes are sent and 14 are to come back. The 5 is the operation, and the 255 is a place for `MATHRAM` to report how it went. Then follows the number 7, as a low and a high byte, and the rest is not used.
+
+The value is `(0 131 96 0 0 0)`. The 0 has taken the place of the 255, and says that all went well. If it were still 255, there would be no `MATHRAM` to answer. The others are the five bytes of the number 7, as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
+
+There is seldom any need to do this by hand. `MATHS` makes such calls in the function `M-CALL`, and `REALS` has a similar function, `F-CALL`. Both also turn a bad reply into an error message. The [guide to MATHS](../src/maths/README.md) describes every operation, for those who want to add functions of their own, or to use `MATHRAM` from another language.
+
+### Error messages
+
+A mistake stops the program with error 15 and one of these messages:
+
+| Message | Meaning |
+|---|---|
+| `(MATHRAM IS NOT IN SIDEWAYS RAM)` | it is not loaded, or its bank cannot be written to |
+| `(NOT A NUMBER)` | an identifier such as `FRED` was used as a number |
+| `(NUMBER TOO LARGE)` | the answer has more than 38 figures |
+| `(TOO LARGE FOR AN INTEGER)` | the answer does not fit in one of LISP's whole numbers |
+| `(DIVISION BY ZERO)` | |
+| `(NO ROOT OR LOGARITHM)` | the square root of a negative number, or the logarithm of 0 or less |
+| `(NO SUCH MATRIX)`, `(OUTSIDE THE MATRIX)` | there is no table, or no element, with that number |
+| `(MATRIX SIZES ARE WRONG)` | the tables do not fit together |
+| `(MATRIX IS SINGULAR)` | the equations have no single solution |
+| `(NO ROOM FOR MATRIX)` | the sideways RAM is full, or there are 16 tables already: use `(MFREE)` |
+
+### Making good use of it
+
+`MATHRAM` is fast, but each call to it is slow, because LISP must first build the list of numbers to send. On a Model B, 20 calls for one sine each take 0.8 seconds, while one call for 20 sines takes 0.09. The general rule is to ask for a lot of work in each call.
+
+With a second processor, LISP runs there, while `MATHRAM` stays in the computer itself. This needs no special care, as `OSWORD` carries the numbers across.
+
+### Points to remember
+
+- Load `MATHRAM` into sideways RAM that can be written to, in a different bank from LISP, and press CTRL-BREAK.
+- It must be loaded again after the computer has been switched off.
+- Load the file `MATHS` before any of the others.
+- Read the reply to `OSWORD` in the same expression as the call.
+
+## 24.2 Calculating with fractions: REALS
+
+LISP's numbers are whole numbers from −32768 to 32767. The programs `SHAPES` and `CUBE` got round this by scaling their sines, at the cost of some care to avoid overflow. This section describes another way: `MATHRAM` calculates in *floating point*, as BASIC does. With `MATHRAM` and `MATHS` loaded as described in section 24.1, load the functions of this section with
 
 ```lisp
 (* 'EXEC! REALS)
@@ -1667,7 +1994,7 @@ Note that the arguments can be of four kinds: whole numbers, decimals, pairs, an
    X)
 ```
 
-The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 23.20 is about such tables.
+The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 24.3 is about such tables.
 
 Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds and `(FADD '1.5 '2.25)` 0.6, but a sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
 
@@ -1688,7 +2015,7 @@ Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds and `(FADD '1.5
 | `(FSHOW (FSQRT 2))` | `1.41421356` |
 | `(FSHOW (FLN 10))` | `2.30258509` |
 
-Section 23.21 has forms of the same functions that give whole numbers, or work on many numbers at once.
+Section 24.4 has forms of the same functions that give whole numbers, or work on many numbers at once.
 
 ### Returning to whole numbers
 
@@ -1755,23 +2082,9 @@ Nine digits are plenty for most purposes, but they are not endless, and most fra
 
 The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and not 0: the sum is too large by about half a thousand-millionth, too little for `FSHOW` to show. It follows that a program should never test whether two calculated fractions are *equal*. It should test whether they differ by less than some small amount.
 
-### What happens underneath
-
-All this rests on one function. The link between LISP and `MATHRAM` is the function `OSWORD`, also new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read a single byte, and `(BYTES address n)`, another new function, gives a list of several. This call asks for the whole number 7 in floating point:
-
-```lisp
-(PROGN
-   (OSWORD 179 '(14 14 5 255 7 0 0 0 0))
-   (BYTES 1539 6))
-```
-
-The value is `(0 131 96 0 0 0)`. The 0 says that all went well, and the others are the five bytes of the number 7, as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
-
-`REALS` makes such calls in the function `F-CALL`, and `MATHS` has a similar function, `M-CALL`. Both also turn a bad reply into an error message such as `(DIVISION BY ZERO)`. The [guide to MATHS](../src/maths/README.md) describes every operation.
-
 ### Points to remember
 
-- `MATHRAM` must be in sideways RAM that can be written to, and `MATHS` must be loaded before `REALS`.
+- `MATHS` must be loaded before `REALS`.
 - Write 3.14 as `'3.14`, and put spaces round the dot of a dotted pair.
 - Do not use `PI` or `EXP1` as the names of variables of your own, or their values will be lost.
 - `FSHOW` is for printing, and `FIX` for returning to whole numbers.
@@ -1788,7 +2101,7 @@ The value is `(0 131 96 0 0 0)`. The 0 says that all went well, and the others a
 
 ```lisp
 ; REALS - calculating with fractions, for LISP 6.00
-; See section 23.19 of the addendum.
+; See section 24.2 of the addendum.
 ; Needs MATHRAM in sideways RAM, and MATHS loaded.
 ;
 ; A floating-point number is a list of 5 bytes.  Every function
@@ -1873,9 +2186,9 @@ The value is `(0 131 96 0 0 0)`. The 0 says that all went well, and the others a
       (SETQ N (SUB1 N))))
 ```
 
-## 23.20 Tables of numbers: matrices
+## 24.3 Tables of numbers: matrices
 
-`MATHRAM` can work on whole tables of numbers at once. This saves a great deal of time, because LISP has to make only one call for a calculation with hundreds of steps. This section needs `MATHRAM` and the file `MATHS`, loaded as described in section 23.19. The example at the end is kept in the file `LINEFIT`:
+`MATHRAM` can work on whole tables of numbers at once. This saves a great deal of time, because LISP has to make only one call for a calculation with hundreds of steps. This section needs `MATHRAM` and the file `MATHS`, loaded as described in section 24.1. The example at the end is kept in the file `LINEFIT`:
 
 ```lisp
 (* 'EXEC! LINEFIT)
@@ -1931,7 +2244,7 @@ With `A` as above, `(DET A)` is 5, and `(MPRINT (INVERSE A))` prints
       -0.2       0.4
 ```
 
-`(MREF A 2 1)` gives the element in row 2 and column 1. Like `FSHOW` in section 23.19, it gives a number if the element is a whole number that LISP can hold, and otherwise an identifier for printing, such as `0.8`. `(MSET A 2 1 X)` changes the element to `X`. The [guide to MATHS](../src/maths/README.md#using-it-from-lisp) describes all the functions.
+`(MREF A 2 1)` gives the element in row 2 and column 1. Like `FSHOW` in section 24.2, it gives a number if the element is a whole number that LISP can hold, and otherwise an identifier for printing, such as `0.8`. `(MSET A 2 1 X)` changes the element to `X`. The [guide to MATHS](../src/maths/README.md#using-it-from-lisp) describes all the functions.
 
 ### Clearing up
 
@@ -1996,7 +2309,7 @@ For the measurements above, `(MPRINT (FIT PTS))` prints
 4.93333332
 ```
 
-which is close to the 2 and 5 that the measurements were made from. Without any errors, `(MPRINT (FIT (MEASURE 8 0)))` prints 2 and 5.00000001. The last digit is a rounding error of the kind described in section 23.19.
+which is close to the 2 and 5 that the measurements were made from. Without any errors, `(MPRINT (FIT (MEASURE 8 0)))` prints 2 and 5.00000001. The last digit is a rounding error of the kind described in section 24.2.
 
 ### Points to remember
 
@@ -2016,7 +2329,7 @@ which is close to the 2 and 5 that the measurements were made from. Without any 
 
 ```lisp
 ; LINEFIT - the best line through measurements, for LISP 6.00
-; See section 23.20 of the addendum.
+; See section 24.3 of the addendum.
 ; Needs MATHRAM in sideways RAM, and MATHS loaded.
 
 ; N measurements (x y) of y = 2x + 5, each up to E wrong
@@ -2044,9 +2357,9 @@ which is close to the 2 and 5 that the measurements were made from. Without any 
 (DEFUN X-ROW (P) (LIST (CAR P) 1))
 ```
 
-## 23.21 Sines, roots and logarithms: MFUNCS
+## 24.4 Sines, roots and logarithms: MFUNCS
 
-`SHAPES` had to work out its own sines, from a formula, in whole numbers. `MATHRAM` has sines and six other functions of the kind found on a scientific calculator. They are used through the file `MFUNCS`, which is loaded after `MATHS` (see section 23.19). The examples in this section are in the file `TRIG`:
+`SHAPES` had to work out its own sines, from a formula, in whole numbers. `MATHRAM` has sines and six other functions of the kind found on a scientific calculator. They are used through the file `MFUNCS`, which is loaded after `MATHS` (see section 24.1). The examples in this section are in the file `TRIG`:
 
 ```lisp
 (* 'EXEC! MFUNCS)
@@ -2085,7 +2398,7 @@ which gives `(319 241)`: compare this with the work that `SHAPES` had to do in s
 (DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
 ```
 
-The `CONS` makes a pair with a power of ten, as in section 23.19, to divide `UP` by 100. So `(SLOPE 12)` is 68.
+The `CONS` makes a pair with a power of ten, as in section 24.2, to divide `UP` by 100. So `(SLOPE 12)` is 68.
 
 Since both numbers in a division can be scaled alike, their scales cancel. At 5% interest, money doubles in
 
@@ -2134,7 +2447,7 @@ The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN
 ### Points to remember
 
 - Angles are in degrees.
-- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices. For one number to nine digits, `REALS` has a third set, whose names begin with `F` (section 23.19).
+- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices. For one number to nine digits, `REALS` has a third set, whose names begin with `F` (section 24.2).
 - The scale can be any whole number, such as the length of a line.
 - `ISIN`, `ICOS`, `ITAN` and `ILN` multiply by 1000 if no scale is given; the others by 1.
 
@@ -2148,7 +2461,7 @@ The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN
 
 ```lisp
 ; TRIG - distances, slopes and powers, for LISP 6.00
-; See section 23.21 of the addendum.
+; See section 24.4 of the addendum.
 ; Needs MATHRAM in sideways RAM, and MATHS and MFUNCS loaded.
 
 ; The distance between two points that are DX apart across and DY
@@ -2168,9 +2481,9 @@ The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN
 (DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
 ```
 
-## 23.22 Shapes that turn: MSHAPES and DODECA
+## 24.5 Shapes that turn: MSHAPES and DODECA
 
-The arrow of section 23.16 and the cube of section 23.17 spent most of their time in LISP, working out where their corners were. `MATHRAM` can do this as well: given a matrix of points, and a matrix that says how to join them, it turns the shape, finds the points on the screen, and draws the lines. The LISP functions for this are in the file `MSHAPES`. With `MATHRAM` and `MATHS` loaded as in section 23.19, type in MODE 7
+The arrow of section 23.16 and the cube of section 23.17 spent most of their time in LISP, working out where their corners were. `MATHRAM` can do this as well: given a matrix of points, and a matrix that says how to join them, it turns the shape, finds the points on the screen, and draws the lines. The LISP functions for this are in the file `MSHAPES`. With `MATHRAM` and `MATHS` loaded as in section 24.1, type in MODE 7
 
 ```lisp
 (* 'EXEC! MSHAPES)
@@ -2358,3 +2671,565 @@ The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a
 ; Clear out the garbage, so that there is room for MODE 4
 (RECLAIM)
 ```
+
+# Appendix D: The OBLIST of LISP 6.00
+
+This appendix follows Appendices A to C of the book. It describes every identifier that `(OBLIST)` returns, in two parts:
+
+- [D.1](#d1-names-built-into-lisp) has the 139 names that are built into LISP, in the ROM and the image that it starts with.
+- [D.2](#d2-names-added-by-utils) has the 18 names that are added when the file `UTILS` has been loaded, which makes 157.
+
+Most of the descriptions follow Appendix A of the book. Entries that are new since the book are marked **(6.00)**; those marked **(not in book)** were already in earlier versions.
+
+## Kinds of entry
+
+The **Kind** column in each table says what the identifier's value is:
+
+| Kind | Meaning | Test |
+|---|---|---|
+| Subr | Machine-code function in the ROM. Its arguments are evaluated. | `(SUBRP CAR)` gives T |
+| Fsubr | Machine-code function with special argument handling. Some arguments may be left unevaluated. | `(FSUBRP COND)` gives T |
+| Expr | Function written in LISP, `(LAMBDA (params) body …)`. Its arguments are evaluated. | value starts with `LAMBDA` |
+| Fexpr | Function written in LISP, `(LAMBDA name body …)`, with a single atom as its parameter. That atom is bound to the whole list of **unevaluated** arguments. | value starts with `LAMBDA`, then an atom |
+| Macro | `(MACRO (params) body …)` or `(MACRO name body …)`. The arguments are not evaluated: each parameter gets one, or `name` gets the whole list. The body builds an expression, which is then evaluated in place of the call. **(6.00)** | value starts with `MACRO` |
+| Variable | An identifier whose value is data rather than a function. | |
+
+The **Source** column in the [index](#index-of-the-built-in-names) says where an entry comes from:
+
+| Source | Meaning |
+|---|---|
+| ROM | Machine code in the LISP 6.00 ROM |
+| image | Defined by [`init.lsp`](../src/init.lsp) in the image that the ROM starts with |
+
+**Optional parameters.** In a parameter list, `(N . 0)` gives `N` a default value of 0 when the argument is left out, and `(W)` means `W` defaults to NIL. Parameters like these are also how a function gets local variables. `SPRINT`, `REVERSE` and others use them.
+
+**Numbers** are 16-bit integers from −32768 to 32767. Addresses above 32767 must be written as negative numbers: `&FFF4` is −12, and `&FFE0` is −32.
+
+## D.1 Names built into LISP
+
+- [Lists](#lists)
+- [Predicates and tests](#predicates-and-tests)
+- [Logic and control](#logic-and-control)
+- [Variables, assignment and evaluation](#variables-assignment-and-evaluation)
+- [Defining functions and macros](#defining-functions-and-macros)
+- [Arithmetic](#arithmetic)
+- [Bitwise operations](#bitwise-operations)
+- [Identifiers and characters](#identifiers-and-characters)
+- [Property lists](#property-lists)
+- [Printing](#printing)
+- [Keyboard input](#keyboard-input)
+- [Files](#files)
+- [Errors and messages](#errors-and-messages)
+- [Timing](#timing)
+- [Memory, images and the machine](#memory-images-and-the-machine)
+- [Sound and graphics](#sound-and-graphics)
+- [Pretty-printer](#pretty-printer)
+- [Constants and variables](#constants-and-variables)
+- [Index of the built-in names](#index-of-the-built-in-names)
+
+### Lists
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(CAR list)` | Subr | First element. `(CAR '(A B C))` gives A. An atom gives error 14, "CAR/CDR of atom". |
+| `(CDR list)` | Subr | Everything after the first element. `(CDR '(A B C))` gives (B C). |
+| `(CAAR x)` … `(CDDDR x)` | Subr | Combinations of up to three `CAR`s and `CDR`s, read from right to left: `(CADR X)` is `(CAR (CDR X))`, so the second element. All 12 exist: `CAAR CADR CDAR CDDR CAAAR CAADR CADAR CADDR CDAAR CDADR CDDAR CDDDR`. |
+| `(CONS x y)` | Subr | New pair with `x` in front of `y`. `(CONS 'A '(B C))` gives (A B C); `(CONS 'A 'B)` gives (A . B). |
+| `(LIST x …)` | Subr | List of its arguments, up to 28 of them. `(LIST 'A 3 '(X Y))` gives (A 3 (X Y)); `(LIST)` gives NIL. |
+| `(APPEND a b)` | Expr, image **(6.00)** | Joins two lists: `(APPEND '(A B) '(C))` gives (A B C). Stops at any atom, so `(APPEND 'X '(Y))` gives (Y). Quasiquote's `,@` uses it. Removed from `UTILS` so that loading `UTILS` doesn't replace it. |
+| `(ASSOC key alist)` | Subr | First pair in a list of `(key . value)` pairs whose key is `key`: `(ASSOC 'B '((A . 1) (B . 2)))` gives (B . 2). NIL if none. |
+| `(RPLACA pair x)` | Subr | Overwrites the `CAR` of `pair` in place and returns `pair`. Every structure that shares the pair changes. |
+| `(RPLACD pair x)` | Subr | Overwrites the `CDR` in place. After `(SETQ X '(A B C))`, `(RPLACD (CDR X) '(1 2))` leaves X as (A B 1 2). |
+| `(MAP fn list)` | Subr | Calls `fn` on each element, for its side effects, and returns NIL. `(MAP PRINT '(A B))` prints A and B. |
+| `(MAPC fn list)` | Subr | List of `fn` applied to each element: `(MAPC '(LAMBDA (X) (TIMES 2 X)) '(1 3 4))` gives (2 6 8). (Other LISPs call this `MAPCAR`.) |
+
+`RPLACA` and `RPLACD` can create a list that contains itself. LISP then prints it forever, until it reports an error.
+
+### Predicates and tests
+
+These return T for true and NIL for false.
+
+| Call | Kind | True when |
+|---|---|---|
+| `(ATOM x)` | Subr | `x` is not a pair: an identifier, a number or a machine-code function. `(ATOM CAR)` gives T. |
+| `(LISTP x)` | Subr | `x` is a pair (a non-empty list). The opposite of `ATOM`. |
+| `(NULL x)` | Subr | `x` is NIL. Used to test for the empty list. |
+| `(NOT x)` | Subr | `x` is NIL. The same as `NULL`; use it for truth values. |
+| `(CHARP x)` | Subr | `x` is an identifier. `(CHARP 42)` gives NIL. |
+| `(NUMBERP x)` | Subr | `x` is a number. A string of digits that is too long to be a number reads as an identifier, so it gives NIL. |
+| `(SUBRP x)` | Subr | `x` is a Subr. `(SUBRP CAR)` gives T; `(SUBRP 'CAR)` gives NIL, because the argument is the name, not the code. `(SUBRP DEFUN)` gives NIL, as `DEFUN` is written in LISP. |
+| `(FSUBRP x)` | Subr | `x` is an Fsubr. `(FSUBRP COND)` gives T. |
+| `(EQ x y)` | Subr | `x` and `y` are the same identifier, equal numbers, or the same pair in memory. Two lists that look the same are usually not `EQ`. |
+| `(ZEROP n)` | Subr | `n` is 0. |
+| `(ONEP n)` | Subr | `n` is 1. |
+| `(MINUSP n)` | Subr | `n` is negative. Gives NIL for anything that isn't a number. |
+| `(LESSP a b)` | Subr | `a` < `b`. Both must be numbers. |
+| `(GREATERP a b)` | Subr | `a` > `b`. Both must be numbers. |
+
+### Logic and control
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(COND (test expr …) …)` | Fsubr | Tries each clause in turn. At the first whose `test` is not NIL, it evaluates that clause's expressions and returns the last value. With no expressions after the test, it returns the test's value. If no test is true, it returns NIL. |
+| `(AND x …)` | Fsubr | Evaluates its arguments from left to right. Stops with NIL at the first NIL; otherwise returns T. |
+| `(OR x …)` | Fsubr | Evaluates its arguments from left to right. Stops with T at the first value that isn't NIL; otherwise returns NIL. `(OR)` gives NIL. |
+| `(PROGN x …)` | Fsubr | Evaluates its arguments in order and returns the last value. |
+| `(LOOP x …)` | Fsubr | Evaluates its arguments over and over, until an `UNTIL` or `WHILE` inside it ends the loop. |
+| `(UNTIL test x …)` | Fsubr | Inside a `LOOP`: when `test` is not NIL, evaluates the `x`s and ends the loop with the last value (or with `test`'s value if there are no `x`s). |
+| `(WHILE test x …)` | Fsubr | Inside a `LOOP`: when `test` **is** NIL, evaluates the `x`s and ends the loop with the last value. |
+
+For example, `XTAB` counts down with `UNTIL`:
+
+```lisp
+(LOOP
+   (UNTIL (MINUSP (SETQ N (SUB1 N))))
+   (PRINC BLANK))
+```
+
+The loop ends at the point where the `UNTIL` or `WHILE` is: the rest of the `LOOP`'s arguments aren't evaluated that time round.
+
+### Variables, assignment and evaluation
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(SETQ name x)` | Fsubr | Sets the variable `name` (not evaluated) to the value of `x`, and returns that value. Setting a number or NIL gives error 16, "Bad assignment". |
+| `(SET name-expr x)` | Fsubr | Like `SETQ`, but evaluates the first argument to find the variable. After `(SET 'ONE 'THIS)` and `(SET ONE 'THAT)`, ONE is THIS and THIS is THAT. |
+| `(QUOTE x)` | Fsubr | Returns `x` unevaluated. `'x` is read as `(QUOTE x)`. |
+| `(EVAL x)` | Subr | Evaluates `x` once more: `(EVAL '(PLUS 2 3))` gives 5. |
+| `(APPLY fn args)` | Subr | Calls `fn` with the elements of the list `args` as its arguments: `(APPLY CONS '(A B))` gives (A . B). `fn` must be a function's value (such as `CONS`, unquoted) or a `LAMBDA` list. It can't be a macro. |
+
+### Defining functions and macros
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(DEFUN name params body …)` | Fexpr, image | Defines a function by setting `name` to `(LAMBDA params body …)`, and returns `name`. Nothing is evaluated. `(DEFUN ADD2 (X) (PLUS X 2))`. If `params` is a single atom, the function is an Fexpr. (The book describes `DEFUN` as an Expr; it is really an Fexpr, and is used in the same way.) |
+| `(DEFMACRO name params body …)` | Fexpr, image **(6.00)** | Defines a macro: sets `name` to `(MACRO params body …)` and returns `name`. Each parameter is bound to one **unevaluated** argument: after `(DEFMACRO INC (V) ~(SETQ ,V (ADD1 ,V)))`, `(INC N)` adds 1 to N. With a single atom instead of a list, the atom gets the whole argument list. |
+| `LAMBDA` | Variable (marker) | A list that starts with `LAMBDA` is a function: `(LAMBDA (X) (TIMES 2 X))`. Such a list can be stored by `DEFUN` or passed to `MAPC`, `MAP` or `APPLY`. The value of `LAMBDA` is `LAMBDA`. |
+| `MACRO` | Variable (marker) **(6.00)** | A list that starts with `MACRO` is a macro, which `DEFMACRO` creates. When it is called, its body's value is evaluated in place of the call. The value of `MACRO` itself is NIL. Macros can't be passed to `APPLY`, `MAP` or `MAPC`. |
+| `(GENSYM)` | Subr **(not in book)** | Returns a new identifier, G0001, G0002 and so on, skipping any name that already has a value or properties. Useful for a macro that needs a variable name of its own. |
+
+[Macros](#macros) explains how macros are expanded, and their limits.
+
+### Arithmetic
+
+All arguments must be numbers. A result outside −32768 to 32767 gives an overflow error.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(PLUS n …)` | Subr | Sum of up to 28 numbers: `(PLUS 6 2 -3)` gives 5; `(PLUS)` gives 0. |
+| `(DIFFERENCE a b)` | Subr | `a` − `b`. |
+| `(TIMES n …)` | Subr | Product of up to 28 numbers: `(TIMES 28 4 -2)` gives −224. |
+| `(QUOTIENT a b)` | Subr | `a` ÷ `b`, rounded towards zero: `(QUOTIENT -400 6)` gives −66. |
+| `(REMAINDER a b)` | Subr | Remainder of `a` ÷ `b`, never negative: `(REMAINDER -400 6)` gives 4. |
+| `(RANDOM n)` | Subr **(6.00)** | Random number from 0 to `n` − 1: `(RANDOM 6)` gives 0, 1, 2, 3, 4 or 5. `n` can be up to 32767; 0 gives an overflow error. For a throw of a die, use `(ADD1 (RANDOM 6))`. The system clock is mixed in each time, so there is no way to repeat a series. [Section 23.18](#2318-random-numbers-random) has examples. |
+| `(MINUS n)` | Subr | −`n`. |
+| `(ADD1 n)` | Subr | `n` + 1. |
+| `(SUB1 n)` | Subr | `n` − 1. |
+
+### Bitwise operations
+
+These treat numbers as 16-bit patterns.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(BAND n …)` | Subr | Bitwise AND: `(BAND 31 -2)` gives 30. |
+| `(BOR n …)` | Subr | Bitwise OR: `(BOR 12 6)` gives 14. |
+| `(BNOT n)` | Subr | Flips every bit: `(BNOT -100)` gives 99. |
+
+### Identifiers and characters
+
+A **character atom** is an identifier with a one-character name, such as `A`. Typing `7` gives the number 7, not a character atom, so use `(CHARACTER 55)` when a character digit is needed. A decimal such as `3.14` is an identifier too **(6.00)**.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(EXPLODE id)` | Subr | List of the characters in an identifier's name: `(EXPLODE 'BOMB)` gives (B O M B). A number gives error 17, "Character atom expected". |
+| `(IMPLODE chars)` | Subr | Identifier made from a list of characters: `(IMPLODE '(C A R))` gives CAR. The result is an identifier even if all its characters are digits. |
+| `(CHARS id)` | Subr | Number of characters in the name: `(CHARS 'FOUR)` gives 4. |
+| `(ORDINAL id)` | Subr | ASCII code of the first character: `(ORDINAL 'A)` gives 65, `(ORDINAL CR)` gives 13. |
+| `(CHARACTER n)` | Subr | Character atom with ASCII code `n`: `(CHARACTER 65)` gives A. |
+
+### Property lists
+
+Every identifier has a property list of `(name . value)` pairs.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(PUT id name value)` | Subr | Stores `value` under `name`, replacing any old one. Returns `value`. |
+| `(GET id name)` | Subr | Value stored under `name`, or NIL. A missing property and one whose value is NIL look the same. |
+| `(REMPROP id name)` | Subr | Removes the property. Returns T if it was there, NIL if not. |
+| `(PLIST id)` | Subr | The whole property list: after `(PUT 'C 'E 'T)`, `(PLIST 'C)` gives ((E . T)). |
+
+### Printing
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(PRINC x …)` | Subr | Prints its arguments exactly as they are, with no spaces between them. Returns the last argument. `(PRINC LPAR BLANK RPAR)` prints `( )`. |
+| `(PRIN x …)` | Subr | Like `PRINC`, but puts `!` before special characters so that LISP can read the output back. `(PRIN LPAR BLANK RPAR)` prints `!(! !)`. It also escapes `,` and `~`. |
+| `(PRINT x …)` | Subr | Like `PRIN`, then starts a new line. `(PRINT)` just starts a new line. |
+| `(PRINTC x …)` | Subr | Like `PRINC`, then starts a new line. |
+
+None of these put spaces between their arguments: `(PRINT 'A 'B)` prints `AB`. Use `BLANK`, as in `(PRINT 'A BLANK 'B)`.
+
+`SPRINT`, which lays out a large list over several lines, is under [Pretty-printer](#pretty-printer).
+
+### Keyboard input
+
+All of these also read from a file instead of the keyboard if they are given a file handle from `OPEN`.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(READ)` | Subr | Reads one expression, as at the `Evaluate :` prompt. `(READ handle)` reads from a file. |
+| `(READLINE)` | Subr | Reads up to the next RETURN and makes it into one identifier, spaces and brackets included. `(READLINE handle)` reads from a file. |
+| `(GETCHAR)` | Subr | Waits for one character and returns it as a character atom. `(GETCHAR handle)` reads one from a file. |
+| `(INKEY n)` | Subr **(not in book)** | With `n` 0 or more: waits up to `n` hundredths of a second for a key, and returns its ASCII code, or −1 if no key was pressed. With `n` negative: tests whether the key with that negative INKEY number is held down, giving T or NIL. `(INKEY -99)` tests the space bar. |
+
+Typing ahead matters: if `(READLINE)` is typed at the prompt, it reads what is left of that line (often nothing).
+
+### Files
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(OPEN name mode)` | Subr | Opens a file and returns its handle, a small number. With `mode` NIL a new file is created for writing; otherwise an existing file is opened for reading. |
+| `(CLOSE handle)` | Subr | Closes a file. `(CLOSE 0)` closes all open files. |
+| `(EOF handle)` | Subr | T when reading has reached the end of the file. |
+| `(WRITE handle x …)` | Subr | Like `PRINT`, to a file. |
+| `(WRITE0 handle x …)` | Subr | Like `PRIN`, to a file, without a new line. |
+
+To write expressions to a file and read them back:
+
+```lisp
+(SETQ H (OPEN 'MYDATA NIL))
+(WRITE H '(SETQ Z 42))
+(WRITE H '(DEFUN SQUARE (X) (TIMES X X)))
+(CLOSE H)
+(SETQ H (OPEN 'MYDATA T))
+(READ H)           ; (SETQ Z 42)
+(READ H)           ; (DEFUN SQUARE (X) (TIMES X X))
+(CLOSE H)
+(RDF 'MYDATA)      ; from UTILS, evaluates both: Z is 42, and (SQUARE 5) gives 25
+```
+
+Writing a function's value, as in `(WRITE H SQUARE)`, saves only its `(LAMBDA …)` list, not its name. Write a `DEFUN` expression instead, as above.
+
+### Errors and messages
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(ERROR x …)` | Subr | Prints its arguments as `PRINT` would, then stops with error 15 and the usual backtrace. |
+| `(ERRORSET x)` | Fsubr | Evaluates `x`. If that works, returns the list `(value)`; if there is an error, returns the error number instead. The error message is still printed unless it is switched off with `MESSOFF`. `(ERRORSET (CONS 1 2))` gives ((1 . 2)); `(ERRORSET (CAR 'X))` gives 14. |
+| `(ERRORCOUNT)` | Subr **(not in book)** | Number of errors since the last call to `ERRORCOUNT`, which then starts again from 0. |
+| `(MESSOFF n)` | Subr | Switches off the messages whose bits are set in `n` (see below). |
+| `(MESSON n)` | Subr | Switches them back on. |
+
+Message bits for `MESSON` and `MESSOFF`:
+
+| Bit | Message |
+|---|---|
+| 1 | Garbage collection: bytes collected |
+| 2 | Garbage collection: number |
+| 4 | Error number |
+| 8 | Error: arguments at the top level |
+| 16 | Error: backtrace |
+| 128 | `>` prompts showing how deeply brackets are nested while reading |
+
+For example, `(MESSOFF 16)` stops the long backtraces, and `(MESSOFF 3)` silences the garbage collector. Add bits together to change several at once.
+
+### Timing
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(TIME)` | Subr | Time since `RESET`, in hundredths of a second, read from the system clock. It includes time spent collecting garbage, which `GCTIME` gives separately, so `(DIFFERENCE (TIME) (GCTIME))` is the time spent on everything else. It wraps round after about 5 minutes. |
+| `(GCTIME)` | Subr | Time spent in garbage collection since `RESET`, in hundredths of a second. |
+| `(RESET)` | Subr | Sets the `TIME`, `GCTIME` and `CLOCK` counters to zero. |
+| `(CLOCK)` | Subr | Time since CTRL-BREAK or `RESET` as `(hours minutes seconds)`, such as (0 1 15). Use it for periods too long for `TIME`. |
+
+To time a function `TEDIUM`:
+
+```lisp
+(PROGN (RESET) (TEDIUM) (LIST (TIME) (GCTIME)))
+```
+
+### Memory, images and the machine
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(OBLIST)` | Subr | List of every identifier that has a value other than `UNDEFINED`, or has properties. This guide is a description of that list. |
+| `(RECLAIM)` | Subr | Collects garbage now and returns NIL. With garbage collection messages on, it shows how much memory is free. |
+| `(SAVE name)` | Subr | Saves the whole workspace (every definition, variable and property) to a file. |
+| `(LOAD name)` | Subr | Replaces the whole workspace with one saved by `SAVE`. Everything defined since is lost. |
+| `(* command)` | Subr | Runs an operating-system `*` command, given as an identifier: `(* 'CAT)`, or `(* 'EXEC! UTILS)` to read a file as if it were typed. Escape a space with `!`. `(* 'BASIC)` leaves LISP. |
+| `(PEEK addr)` | Subr | Byte at a memory address. |
+| `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. |
+| `(CALL addr a)` | Subr | Calls machine code at `addr` with `a` (optional) in the accumulator, and returns the accumulator afterwards. `(CALL -32)` calls OSRDCH and waits for a key. |
+| `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. For OSBYTE calls, `OSBYTE` is easier. |
+| `(OSBYTE a x y)` | Expr, image **(6.00)** | Makes OSBYTE call `a` and returns the list (A X Y flags). `x` and `y` are 0 if left out. `(CADR (OSBYTE 0 1))` is 1 on a Model B and 3 on a Master; `(CADDR (OSBYTE 135))` is the screen mode; `(OSBYTE 4 1)` is `*FX 4,1`. |
+| `(OSWORD n list)` | Subr **(6.00)** | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer, where `BYTES` can read it. |
+| `(BYTES addr n)` | Expr, image **(6.00)** | List of the `n` bytes of memory from `addr` on: `(PROGN (OSWORD 1 '(0 0 0 0 0)) (BYTES 1536 5))` gives the five bytes of the system clock. Read the reply to `OSWORD` in the same expression, as the next line you type goes into the same buffer. |
+| `(ADVAL n)` | Subr | Analogue input `n` (1 to 4), joystick fire buttons (0), or the state of a buffer (negative `n`). `(ADVAL -1)` is meant to give the number of characters waiting in the keyboard buffer. |
+
+`OSWORD` keeps the low byte of each number, so `-1` is sent as 255, and stores at most 256 bytes. The list must have a number for every byte the call reads or writes. Read the reply with `PEEK` in the same expression as the call, because LISP uses the same buffer when it reads names and for `SOUND`, `ENVELOPE` and other functions. This gives the 8 rows of the letter A's shape, from OSWORD 10:
+
+```lisp
+(PROGN (OSWORD 10 '(65 0 0 0 0 0 0 0 0))
+   (MAPC '(LAMBDA (N) (PEEK (PLUS 1536 N))) '(1 2 3 4 5 6 7 8)))
+```
+
+For OSWORD numbers from 128 up, the first two bytes must be the number of bytes sent and the number returned, both counting these two bytes. With a second processor, neither should be more than 127, because the BBC Micro only has room for 128 and some second processors mishandle a block of exactly 128. DFS 0.90 treats every OSWORD number above 127 as its own.
+
+If no ROM knows an OSWORD number, the buffer comes back unchanged. With a second processor, `PEEK` reads the second processor's memory, and OSWORD 5 reads the BBC Micro's: `(PROGN (OSWORD 5 '(0 9 -1 -1 0)) (PEEK 1540))` gives the byte at `&900`.
+
+`*` runs a command as it would at the `>` prompt, so a command that overwrites LISP's memory stops LISP.
+
+### Sound and graphics
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(MODE n)` | Subr | Changes screen mode when LISP is next ready to show the `Evaluate :` prompt, taking the new screen's memory into account. On a Master, shadow modes 128 to 135 leave much more room for LISP. Safer than changing mode with `VDU`. |
+| `(VDU n …)` | Subr | Sends bytes to the screen: `(VDU 12)` clears it, `(VDU 19 1 3 0 0 0)` changes colour 1. Changing mode this way can overwrite LISP. |
+| `(POINT x y)` | Subr | Logical colour at graphics point (`x`, `y`), or −1 if it is off the screen. |
+| `(SOUND channel envelope pitch duration)` | Subr | Plays a note, as BASIC's `SOUND`. Envelope −15 is loudest; pitch 53 is middle C; duration is in hundredths of a second. |
+| `(ENVELOPE n …)` | Subr | Defines a sound envelope with 14 numbers, as BASIC's `ENVELOPE`: `(ENVELOPE 2 1 2 -2 2 10 20 10 1 0 0 -1 100 100)` is a siren. |
+
+### Pretty-printer
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(SPRINT x indent)` | Expr, image | Prints `x` laid out over several lines, indenting each level by 3. `indent` is optional (default 0). |
+| `(XTAB n)` | Expr, image | Starts a new line and prints `n` spaces. Used by `SPRINT`. |
+| `(CHARCOUNT x n)` | Expr, image | `n` less the characters needed to print `x`, or NIL if that would be negative. `SPRINT` uses it to decide whether `x` fits on the line. |
+| `LINEWIDTH` | Variable | Line width that `SPRINT` aims for. Initially 31; set it to 79 for an 80-column mode. |
+
+### Constants and variables
+
+| Name | Value | Notes |
+|---|---|---|
+| `T` | T | True. |
+| `NIL` | NIL | False, and the empty list. `()` reads as NIL. |
+| `F` | NIL | Can be used for false, alongside `T`. |
+| `UNDEFINED` | UNDEFINED | The value of every new identifier. Identifiers with this value and no properties are left out of `OBLIST`, and the garbage collector can remove them. Its property list is `UNDEFINED`. |
+| `VERSION` | 6 | The LISP version. |
+| `LINEWIDTH` | 31 | See [Pretty-printer](#pretty-printer). |
+| `BLANK` | `! ` (a space) | For printing: `(PRINT 'A BLANK 'B)`. |
+| `CR` | the RETURN character | `(PRINC CR)` starts a new line. Equal to `(CHARACTER 13)`. |
+| `LPAR` | `!(` | |
+| `RPAR` | `!)` | |
+| `PERIOD` | `!.` | |
+| `DOLLAR` | `$` | |
+| `LAMBDA`, `MACRO`, `UNQUOTE`, `UNQUOTE-SPLICING` | | Markers; see [Defining functions and macros](#defining-functions-and-macros) and [Quasiquote](#quasiquote). |
+
+`OBLIST` also lists the six one-character identifiers that are the values of `BLANK`, `CR`, `LPAR`, `RPAR`, `PERIOD` and `DOLLAR`: `! `, the RETURN character, `!(`, `!)`, `!.` and `$`. Each has itself as its value.
+
+### Index of the built-in names
+
+| Name | Kind | Source | Section |
+|---|---|---|---|
+| `*` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `ADD1` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `ADVAL` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `AND` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `APPEND` | Expr | image | [Lists](#lists) |
+| `APPLY` | Subr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `ASSOC` | Subr | ROM | [Lists](#lists) |
+| `ATOM` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `BAND` | Subr | ROM | [Bitwise](#bitwise-operations) |
+| `BLANK` | Variable | ROM | [Constants](#constants-and-variables) |
+| `BNOT` | Subr | ROM | [Bitwise](#bitwise-operations) |
+| `BOR` | Subr | ROM | [Bitwise](#bitwise-operations) |
+| `BYTES` | Expr | image | [Memory](#memory-images-and-the-machine) |
+| `CAAAR` `CAADR` `CAAR` `CADAR` `CADDR` `CADR` | Subr | ROM | [Lists](#lists) |
+| `CALL` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `CAR` | Subr | ROM | [Lists](#lists) |
+| `CDAAR` `CDADR` `CDAR` `CDDAR` `CDDDR` `CDDR` | Subr | ROM | [Lists](#lists) |
+| `CDR` | Subr | ROM | [Lists](#lists) |
+| `CHARACTER` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `CHARCOUNT` | Expr | image | [Pretty-printer](#pretty-printer) |
+| `CHARP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `CHARS` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `CLOCK` | Subr | ROM | [Timing](#timing) |
+| `CLOSE` | Subr | ROM | [Files](#files) |
+| `COND` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `CONS` | Subr | ROM | [Lists](#lists) |
+| `CR` | Variable | ROM | [Constants](#constants-and-variables) |
+| `DEFMACRO` | Fexpr | image | [Defining](#defining-functions-and-macros) |
+| `DEFUN` | Fexpr | image | [Defining](#defining-functions-and-macros) |
+| `DIFFERENCE` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `DOLLAR` | Variable | ROM | [Constants](#constants-and-variables) |
+| `ENVELOPE` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
+| `EOF` | Subr | ROM | [Files](#files) |
+| `EQ` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `ERROR` | Subr | ROM | [Errors](#errors-and-messages) |
+| `ERRORCOUNT` | Subr | ROM | [Errors](#errors-and-messages) |
+| `ERRORSET` | Fsubr | ROM | [Errors](#errors-and-messages) |
+| `EVAL` | Subr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `EXPLODE` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `F` | Variable | ROM | [Constants](#constants-and-variables) |
+| `FSUBRP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `GCTIME` | Subr | ROM | [Timing](#timing) |
+| `GENSYM` | Subr | ROM | [Defining](#defining-functions-and-macros) |
+| `GET` | Subr | ROM | [Property lists](#property-lists) |
+| `GETCHAR` | Subr | ROM | [Input](#keyboard-input) |
+| `GREATERP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `IMPLODE` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `INKEY` | Subr | ROM | [Input](#keyboard-input) |
+| `LAMBDA` | Variable | ROM | [Defining](#defining-functions-and-macros) |
+| `LESSP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `LINEWIDTH` | Variable | image | [Pretty-printer](#pretty-printer) |
+| `LIST` | Subr | ROM | [Lists](#lists) |
+| `LISTP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `LOAD` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `LOOP` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `LPAR` | Variable | ROM | [Constants](#constants-and-variables) |
+| `MACRO` | Variable | ROM | [Defining](#defining-functions-and-macros) |
+| `MAP` | Subr | ROM | [Lists](#lists) |
+| `MAPC` | Subr | ROM | [Lists](#lists) |
+| `MESSOFF` | Subr | ROM | [Errors](#errors-and-messages) |
+| `MESSON` | Subr | ROM | [Errors](#errors-and-messages) |
+| `MINUS` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `MINUSP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `MODE` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
+| `NIL` | Variable | ROM | [Constants](#constants-and-variables) |
+| `NOT` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `NULL` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `NUMBERP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `OBLIST` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `ONEP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `OPEN` | Subr | ROM | [Files](#files) |
+| `OR` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `ORDINAL` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `OSBYTE` | Expr | image | [Memory](#memory-images-and-the-machine) |
+| `OSWORD` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `PEEK` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `PERIOD` | Variable | ROM | [Constants](#constants-and-variables) |
+| `PLIST` | Subr | ROM | [Property lists](#property-lists) |
+| `PLUS` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `POINT` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
+| `POKE` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `PRIN` | Subr | ROM | [Printing](#printing) |
+| `PRINC` | Subr | ROM | [Printing](#printing) |
+| `PRINT` | Subr | ROM | [Printing](#printing) |
+| `PRINTC` | Subr | ROM | [Printing](#printing) |
+| `PROGN` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `PUT` | Subr | ROM | [Property lists](#property-lists) |
+| `QQ_` | Expr | image | [Quasiquote](#quasiquote) |
+| `QUASIQUOTE` | Fexpr | image | [Quasiquote](#quasiquote) |
+| `QUOTE` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `QUOTIENT` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `RANDOM` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `READ` | Subr | ROM | [Input](#keyboard-input) |
+| `READLINE` | Subr | ROM | [Input](#keyboard-input) |
+| `RECLAIM` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `REMAINDER` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `REMPROP` | Subr | ROM | [Property lists](#property-lists) |
+| `RESET` | Subr | ROM | [Timing](#timing) |
+| `RPAR` | Variable | ROM | [Constants](#constants-and-variables) |
+| `RPLACA` | Subr | ROM | [Lists](#lists) |
+| `RPLACD` | Subr | ROM | [Lists](#lists) |
+| `SAVE` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `SET` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `SETQ` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
+| `SOUND` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
+| `SPRINT` | Expr | image | [Pretty-printer](#pretty-printer) |
+| `SUB1` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `SUBRP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `T` | Variable | ROM | [Constants](#constants-and-variables) |
+| `TIME` | Subr | ROM | [Timing](#timing) |
+| `TIMES` | Subr | ROM | [Arithmetic](#arithmetic) |
+| `UNDEFINED` | Variable | ROM | [Constants](#constants-and-variables) |
+| `UNQUOTE` | Variable | ROM | [Quasiquote](#quasiquote) |
+| `UNQUOTE-SPLICING` | Variable | ROM | [Quasiquote](#quasiquote) |
+| `UNTIL` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `USR` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
+| `VDU` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
+| `VERSION` | Variable | image | [Constants](#constants-and-variables) |
+| `WHILE` | Fsubr | ROM | [Logic](#logic-and-control) |
+| `WRITE` | Subr | ROM | [Files](#files) |
+| `WRITE0` | Subr | ROM | [Files](#files) |
+| `XTAB` | Expr | image | [Pretty-printer](#pretty-printer) |
+| `ZEROP` | Subr | ROM | [Predicates](#predicates-and-tests) |
+| `! ` `!(` `!)` `!.` `$` and RETURN | Variable | ROM | [Constants](#constants-and-variables) |
+
+## D.2 Names added by UTILS
+
+```lisp
+(* 'EXEC! UTILS)
+```
+
+adds 18 functions, all written in LISP. Of these, 13 are from Appendix B of the book, `LAMBDAP` and `FLAMBDAP` are from its chapter 22, and `MACROP`, `TRACER` and `EXPANSION` are new. The [README](../README.md#utils-compared-with-the-book) lists the differences from the book.
+
+### Lists and equality
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(EQUAL x y)` | Expr | `x` and `y` print the same: `(EQUAL '(A (B)) '(A (B)))` gives T. |
+| `(MEMBER x list)` | Expr | T if `x` is `EQUAL` to an element of the list: `(MEMBER '(B) '(A (B) C))` gives T. |
+| `(DELETE x list)` | Expr | List with the first element `EQUAL` to `x` left out: `(DELETE 'B '(A B C))` gives (A C). |
+| `(SUBST new old tree)` | Expr | Copy of `tree` with every `old` (by `EQ`) replaced by `new`: `(SUBST 'X 'B '(A B (B)))` gives (A X (X)). |
+| `(REVERSE list)` | Expr | List in reverse order: `(REVERSE '(A B C))` gives (C B A). |
+| `(LAST list)` | Expr | Last element: `(LAST '(A B C))` gives C. |
+| `(FLATTEN tree)` | Expr | All the atoms in a tree, in order: `(FLATTEN '(A (B (C)) D))` gives (A B C D). |
+
+### Names and digits
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(CONCAT a b)` | Expr | Identifier whose name joins two names: `(CONCAT 'FOO 'BAR)` gives FOOBAR. |
+| `(DIGIT ch)` | Expr | Value of a digit character, or NIL if it isn't one: `(DIGIT (CHARACTER 55))` gives 7. |
+| `(NUMOB chars)` | Expr | Number from a list of digit characters: `(NUMOB (CDR (EXPLODE 'X456)))` gives 456. |
+
+### Reading files
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(RDF name)` | Expr | Reads a file of LISP expressions and evaluates each one, stopping at the first error or at the end of the file. Unlike `(* 'EXEC! name)`, it doesn't print each expression's value. Under jsbeeb's VDFS it doesn't stop at the end of the file; press ESCAPE (the expressions have all been evaluated by then). On a DFS disc it stops by itself. |
+
+### Kinds of function
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(LAMBDAP x)` | Expr | `x` is a LAMBDA whose arguments are evaluated: its parameter part is a list or NIL. `(LAMBDAP SUBST)` gives T, once `UTILS` is loaded. |
+| `(FLAMBDAP x)` | Expr | `x` is a LAMBDA with a single atom as its parameter, a Fexpr, which is given its arguments unevaluated. `(FLAMBDAP TRACE)` gives T. |
+| `(MACROP x)` | Expr **(6.00)** | `x` is a macro, a list that starts with `MACRO`. |
+
+### Tracing
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(TRACE name)` | Fexpr | Makes the function `name` (not quoted) print its arguments when it is called and its value when it returns. Gives `(name ALREADY-TRACED)` or `(name NOT-A-FUNCTION)` and changes nothing if it can't. |
+| `(UNTRACE name)` | Fexpr | Puts the original definition back. Gives `(name NOT-TRACED)` if `name` isn't traced. |
+| `(TRACER def)` | Expr **(6.00)** | The template of the tracing function `TRACE` uses for `def`, or NIL if `def` isn't a function. |
+| `(EXPANSION macro args)` | Expr **(6.00)** | What `macro` expands into for the unevaluated arguments `args`. `(EXPANSION INC '(N))` gives (SETQ N (ADD1 N)) for the `INC` of [Macros](#macros). |
+
+```
+Evaluate : (TRACE CONCAT)
+Value is : CONCAT
+Evaluate : (CONCAT 'A 'B)
+CONCAT (A B)
+CONCAT=AB
+Value is : AB
+```
+
+`TRACE` keeps the old definition under the property `OLDDEF`. It works on every kind of function, using `TRACER` to choose how:
+
+- **A Subr, or a LAMBDA:** the arguments are evaluated and shown, as above.
+- **An Fsubr, or a Fexpr:** the arguments are shown as they were written, and passed on unevaluated. `(TRACE COND)` then shows each `COND`'s clauses.
+- **A macro:** the arguments are shown unevaluated, and the value shown is the expansion, which is then evaluated as usual:
+
+```
+Evaluate : (TRACE INC)
+Value is : INC
+Evaluate : (INC N)
+INC (N)
+INC=(SETQ N (ADD1 N))
+Value is : 42
+```
+
+The book's `TRACE` evaluated the arguments of every function, so a traced Fsubr, Fexpr or macro got the wrong arguments. Tracing a function that `TRACE` itself uses, such as `CAR` or `COND`, works but also shows those calls.
+
+### The names added by EDIT
+
+The file `EDIT` isn't part of `UTILS`, and its two names aren't counted above. Load it with `(* 'EXEC! EDIT)`.
+
+| Call | Kind | What it does |
+|---|---|---|
+| `(EDIT name)` | Fexpr, file `EDIT` | Edits the definition of `name` (not quoted), then stores the result back. Single-key commands: A moves into the `CAR`; D moves into the `CDR`; B goes back up a level (B at the top ends the edit); R reads a new expression to replace the current one; C reads one to put in front; X removes the first element; RETURN prints the current expression. |
+| `(SED x)` | Expr, file `EDIT` | The editor itself, called by `EDIT`. Returns the edited copy of `x`. |

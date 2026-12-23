@@ -63,13 +63,16 @@ Inefficient check for escape
 
 ====================
 
-Changes in version 5.10
+Changes in version 6.00
+
+The changes are in the order in which they were made, and the sizes
+given with each are those at that point.
 
 Version number
- Changed to 5.10, as this has the 4.07 and 4.08 fixes and also the
- shadow mode fix from 5.01, which no earlier ROM has together, and
- comments.  The ROM version byte is 5, as in 5.0x, so *ROMS shows
- LISP 05, and VERSION (set in init.lsp) is 5.
+ *HELP shows LISP 6.00.  This has the 4.07 and 4.08 fixes and also the
+ shadow mode fix from 5.01, which no earlier ROM has together.  The ROM
+ version byte is 6, so *ROMS shows LISP 06, and VERSION (set in
+ init.lsp) is 6.
 
 Shadow screen modes
  MODE kept only the bottom 3 bits of the mode number and used bit 7 of
@@ -157,14 +160,6 @@ Speed: one page lower on the Tube, RESERV, frames, arguments
  (TAK 12 8 4) 16.0%, a CONS loop 13.8% and one GC 9.7%.  These
  changes cost 186 bytes of code.
 
-====================
-
-Changes in version 6.00
-
-Version number
- *HELP shows LISP 6.00.  The ROM version byte is 6, so *ROMS shows
- LISP 06, and VERSION (set in init.lsp) is 6.
-
 New function: (OSWORD n list)
  Puts the low bytes of the numbers in the list in OSWBUF ($0600) and
  calls OSWORD n with it, as SOUND and ENVELOPE do.  The value is T,
@@ -193,7 +188,8 @@ Decimals such as 3.14
 
 EDIT and SED moved out of the image
  They are in the book's file EDIT on the disc, which is the same code.
- This frees about 750 bytes of the image and the heap.  SPRINT, XTAB and CHARCOUNT are still in the image.
+ This frees about 750 bytes of the image and the heap.  SPRINT, XTAB
+ and CHARCOUNT are still in the image.
 
 New function: (BYTES addr n)
  The n bytes of memory from addr on, as a list.  It is in init.lsp,
