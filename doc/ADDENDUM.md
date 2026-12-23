@@ -1632,7 +1632,11 @@ Scientists write very large and very small numbers as a few digits and a power o
 
 In LISP such a number is a list of its five bytes. `FLOAT` makes one from a whole number: `(FLOAT 7)` is `(131 96 0 0 0)`. The first byte is 128 more than the power of two, and the others are the digits, in binary. There is no need to understand these lists, any more than there is in BASIC, as `FSHOW` turns one into something that can be read.
 
-A fraction such as 3.14 cannot be typed as a number, since LISP has no notation for it. It is written instead as a dotted pair of a whole number and a power of ten: `(314 . -2)` is 314 hundredths, or 3.14. Such a pair is ordinary LISP data, so in a program it has to be quoted.
+A fraction is typed with a decimal point: `'3.14`, `'-0.5` or, with a power of ten, `'6.02E23`. There must be a digit before the point. To LISP itself such a thing is not a number, but an identifier with an unusual name. It therefore needs a quote, just like any other identifier that stands for itself, and `PLUS` can do nothing with it. Only `MATHRAM` knows how to read it. `(FLOAT '3.14)` gives its list of bytes, but this is seldom needed, as the functions below also take decimals as they are.
+
+A point straight after a digit is always read in this way. A dotted pair of numbers must therefore be written with spaces, as in `(1 . 2)`, since `(1.2)` is a list containing the fraction 1.2. This is new in LISP 6.00.
+
+A fraction can also be given as a dotted pair of a whole number and a power of ten: `'(314 . -2)` is 314 hundredths, or 3.14. This is convenient when a program has to make a fraction out of whole numbers, for it can do so with `CONS`.
 
 ### Doing sums
 
@@ -1641,37 +1645,54 @@ A fraction such as 3.14 cannot be typed as a number, since LISP has no notation 
 | Expression | Value |
 |---|---|
 | `(FSHOW (FDIV 1 3))` | `0.333333333` |
-| `(FSHOW (FADD '(1 . -1) '(2 . -1)))` | `0.3` |
+| `(FSHOW (FADD '0.1 '0.2))` | `0.3` |
+| `(FSHOW (FMUL '123.4567 '2.5))` | `308.64175` |
 | `(FSHOW (FMUL 300 300))` | `90000` |
 | `(FSHOW (FDIV 355 113))` | `3.14159292` |
 | `(FSHOW (FMUL 30000 (FMUL 30000 30000)))` | `2.7E13` |
 
 The product 300 × 300 would have given an overflow error with `TIMES`. In the last answer, `E13` means "times 10 to the power 13". 355 ÷ 113 is a well-known approximation to π, correct to six decimal places.
 
-Note that the arguments can be of three kinds: whole numbers, pairs, and the lists of bytes that come from other calculations. `FLOAT` tells them apart, and every function uses it on its arguments:
+Note that the arguments can be of four kinds: whole numbers, decimals, pairs, and the lists of bytes that come from other calculations. `FLOAT` tells them apart, and every function uses it on its arguments:
 
 ```lisp
 (DEFUN FLOAT (X (M))
    (COND
+      ((M-DECIMAL X) (SETQ X (BYTES 1546 5)))
       ((OR (NUMBERP X) (NUMBERP (CDR X)))
          (SETQ M (MATRIX (LIST (LIST X))))
          (M-CALL 20 M 0 0 0 0 1)
-         (SETQ X (M-BYTES 1546 5))
+         (SETQ X (BYTES 1546 5))
          (MFREE M)))
    X)
 ```
 
-A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. The conversion itself is done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 23.20 is about such tables.
+The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Section 23.20 is about such tables.
 
-Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds, but the same sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
+Converting is slow: on a Model B, `(FADD 1 2)` takes 0.4 seconds and `(FADD '1.5 '2.25)` 0.6, but a sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
 
 ```lisp
-(SETQ PI (FDIV 355 113))
+(SETQ RATE (FLOAT '1.05))
 ```
+
+`REALS` does this for two constants: `PI`, which is 3.14159265, and `EXP1`, which is 2.71828183, the number *e*.
+
+### Sines and logarithms
+
+`REALS` also has seven functions of one number, with a floating-point answer: `FSIN`, `FCOS`, `FTAN`, `FATN`, `FSQRT`, `FEXP` for *e* to the power *x*, and `FLN` for the natural logarithm. Angles are in degrees:
+
+| Expression | Value |
+|---|---|
+| `(FSHOW (FSIN '30.5))` | `0.507538363` |
+| `(FSHOW (FATN 1))` | `45` |
+| `(FSHOW (FSQRT 2))` | `1.41421356` |
+| `(FSHOW (FLN 10))` | `2.30258509` |
+
+Section 23.21 has forms of the same functions that give whole numbers, or work on many numbers at once.
 
 ### Returning to whole numbers
 
-The value of `FSHOW` is meant for printing. It is a proper number if the answer happens to be a whole number that LISP can hold, but `0.3` is only an identifier with an unusual name, and nothing can be added to it.
+The value of `FSHOW` is meant for printing. It is a proper number if the answer happens to be a whole number that LISP can hold, but `0.3` is only an identifier, and `PLUS` cannot add anything to it. The functions of `REALS` can, but the digits that `FSHOW` left out are lost, so it is better to go on with the original list of bytes.
 
 To carry on in ordinary LISP, use `FIX`, which gives the nearest whole number. `(FIX (FDIV 22 7))` is 3. To keep some decimal places, multiply first: `(FIX (FMUL (FDIV 22 7) 1000))` is 3143. The answer must fit in LISP's range, so `(FIX (FMUL 300 300))` gives the error `(TOO LARGE FOR AN INTEGER)`.
 
@@ -1704,11 +1725,11 @@ To carry on in ordinary LISP, use `FIX`, which gives the nearest whole number. `
    (SETQ X (FLOAT X))
    (LOOP
       (UNTIL (ZEROP N) G)
-      (SETQ G (FMUL (FADD G (FDIV X G)) '(5 . -1)))
+      (SETQ G (FMUL (FADD G (FDIV X G)) '0.5))
       (SETQ N (SUB1 N))))
 ```
 
-The pair `(5 . -1)` is 0.5, so the loop halves the sum. For the square root of 2, starting from 1, the first four improvements are
+Multiplying by 0.5 halves the sum. For the square root of 2, starting from 1, the first four improvements are
 
 ```
 1.5
@@ -1717,7 +1738,7 @@ The pair `(5 . -1)` is 0.5, so the loop halves the sum. For the square root of 2
 1.41421356
 ```
 
-The number of correct digits roughly doubles at every step, and the fourth answer is right to all nine. Section 23.21 has a much faster square root, built into `MATHRAM`.
+The number of correct digits roughly doubles at every step, and the fourth answer is right to all nine. `FSQRT` is much faster, as its method is built into `MATHRAM`.
 
 ### Rounding
 
@@ -1728,7 +1749,7 @@ Nine digits are plenty for most purposes, but they are not endless, and most fra
 (SETQ N 10)
 (LOOP
    (UNTIL (ZEROP N) (FSHOW X))
-   (SETQ X (FADD X '(1 . -1)))
+   (SETQ X (FADD X '0.1))
    (SETQ N (SUB1 N)))
 ```
 
@@ -1736,22 +1757,23 @@ The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and n
 
 ### What happens underneath
 
-All this rests on one function. The link between LISP and `MATHRAM` is the function `OSWORD`, also new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read it. This call asks for the whole number 7 in floating point:
+All this rests on one function. The link between LISP and `MATHRAM` is the function `OSWORD`, also new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read a single byte, and `(BYTES address n)`, another new function, gives a list of several. This call asks for the whole number 7 in floating point:
 
 ```lisp
 (PROGN
    (OSWORD 179 '(14 14 5 255 7 0 0 0 0))
-   (LIST (PEEK 1539) (PEEK 1540) (PEEK 1541)))
+   (BYTES 1539 6))
 ```
 
-The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the first two bytes of the number 7 as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
+The value is `(0 131 96 0 0 0)`. The 0 says that all went well, and the others are the five bytes of the number 7, as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
 
 `REALS` makes such calls in the function `F-CALL`, and `MATHS` has a similar function, `M-CALL`. Both also turn a bad reply into an error message such as `(DIVISION BY ZERO)`. The [guide to MATHS](../src/maths/README.md) describes every operation.
 
 ### Points to remember
 
 - `MATHRAM` must be in sideways RAM that can be written to, and `MATHS` must be loaded before `REALS`.
-- Write 3.14 as `'(314 . -2)`.
+- Write 3.14 as `'3.14`, and put spaces round the dot of a dotted pair.
+- Do not use `PI` or `EXP1` as the names of variables of your own, or their values will be lost.
 - `FSHOW` is for printing, and `FIX` for returning to whole numbers.
 - Convert a constant once with `FLOAT`, and not every time round a loop.
 - Do not test calculated fractions for equality.
@@ -1770,15 +1792,17 @@ The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the
 ; Needs MATHRAM in sideways RAM, and MATHS loaded.
 ;
 ; A floating-point number is a list of 5 bytes.  Every function
-; here also takes an integer, or a pair such as (314 . -2) for 3.14.
+; here also takes an integer, a quoted decimal such as '3.14 or
+; '6.02E23, or a pair such as (314 . -2) for 3.14.
 
 ; X as a list of 5 bytes
 (DEFUN FLOAT (X (M))
    (COND
+      ((M-DECIMAL X) (SETQ X (BYTES 1546 5)))
       ((OR (NUMBERP X) (NUMBERP (CDR X)))
          (SETQ M (MATRIX (LIST (LIST X))))
          (M-CALL 20 M 0 0 0 0 1)
-         (SETQ X (M-BYTES 1546 5))
+         (SETQ X (BYTES 1546 5))
          (MFREE M)))
    X)
 
@@ -1797,8 +1821,8 @@ The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the
       (APPEND (LIST 14 14 OP 255) (APPEND (FLOAT X) (FLOAT Y))))
    (SETQ S (PEEK 1539))
    (COND
-      ((ZEROP S) (M-BYTES 1540 5))
-      (T (ERROR (M-MESSAGE S MATHS-ERRORS)))))
+      ((ZEROP S) (BYTES 1540 5))
+      (T (ERROR (M-MESSAGE S)))))
 
 (DEFUN FADD (X Y) (F-CALL 1 X Y))
 (DEFUN FSUB (X Y) (F-CALL 2 X Y))
@@ -1813,6 +1837,22 @@ The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the
 (DEFUN FIX (X)
    (SETQ X (F-CALL 6 X 0))
    (M-INTEGER (CAR X) (CADR X)))
+
+; Functions, with angles in degrees
+(DEFUN F-FUNC (N X)
+   (M-CALL 37 0 0 0 0 0 N (FLOAT X))
+   (BYTES 1546 5))
+
+(DEFUN FSIN (X) (F-FUNC 0 X))
+(DEFUN FCOS (X) (F-FUNC 1 X))
+(DEFUN FTAN (X) (F-FUNC 2 X))
+(DEFUN FATN (X) (F-FUNC 3 X))
+(DEFUN FSQRT (X) (F-FUNC 4 X))
+(DEFUN FEXP (X) (F-FUNC 5 X))
+(DEFUN FLN (X) (F-FUNC 6 X))
+
+(SETQ PI (FLOAT '3.14159265))
+(SETQ EXP1 (FLOAT '2.71828183))
 
 ; ---- Examples ----
 
@@ -1829,7 +1869,7 @@ The value is `(0 131 96)`. The 0 says that all went well, and 131 and 96 are the
    (SETQ X (FLOAT X))
    (LOOP
       (UNTIL (ZEROP N) G)
-      (SETQ G (FMUL (FADD G (FDIV X G)) '(5 . -1)))
+      (SETQ G (FMUL (FADD G (FDIV X G)) '0.5))
       (SETQ N (SUB1 N))))
 ```
 
@@ -1849,7 +1889,7 @@ A *matrix* is a table of numbers in rows and columns. `MATRIX` makes one from a 
 (SETQ A (MATRIX '((2 1) (1 3))))
 ```
 
-The value is 1, and this is all LISP ever sees of the matrix: a number by which to refer to it. The table itself is in the sideways RAM. `MPRINT` prints it. The rows may also contain fractions, written as pairs like those of section 23.19: `(25 . -2)` is 0.25.
+The value is 1, and this is all LISP ever sees of the matrix: a number by which to refer to it. The table itself is in the sideways RAM. `MPRINT` prints it. The rows may also contain fractions, as in `(MATRIX '((2 1.5) (0.25 3)))`. They need no quotes of their own, as the whole list is quoted already.
 
 ### Solving equations
 
@@ -2031,7 +2071,7 @@ Angles are in degrees, as in `SHAPES`, and not in radians as in BASIC.
 
 ### One number at a time
 
-The functions for a number have names that begin with `I`, for *integer*. The sine of 30 degrees is 0.5, which is not a whole number, so these functions multiply the answer by *m* before rounding it to the nearest whole number. `(ISIN 30)` is 500, or 0.5 × 1000, and `(ISIN 30 200)` is 100. The number *x* may be a fraction, written as a pair: `(ISIN '(305 . -1))` is the sine of 30.5 degrees, 508.
+The functions for a number have names that begin with `I`, for *integer*. The sine of 30 degrees is 0.5, which is not a whole number, so these functions multiply the answer by *m* before rounding it to the nearest whole number. `(ISIN 30)` is 500, or 0.5 × 1000, and `(ISIN 30 200)` is 100. The number *x* may be a fraction: `(ISIN '30.5)` is the sine of 30.5 degrees, 508.
 
 Often there is a natural choice for *m*. A point 400 units from the origin, at an angle of 37 degrees, is
 
@@ -2039,18 +2079,18 @@ Often there is a natural choice for *m*. A point 400 units from the origin, at a
 (LIST (ICOS 37 400) (ISIN 37 400))
 ```
 
-which gives `(319 241)`: compare this with the work that `SHAPES` had to do in section 23.16. In the same way, if the top of a tree is seen at an angle of 38 degrees from 25 metres away, its height above the eye is `(ITAN 38 25)`, or 20 metres. Giving the distance in centimetres, `(ITAN 38 2500)`, gives the more precise 1953. In the other direction, a road that climbs 12 metres in every 100 has a slope of 0.12, and `(IATN '(12 . -2) 10)` gives 68, for an angle of 6.8 degrees. The file `TRIG` has this as a function:
+which gives `(319 241)`: compare this with the work that `SHAPES` had to do in section 23.16. In the same way, if the top of a tree is seen at an angle of 38 degrees from 25 metres away, its height above the eye is `(ITAN 38 25)`, or 20 metres. Giving the distance in centimetres, `(ITAN 38 2500)`, gives the more precise 1953. In the other direction, a road that climbs 12 metres in every 100 has a slope of 0.12, and `(IATN '0.12 10)` gives 68, for an angle of 6.8 degrees. The file `TRIG` has this as a function:
 
 ```lisp
 (DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
 ```
 
-So `(SLOPE 12)` is 68.
+The `CONS` makes a pair with a power of ten, as in section 23.19, to divide `UP` by 100. So `(SLOPE 12)` is 68.
 
 Since both numbers in a division can be scaled alike, their scales cancel. At 5% interest, money doubles in
 
 ```lisp
-(QUOTIENT (ILN 2 10000) (ILN '(105 . -2) 10000))
+(QUOTIENT (ILN 2 10000) (ILN '1.05 10000))
 ```
 
 or 14 years. The result of each function must still fit in LISP's whole numbers: `(IEXP 11)` gives the error `(TOO LARGE FOR AN INTEGER)`. A square root of a negative number, or a logarithm of 0 or less, gives `(NO ROOT OR LOGARITHM)`.
@@ -2085,7 +2125,7 @@ The matrix functions are the ones to use when the steps in between are too large
       (MREF (MEXP (MSCALE (MLN (MATRIX (LIST (LIST X)))) Y)) 1 1)))
 ```
 
-`(POWER 2 10)` is 1024, `(POWER 2 '(5 . -1))` is 1.41421356, the square root of 2, and `(POWER '(105 . -2) 10)` shows that ten years at 5% multiply a sum of money by 1.62889462.
+`(POWER 2 10)` is 1024, `(POWER 2 '0.5)` is 1.41421356, the square root of 2, and `(POWER '1.05 10)` shows that ten years at 5% multiply a sum of money by 1.62889462.
 
 ### Speed
 
@@ -2094,7 +2134,7 @@ The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN
 ### Points to remember
 
 - Angles are in degrees.
-- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices.
+- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices. For one number to nine digits, `REALS` has a third set, whose names begin with `F` (section 23.19).
 - The scale can be any whole number, such as the length of a line.
 - `ISIN`, `ICOS`, `ITAN` and `ILN` multiply by 1000 if no scale is given; the others by 1.
 
@@ -2185,7 +2225,7 @@ draws 60 pictures. The first list has the angles to start from, and the second w
 The pyramid is a wire model, in which the lines at the back show through. To leave them out, `MATHRAM` must know about the *faces* of the shape. Each row of the matrix of faces is the direction in which a face points. For the pyramid they are the bottom, back, right, front and left:
 
 ```lisp
-(SETQ F (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
+(SETQ FS (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
 ```
 
 The bottom points straight down. The others point outwards and a little up, since the sides of a pyramid lean inwards. The path is then written differently, with a row for each edge: the two points that it joins, and the numbers of the two faces that meet there.
@@ -2196,7 +2236,7 @@ The bottom points straight down. The others point outwards and a little up, sinc
 ```
 
 ```lisp
-(MDRAW P (ROTATION 0 30 20) E2 640 512 0 F)
+(MDRAW P (ROTATION 0 30 20) E2 640 512 0 FS)
 ```
 
 now draws a solid pyramid in the middle of the screen, at (640, 512). When both faces of an edge point away from the viewer, the edge cannot be seen and is not drawn. This simple rule is right for any solid without hollows. It also saves time: an edge that is left out need not be drawn, and drawing is the slowest part.
@@ -2213,7 +2253,7 @@ The file `DODECA` puts all this together with `RANDOM`. A *dodecahedron* is a so
 (FAST-DODECA 60)
 ```
 
-The 60 pictures take about 25 seconds on a Model B. The file makes three matrices when it is loaded: `DODECA`, `DODECA-FACES` and `DODECA-EDGES`. The part of the program that makes it tumble is short:
+The 60 pictures take about 24 seconds on a Model B. The file makes three matrices when it is loaded: `DODECA`, `DODECA-FACES` and `DODECA-EDGES`. The part of the program that makes it tumble is short:
 
 ```lisp
 (DEFUN TWIST () (DIFFERENCE (RANDOM 17) 8))
@@ -2243,7 +2283,7 @@ The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a
 
 ### Points to remember
 
-- Load the files in MODE 7. A Model B has only about 1,300 bytes left in MODE 4 with `DODECA` loaded, so do not load `MFUNCS` or the examples of the earlier sections as well.
+- Load the files in MODE 7. A Model B has only about 1,800 bytes left in MODE 4 with `DODECA` loaded, so do not load `MFUNCS` or the examples of the earlier sections as well.
 - `(MFREE)` also frees the dodecahedron. Load `DODECA` again to get it back.
 - Points and faces are counted from 1.
 - The rule for hidden lines is only right for solids without hollows. A star, for example, would show lines that should be hidden.

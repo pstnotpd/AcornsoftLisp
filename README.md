@@ -5,11 +5,11 @@ Files related to Acornsoft Lisp
 - [src](src): the source of the ROM, version 6.00.
   - [src/maths](src/maths): `MATHS`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
 - [doc](doc): guides to LISP 6.00.
-  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD` and `RANDOM`, new in 6.00.
+  - [doc/LISP510.md](doc/LISP510.md) describes the language additions in version 5.10 (comments, read macros for quasiquote, and macros) and `OSWORD`, `OSBYTE`, `BYTES`, `RANDOM` and decimals such as `3.14`, new in 6.00.
   - [doc/OBLIST.md](doc/OBLIST.md) is a reference for every built-in name.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) adds ten sections to chapter 23 of the book: macros, FILTER, LET, SHAPES, CUBE, `RANDOM`, and four on `MATHRAM` (floating point, matrices, sines and logarithms, and turning shapes).
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
-    - the LISP sources of the book's example programs, with the rest of the book's disc (`!INDEX`). `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
+    - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
     - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
     - `BENCH`, the speed tests behind [Speed improvements in 5.10](#speed-improvements-in-510);
     - `R.LISP600`, the generated LISP 6.00 ROM image;
@@ -71,7 +71,7 @@ Then try:
 | `SORT` | 23.3 | `(SORT '(JAGUAR ELEPHANT LEOPARD ALLIGATOR WOLF BEAR))` |
 | `BIG` | 23.4 | `(BIG-POWER-OF-2 100)` |
 | `PRETTY` | 23.5 | `(SUPERPRINT SUPERPRIN)` |
-| `EDIT` | 23.8 | `EDIT` is already built into LISP 5.10, so this file isn't needed |
+| `EDIT` | 23.8 | `(DEFUN FOO (X) (CAR X))`, then `(EDIT FOO)`; press B until the prompt returns. LISP 6.00 needs this file for `EDIT`, which was built in before |
 | `ANIMALS` | 23.6 | `(ANIMAL)`, then answer the questions; ESCAPE stops it |
 | `ROUTE` | 23.7 | `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` |
 | `GRAPH` | 23.9 | `(MODE 4)`, then `(GSUPER)` |
@@ -85,10 +85,12 @@ Then try:
 | `SHAPES` | addendum 23.16 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
-| `REALS` | addendum 23.19 | with `MATHRAM` and `MATHS`: `(FSHOW (FDIV 1 3))`, `(FSHOW (ROOT 2))` |
+| `REALS` | addendum 23.19 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
 | `LINEFIT` | addendum 23.20 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
 | `TRIG` | addendum 23.21 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
 | `DODECA` | addendum 23.22 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
+
+The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 5.10 or later, and take no memory once a program is loaded.
 
 `*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
 

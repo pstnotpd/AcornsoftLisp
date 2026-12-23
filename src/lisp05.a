@@ -172,6 +172,14 @@ NORMAL
     ldy #7                                         ; Up to , and ~
     jsr TERMQ
     bne NORMAL
+    cmp #'.'                                       ; A . straight after a
+    bne ATMEND                                     ; digit is part of the
+    ldy OSWBUF,x                                   ; atom, as in 3.14
+    cpy #'9'+1
+    bcs ATMEND
+    cpy #'0'
+    bcs NORMAL
+ATMEND
     jsr PUTBCK
 
     ; ******************************

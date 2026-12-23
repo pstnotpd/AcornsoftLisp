@@ -312,6 +312,7 @@ opsize
     ; p1 = the data in the block
 range
     jsr args
+range1
     ldx ha
     jsr chk
     lda vr
@@ -344,15 +345,7 @@ range
     lda mhi+1,x
     sbc th
     bcc rout
-at10
-    clc
-    lda blk
-    adc #10
-    sta p1
-    lda blk+1
-    adc #0
-    sta p1+1
-    rts
+    jmp at10
 rout
     jmp outside
 
@@ -437,10 +430,8 @@ scale10
     sbc t3
     sta pw
     jsr pow10
-    jsr numx
     jsr mul
-    jsr btoa
-    jmp scale10
+    jmp snext
 sneg
     eor #$FF
     clc
@@ -454,20 +445,20 @@ sneg
     adc t3
     sta pw
     jsr pow10
-    jsr numx
     jsr div
+snext
     jsr btoa
     jmp scale10
 srts
     rts
 
-pow10                           ; Y = 10 to the power X
+pow10                           ; Y = 10 to the power X, and X = num
     stx t3
     lda #<one
     ldx #>one
     jsr sety
 -   lda t3
-    beq srts
+    beq numx
     dec t3
     lda #<ten
     ldx #>ten
@@ -475,21 +466,22 @@ pow10                           ; Y = 10 to the power X
     jsr mul
     jsr btoa
     lda #<tmp
-    sta dp
-    lda #>tmp
-    sta dp+1
-    jsr packa
+    ldx #>tmp
+    jsr packax
     lda #<tmp
     ldx #>tmp
     jsr sety
     jmp -
 
+packax                          ; store A, rounded, at A (low), X (high)
+    sta dp
+    stx dp+1
+    jmp packa
+
 atox                            ; round A to num, and X = num
     lda #<num
-    sta dp
-    lda #>num
-    sta dp+1
-    jsr packa
+    ldx #>num
+    jsr packax
 numx
     lda #<num
     ldx #>num
@@ -517,13 +509,11 @@ optext
     jsr getx
     lda xe
     bne +
-    lda #'0'
-    jsr out
+    jsr out0
     jmp tend
 +   lda xs
     bpl +
-    lda #'-'
-    jsr out
+    jsr outneg
 +   lda #0
     sta xs
     jsr xtoa
@@ -650,8 +640,7 @@ tdigits                         ; 9 digits, last first, dividing by 10
     bcs tend2
     cpx dk
     bne +
-    lda #'.'
-    jsr out
+    jsr outdot
 +   inx
     bne -
 tend2
@@ -659,14 +648,11 @@ tend2
 tsmall
     cmp #$FB                    ; -5
     bcc tsci
-    lda #'0'
-    jsr out
-    lda #'.'
-    jsr out
+    jsr out0
+    jsr outdot
 -   inc dk
     beq +
-    lda #'0'
-    jsr out
+    jsr out0
     jmp -
 +   ldx #0
 -   lda dig,x
@@ -683,16 +669,14 @@ tsci                            ; 1.234E20
     bcs +
     cpx #0
     bne ++
-    lda #'.'
-    jsr out
+    jsr outdot
 ++  inx
     bne -
 +   lda #'E'
     jsr out
     lda dk
     bpl +
-    lda #'-'
-    jsr out
+    jsr outneg
     lda dk
     eor #$FF
     clc
@@ -719,6 +703,14 @@ tend
     sta (blk),y
     jmp done
 
+outdot
+    lda #'.'
+    !byte $2C                   ; BIT: skip the next instruction
+outneg
+    lda #'-'
+    !byte $2C
+out0
+    lda #'0'
 out                             ; A to the block.  Keeps X
     ldy pos
     sta (blk),y
@@ -1044,10 +1036,8 @@ opdet
     jsr mul
     jsr btoa
     lda #<val
-    sta dp
-    lda #>val
-    sta dp+1
-    jsr packa
+    ldx #>val
+    jsr packax
     inc er
     lda er
     cmp n

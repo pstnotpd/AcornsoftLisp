@@ -7,7 +7,7 @@ LISP 5.10 is Acornsoft LISP 4.08 with the shadow screen mode fix from 5.01. It a
 
 This guide explains how to use them. [Changes](../src/Changes) describes how they are implemented.
 
-LISP 6.00 is 5.10 with two new functions, [`OSWORD`](#osword) and [`RANDOM`](#random).
+LISP 6.00 is 5.10 with four new functions, [`OSWORD`](#osword), [`OSBYTE`](#osbyte), [`BYTES`](#osword) and [`RANDOM`](#random). The editor, `EDIT`, is now in a [file](#edit) on the disc. 6.00 also reads [decimals](#decimals) such as `3.14` as one item.
 
 `*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. In 5.10 they are `LISP 5.10`, `LISP 05` (the same as 5.00 and 5.01) and 5.
 
@@ -135,21 +135,35 @@ Step 3 comes before step 4, so the expansion **cannot see the macro's own parame
 
 ## OSWORD
 
-New in 6.00: `(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK`. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
+New in 6.00: `(OSWORD n list)` makes an operating system OSWORD call: it stores the numbers in the list as bytes in a buffer at 1536, calls OSWORD `n`, and leaves the reply there for `PEEK` or `BYTES`. `(BYTES addr n)`, also new, gives `n` bytes of memory as a list, so `(PROGN (OSWORD 1 '(0 0 0 0 0)) (BYTES 1536 5))` is the system clock. See [OBLIST.md](OBLIST.md#memory-images-and-the-machine) for details and examples.
+
+## OSBYTE
+
+New in 6.00: `(OSBYTE a x y)` makes an operating system OSBYTE call and returns the registers afterwards, as the list (A X Y flags). `x` and `y` are 0 if left out. For example, `(CADDR (OSBYTE 135))` is the current screen mode.
+
+## Decimals
+
+New in 6.00: a dot straight after a digit is part of the atom, so `3.14`, `-0.5` and `6.02E-23` are each read as one identifier. LISP itself can't calculate with them, but the functions in `MATHS`, `MFUNCS` and `REALS` can, with the help of `MATHRAM`: see section 23.19 of the [addendum](ADDENDUM.md). Quote them outside a quoted list: `(FMUL '3.14 2)`.
+
+This changes how `(1.2)` is read: it was the dotted pair `(1 . 2)`, and is now a list with one item. Put spaces round the dot of a pair whose first half ends in a digit. LISP always prints pairs with the spaces, so files saved by LISP aren't affected.
 
 ## RANDOM
 
 New in 6.00: `(RANDOM n)` gives a random number from 0 to `n` − 1, for `n` up to 32767. For a throw of a die, use `(ADD1 (RANDOM 6))`. The system clock is mixed in each time, so the numbers differ from run to run, and there is no way to repeat a series. Section 23.18 of the [addendum](ADDENDUM.md) has examples.
 
+## EDIT
+
+In 6.00 the structure editor isn't built in any more. `(* 'EXEC! EDIT)` loads `EDIT` and `SED` from the disc; they are the same as before, and are described in section 23.8 of the book. This leaves about 750 bytes more free for programs that don't need the editor. `SPRINT` is still built in.
+
 ## Memory
 
-The new definitions make the image in the ROM 763 bytes longer, which means 720 bytes less free heap after `(RECLAIM)`:
+The definitions that 5.10 added took about 720 bytes of the heap. In 6.00, moving the editor to a file has given most of that back. After `(RECLAIM)` there are:
 
 | Machine | Free bytes (6.00) |
 |---|---|
-| Model B, MODE 7 | 20,242 |
-| Master, MODE 7 | 23,058 |
-| Second processor | 47,634 |
+| Model B, MODE 7 | 20,755 |
+| Master, MODE 7 | 23,571 |
+| Second processor | 48,147 |
 
 On a Master, shadow modes 128–135 give a lot more heap than the ordinary modes (see [Changes](../src/Changes)).
 

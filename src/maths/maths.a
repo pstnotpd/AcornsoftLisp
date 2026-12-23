@@ -31,7 +31,7 @@ NOMAT  = 7                      ; no matrix with that number
 BADSIZE = 8                     ; sizes don't match, or C is A or B
 NOROOM = 9                      ; no room for the matrix
 OUTSIDE = 10                    ; elements outside the matrix
-                                ; 11: see func.a
+                                ; 11: see func.a, 12: text.a
 
     ; ---- Zero page, saved on entry and put back on exit ----
 ZP     = $30
@@ -87,7 +87,7 @@ ZPLEN  = 50
     !byte 1
 title
     !text "MATHS", 0
-    !text "0.05"
+    !text "0.06"
 copyr
     !text 0, "(C)2026", 0
 
@@ -151,7 +151,7 @@ help
     lda #9
     rts
 helptx
-    !text 13, "MATHS 0.05", 0
+    !text 13, "MATHS 0.06", 0
 ramtx
     !text " needs sideways RAM", 0
 
@@ -223,13 +223,13 @@ optab
     !word opdim-1, opfree-1, opsize-1, opput-1, opget-1, opputi-1
     !word optext-1, opmmul-1, opmadd-1, opmsub-1, opscale-1, optrans-1
     !word opsolve-1, opdet-1, oprot-1, opdraw-1, oppoly-1, opspin-1
-    !word opfunc-1, opfunci-1
+    !word opfunc-1, opfunci-1, opnum-1, opfuncf-1
 optabe
 
     ; Op 0: version, free workspace in bytes, and number of matrices, at 4 to 8
 opid
     ldy #4
-    lda #5
+    lda #6
     sta (blk),y
     iny
     lda #0
@@ -277,13 +277,13 @@ addy                            ; A = A + Y
 opmul
     jsr getxy
     jsr mul
+mdres
     jsr btoa
     jmp result
 opdiv
     jsr getxy
     jsr div
-    jsr btoa
-    jmp result
+    jmp mdres
 
     ; Op 5: the integer at 4 to floating point at 4
 opflt
@@ -307,8 +307,9 @@ opint
     jsr at4
     jsr getx
     jsr xtoa
-    jsr fix
     ldy #4
+fixout                          ; nearest integer to A, at Y in the block
+    jsr fix
     txa
     sta (blk),y
     iny
@@ -316,10 +317,14 @@ opint
     sta (blk),y
     jmp done
 
+at10                            ; p1 = block+10
+    lda #10
+    bne atn                     ; always
 at4                             ; p1 = block+4
+    lda #4
+atn
     clc
-    lda blk
-    adc #4
+    adc blk
     sta p1
     lda blk+1
     adc #0
@@ -582,12 +587,10 @@ div
     lda #DIVZ
     jmp fail
 +   lda xe
-    beq dzero2
+    beq mtiny
     ldx #40
     clc
     jmp dloop
-dzero2
-    jmp mzero
 dloop
     bcs dsub
     lda x3
@@ -934,8 +937,10 @@ dotmore                         ; the same, adding to what is in A
     !src "matrix.a"
     !src "shape.a"
     !src "func.a"
+    !src "text.a"
 
 codeend
+dig     !fill 9                  ; here to fill the page
 
     ; ******************************
     ; Tables of squares: sq1(n) = n*n/4 for n = 0 to 510, and
@@ -993,11 +998,11 @@ best    !fill 5
 num     !fill 5
 tmp     !fill 5
 val     !fill 5
-dig     !fill 9
 last    !byte 0
 pos     !byte 0
 dk      !byte 0
 pw      !byte 0
+nd      !byte 0
 src     !word 0
 dst     !word 0
 dest    !word 0

@@ -12,11 +12,6 @@
       (while (setq left (charcount (car x) (sub1 left))))
       (setq x (cdr x))))))
 
-(defun edit l
-  (sprint (eval (car l)))
-  (printc)
-  (set (car l) (sed (eval (car l)))))
-
 (defun sprint (x (n . 0))
   (cond
     ((or (atom x) (charcount x (difference linewidth n))) (princ x))
@@ -30,20 +25,6 @@
       (xtab n)
       (sprint (car x) n)))))
 
-(defun sed (a (q))
-  (loop
-   (setq q (princ (getchar)))
-   (until (eq q (quote b)) a)
-   (setq a (cond
-	     ((eq q (quote r)) (printc) (read))
-	     ((eq q cr) (sprint a) (printc) a)
-	     ((eq q (quote c)) (printc) (cons (read) a))
-	     ((atom a) (princ (quote *)) a)
-	     ((eq q (quote d)) (cons (car a) (sed (cdr a))))
-	     ((eq q (quote a)) (cons (sed (car a)) (cdr a)))
-	     ((eq q (quote x)) (cdr a))
-	     (t (princ '?) a)))))
-
 (defun xtab (s)
   (printc)
   (loop
@@ -53,6 +34,16 @@
 (defun append (a b)
   (cond ((atom a) b)
         ((cons (car a) (append (cdr a) b)))))
+
+; n bytes of memory from address i, such as the reply to OSWORD
+(defun bytes (i n)
+  (cond
+    ((zerop n) nil)
+    ((cons (peek i) (bytes (add1 i) (sub1 n))))))
+
+; OSBYTE a with x and y: the list (a x y flags) that it returns.
+; -12 is its address, $fff4
+(defun osbyte (a (x . 0) (y . 0)) (usr -12 a x y 0))
 
 ; ~x reads as (quasiquote x): qq_ turns the template into code
 ; that builds it, which is then evaluated where ~ was used

@@ -1,0 +1,196 @@
+    ; Numbers from text, such as -3.14 or 6.02E23, for MATHS
+
+BADNUM  = 12                    ; the text isn't a number
+MAXTEXT = 28                    ; longest text: keeps pw within a byte
+
+    ; ---- Op 36: the vn characters at 10 to a number at 10, which is also
+    ; stored in element vr, vc of A if A is not 0 ----
+nbad0
+    jmp nbad
+opnum
+    jsr args
+    lda vn
+    beq nbad0
+    cmp #MAXTEXT+1
+    bcs nbad0
+    adc #10                     ; carry is clear
+    sta last                    ; where the text ends
+    lda #10
+    sta pos
+    ldx #6                      ; A = 0: digits are collected in a4 to a0
+    lda #0
+-   sta ae,x
+    dex
+    bpl -
+    sta pw
+    sta t1                      ; digits so far
+    sta t2                      ; not 0 after the point
+    jsr nsign
+    sta as
+nloop
+    jsr nchar
+    bcc +
+    jmp nend
++   cmp #'.'
+    beq npoint
+    cmp #'E'
+    beq nexp
+    jsr ndigit
+    inc t1
+    ldx a4                      ; room for another digit?
+    cpx #25
+    bcs nfull
+    jsr ntimes
+    lda t2
+    beq nloop
+    dec pw
+    jmp nloop
+nfull
+    lda t2                      ; leave it out
+    bne nloop
+    inc pw
+    jmp nloop
+npoint
+    lda t2
+    bne nbad
+    inc t2
+    bne nloop                   ; always
+nbad
+    lda #BADNUM
+    jmp fail
+
+nexp
+    jsr nsign
+    sta neg
+    lda pos
+    cmp last
+    bcs nbad                    ; no digits after the E
+    lda #0
+    sta t3
+-   jsr nchar
+    bcs +
+    jsr ndigit
+    ldx t3
+    cpx #10
+    ldx #99                     ; 99 stands for anything larger
+    bcs ++
+    sta nd                      ; the digit
+    lda t3
+    asl
+    asl
+    adc t3
+    asl
+    adc nd
+    tax
+++  stx t3
+    jmp -
++   lda t3
+    bit neg
+    bpl +
+    eor #$FF
+    clc
+    adc #1
++   clc
+    adc pw
+    sta pw
+nend
+    lda t1
+    beq nbad
+    lda #128+40
+    sta ae
+    jsr norm
+    jsr scale10
+    jsr to10
+    lda ha
+    beq +
+    lda #1
+    sta vn
+    jsr range1
+    jsr copy5
++   jmp done
+
+    ; A = the next character, or carry set at the end
+nchar
+    ldy pos
+    cpy last
+    bcs +
+    lda (blk),y
+    inc pos
++   rts
+
+    ; Skip a sign: A = $80 for a minus, or else 0
+nsign
+    jsr nchar
+    bcs ++
+    cmp #'-'
+    beq +
+    cmp #'+'
+    beq ++
+    dec pos
+++  lda #0
+    rts
++   lda #$80
+    rts
+
+    ; A = the value of digit A
+ndigit
+    sec
+    sbc #'0'
+    bcc +
+    cmp #10
+    bcs +
+    rts
++   jmp nbad
+
+    ; a4 to a0 = 10 * a4 to a0 + A
+ntimes
+    pha
+    jsr ndouble
+    ldx #4
+-   lda a4,x
+    sta b4,x
+    dex
+    bpl -
+    jsr ndouble
+    jsr ndouble
+    pla
+    clc
+    adc b0                      ; at most 254+9: carry goes on below
+    sta b0
+    bcc +
+    ldx #3
+-   inc b4,x
+    bne +
+    dex
+    bpl -
++   clc
+    ldx #4
+-   lda a4,x
+    adc b4,x
+    sta a4,x
+    dex
+    bpl -
+    rts
+ndouble
+    asl a0
+    rol a1
+    rol a2
+    rol a3
+    rol a4
+    rts
+
+    ; ---- Op 37: function number vn of the number at 10 ----
+opfuncf
+    jsr args
+    jsr chkfunc
+    jsr at10
+    jsr getx
+    jsr func
+    jsr to10
+    jmp done
+
+to10                            ; store the accumulator at 10
+    jsr at10
+    lda p1
+    ldx p1+1
+    jmp packax

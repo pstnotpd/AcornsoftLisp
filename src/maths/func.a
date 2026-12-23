@@ -34,14 +34,20 @@ opfunc
     jmp donec
 
     ; ---- Op 35: function number vn of the integer at 10, with a power of
-    ; ten at 12, times the integer at 13: nearest integer at 10 ----
+    ; ten at 12, times the integer at 13: nearest integer at 10.  If A is
+    ; not 0, it is the function of the 5-byte number at 15 instead ----
 opfunci
     jsr args
     jsr chkfunc
     jsr at10
-    jsr getint
+    lda ha
+    beq +
+    jsr p15
+    jsr getx
+    jmp ++
++   jsr getint
     jsr atox
-    jsr func
+++  jsr func
     ldx #rt-fr
     jsr str
     ldy #13
@@ -55,14 +61,8 @@ opfunci
     ldx #rt-fr
     ldy #rs-fr
     jsr mulr
-    jsr fix
-    txa
     ldy #10
-    sta (blk),y
-    iny
-    lda a4
-    sta (blk),y
-    jmp done
+    jmp fixout
 
 chkfunc
     lda vn

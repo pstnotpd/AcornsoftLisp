@@ -183,3 +183,23 @@ New function: (RANDOM n)
  vectors instead of going to the end of the pages.  It takes 18 bytes
  of image.  Two needless Ts in init.lsp are gone, which gives 10 back,
  so 4 bytes of image are left, and still 26 of code.
+
+Decimals such as 3.14
+ A . straight after a digit no longer ends an atom (NORMAL in
+ lisp05.a), so 3.14 and 6.02E23 are read as identifiers, which MATHRAM
+ can turn into numbers.  (1.2) was read as (1 . 2) before; a dotted
+ pair needs a space before its dot if a digit comes there.  This takes
+ 15 bytes of code, which leaves 11.
+
+EDIT and SED moved out of the image
+ They are in the book's file EDIT on the disc, which is the same code.
+ This frees about 750 bytes of the image and the heap.  SPRINT, XTAB and CHARCOUNT are still in the image.
+
+New function: (BYTES addr n)
+ The n bytes of memory from addr on, as a list.  It is in init.lsp,
+ and is meant for the reply to OSWORD.
+
+New function: (OSBYTE a x y)
+ Calls OSBYTE through USR and returns the list (A X Y flags).  x and y
+ are 0 if left out.  It is in init.lsp.  The image is now 4046 bytes,
+ which leaves 562.

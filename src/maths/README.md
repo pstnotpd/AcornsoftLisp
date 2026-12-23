@@ -2,7 +2,7 @@
 
 `MATHS` adds floating-point arithmetic, functions such as sines and logarithms, matrix calculations and fast drawing of turned shapes to the BBC Micro as OSWORD &B3 (179), for LISP 6.00's `OSWORD` or any other language. The LISP file `MATHS` has functions that make it easy to use from LISP.
 
-**It is not a ROM image.** It must run from sideways RAM, because it keeps its workspace and matrices in its own 16K bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD and `*HELP` shows `MATHS 0.05 needs sideways RAM`.
+**It is not a ROM image.** It must run from sideways RAM, because it keeps its workspace and matrices in its own 16K bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD and `*HELP` shows `MATHS 0.06 needs sideways RAM`.
 
 ## Using it from LISP
 
@@ -28,7 +28,7 @@ To solve 2x + y = 3 and x + 3y = 5:
 (MPRINT (SOLVE A B))
 ```
 
-This prints 0.8 and 1.4. The value of `MATRIX` and of each calculation is the matrix's number. An element is an integer, or a pair with a power of ten: `(314 . -2)` is 3.14. Rows and columns are counted from 1.
+This prints 0.8 and 1.4. The value of `MATRIX` and of each calculation is the matrix's number. An element is an integer or a decimal, such as `3.14` or `6.02E23`: `(MATRIX '((2 1.5) (0.25 3)))`. A pair with a power of ten also works: `(314 . -2)` is 3.14. On its own, a decimal needs a quote: `(MSET A 1 2 '1.5)`. Rows and columns are counted from 1.
 
 | Call | What it does |
 |---|---|
@@ -40,7 +40,7 @@ This prints 0.8 and 1.4. The value of `MATRIX` and of each calculation is the ma
 | `(SOLVE a b)` | The matrix X for which `a` × X = `b` |
 | `(INVERSE a)` | The inverse of `a` |
 | `(DET a)` | The determinant of `a` |
-| `(MREF a r c)` | An element: a number if it is an integer LISP can hold, or else an identifier such as `3.14`, for printing |
+| `(MREF a r c)` | An element: a number if it is an integer LISP can hold, or else an identifier such as `3.14` |
 | `(MSET a r c x)` | Changes an element to `x` |
 | `(MPRINT a w)` | Prints `a` in columns `w` characters wide, or 10 without `w` |
 | `(MSIZE a)`, `(MCOUNT)` | List of `a`'s rows and columns; how many matrices there are |
@@ -55,7 +55,7 @@ LISP's garbage collector doesn't know about matrices, and there can be 16 at mos
 (WITH-MATRICES (DET (MMUL A A)))
 ```
 
-The functions in `MATHS` take 6,322 bytes of LISP's heap, which leaves 13,841 bytes free on a Model B in MODE 7. The matrices themselves take none.
+The functions in `MATHS` take 6,362 bytes of LISP's heap, which leaves 14,359 bytes free on a Model B in MODE 7. The matrices themselves take none.
 
 A mistake gives error 15, with a message such as `(MATRIX IS SINGULAR)`.
 
@@ -63,7 +63,7 @@ Small rounding errors can show: `(MMUL A (INVERSE A))` prints 5.82076609E-11 whe
 
 ### Sines, logarithms and so on
 
-The file `MFUNCS` has seven functions, each in two forms. Load it after `MATHS`, with `(* 'EXEC! MFUNCS)`; it takes another 1,393 bytes.
+The file `MFUNCS` has seven functions, each in two forms. Load it after `MATHS`, with `(* 'EXEC! MFUNCS)`; it takes another 1,565 bytes.
 
 | For a matrix | For a number | Function |
 |---|---|---|
@@ -78,10 +78,10 @@ The file `MFUNCS` has seven functions, each in two forms. Load it after `MATHS`,
 All angles are in degrees, and must be less than 32,768.
 
 - **For a matrix:** the result is a matrix with the function of every element, to about 9 digits. Like the calculations above, these can store it in an existing matrix, which can be `a` itself: `(MSIN A A)`.
-- **For a number:** the result is `m` times the function, as the nearest integer, so that LISP can calculate with it. Without `m`, it is 1000 for `ISIN`, `ICOS`, `ITAN` and `ILN`, and 1 for the others. `(ISIN 30)` gives 500, `(ISQRT 2 10000)` gives 14142 and `(IATN '(5 . -1) 100)` gives 2657, for 26.57 degrees.
+- **For a number:** the result is `m` times the function, as the nearest integer, so that LISP can calculate with it. Without `m`, it is 1000 for `ISIN`, `ICOS`, `ITAN` and `ILN`, and 1 for the others. `(ISIN 30)` gives 500, `(ISQRT 2 10000)` gives 14142 and `(IATN '0.5 100)` gives 2657, for 26.57 degrees.
 
 ```lisp
-(MPRINT (MSQRT (MATRIX '((2 3) (4 (25 . -1))))) 12)
+(MPRINT (MSQRT (MATRIX '((2 3) (4 2.5)))) 12)
 ```
 
 prints:
@@ -92,6 +92,23 @@ prints:
 ```
 
 A call of `ISIN` takes about 0.05 s on a Model B, nearly all of it in LISP. The matrix form is much quicker for many numbers.
+
+### Floating-point numbers
+
+The file `REALS` calculates with single numbers to about 9 digits. Load it after `MATHS`, with `(* 'EXEC! REALS)`; it takes another 2,344 bytes.
+
+| Call | What it does |
+|---|---|
+| `(FADD x y)`, `(FSUB x y)`, `(FMUL x y)`, `(FDIV x y)` | x +, −, ×, ÷ y |
+| `(FSIN x)`, `(FCOS x)`, `(FTAN x)`, `(FATN x)` | Sine and so on, in degrees |
+| `(FSQRT x)`, `(FEXP x)`, `(FLN x)` | Square root, e to the power x, natural logarithm |
+| `(FLESS x y)` | `T` if x is less than y |
+| `(FSHOW x)` | x for printing, like `MREF` |
+| `(FIX x)` | The nearest integer |
+| `(FLOAT x)` | x as a list of 5 bytes, which is what the calculations return. Use it for a number that is needed many times: `(SETQ RATE (FLOAT '1.05))` |
+| `PI`, `EXP1` | 3.14159265 and 2.71828183 |
+
+The arguments can be integers, quoted decimals, pairs or lists of 5 bytes: `(FSHOW (FMUL '123.4567 '2.5))` gives 308.64175. Don't use `PI` or `EXP1` as variables of your own.
 
 ### Turning shapes
 
@@ -135,11 +152,11 @@ The same without its hidden lines. The faces are the bottom, back, right, front 
 ```lisp
 (SETQ E (MATRIX '((1 2 1 2) (2 3 1 3) (3 4 1 4) (4 1 1 5)
    (1 5 2 5) (5 2 2 3) (3 5 3 4) (5 4 4 5))))
-(SETQ F (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
-(MDRAW P (ROTATION 0 30 20) E 640 512 0 F)
+(SETQ FS (MATRIX '((0 -1 0) (0 1 -2) (2 1 0) (0 1 2) (-2 1 0))))
+(MDRAW P (ROTATION 0 30 20) E 640 512 0 FS)
 ```
 
-The file `DODECA` has a regular dodecahedron, a solid with 12 five-sided faces, that tumbles at random without its hidden lines. Load it after `MSHAPES` in MODE 7, choose the graphics mode, and type `(FAST-DODECA 60)`. The 60 pictures take about 25 seconds on a Model B, and 22 with a second processor or on a Master. It makes its matrices when it is loaded; `(MFREE)` frees them. On a Model B in MODE 4 it leaves about 1,300 bytes free, so don't load `MFUNCS` as well.
+The file `DODECA` has a regular dodecahedron, a solid with 12 five-sided faces, that tumbles at random without its hidden lines. Load it after `MSHAPES` in MODE 7, choose the graphics mode, and type `(FAST-DODECA 60)`. The 60 pictures take about 24 seconds on a Model B, and 22 with a second processor or on a Master. It makes its matrices when it is loaded; `(MFREE)` frees them. On a Model B in MODE 4 it leaves about 1,800 bytes free, so don't load `MFUNCS` as well.
 
 Times on a Model B in jsbeeb, in MODE 4, including making the matrices and collecting garbage:
 
@@ -154,7 +171,7 @@ Of the cube's 0.21 s a picture, about 0.16 s is the operating system drawing lin
 
 ## Assembling it
 
-`acme -o MATHRAM maths.a` here makes the program; `maths.a` includes `matrix.a`, `shape.a` and `func.a`. The rest of this guide describes the OSWORD calls, for use from other languages.
+`acme -o MATHRAM maths.a` here makes the program; `maths.a` includes `matrix.a`, `shape.a`, `func.a` and `text.a`. The rest of this guide describes the OSWORD calls, for use from other languages.
 
 ## Numbers
 
@@ -172,7 +189,7 @@ Numbers are in BBC BASIC's 5-byte format, with about 9 digits: the exponent plus
 
 | Operation | Result |
 |---|---|
-| 0 | bytes 4, 5: version (5); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
+| 0 | bytes 4, 5: version (6); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
 | 1, 2, 3, 4 | first number +, −, ×, ÷ second number |
 | 5 | the 16-bit integer in bytes 4, 5 as a floating-point number |
 | 6 | the floating-point number as the nearest 16-bit integer, in bytes 4, 5 |
@@ -181,10 +198,10 @@ From LISP, 7 ÷ 2:
 
 ```lisp
 (PROGN (OSWORD 179 '(14 14 4 255 131 96 0 0 0 130 0 0 0 0))
-   (LIST (PEEK 1539) (PEEK 1540) (PEEK 1541)))
+   (BYTES 1539 6))
 ```
 
-The value is `(0 130 96)`: status 0, then the start of 3.5.
+The value is `(0 130 96 0 0 0)`: status 0, then 3.5.
 
 ## Matrices
 
@@ -233,12 +250,21 @@ For operations 30 and 32, C is as for 23 to 28. A path is a matrix of any shape 
 
 Drawing needs room for 10 bytes a point and a free matrix number while it works, and operation 33 for a 3 × 3 matrix as well. All positions are worked out before the old picture is rubbed out. If ESCAPE is pressed, a picture may be left half drawn.
 
+## Numbers from text
+
+| Operation | What it does |
+|---|---|
+| 36 | Turns the text at byte 10, with its length in byte 9, into a 5-byte number at byte 10. If A is not 0, the number is also stored in that matrix, at the row and column in bytes 7 and 8 |
+
+The text can have a sign, a point and a power of ten: `-3.14`, `.5`, `6.02E23`. It can be up to 28 characters long; digits after the first 11 or 12 make no difference. Anything else gives status 12. A number too close to 0 becomes 0. In 12,000 random numbers the largest error was 0.2 × 10⁻⁹ of the value. It takes about 2 ms.
+
 ## Functions
 
 | Operation | What it does |
 |---|---|
 | 34 | C = the function of each element of A. C is as for 23 to 28, and can be A |
-| 35 | The function of the integer at byte 10 times the power of ten at 12, multiplied by the integer at 13. Returns the nearest integer at bytes 10 and 11 |
+| 35 | The function of the integer at byte 10 times the power of ten at 12, multiplied by the integer at 13. Returns the nearest integer at bytes 10 and 11. If byte 4 is not 0, the function of the 5-byte number at 15 is taken instead |
+| 37 | The function of the 5-byte number at byte 10, returned at byte 10 |
 
 Byte 9 is the number of the function: 0 SIN, 1 COS, 2 TAN, 3 ATN, 4 SQRT, 5 EXP or 6 LN. Angles are in degrees.
 
@@ -269,12 +295,13 @@ The errors are from about 2,800 numbers for each function in each of three runs.
 | 9 | no room, or 16 matrices already |
 | 10 | elements outside the matrix |
 | 11 | square root of a negative number, or logarithm of 0 or a negative number |
+| 12 | the text is not a number |
 
 If the status isn't 0, any matrix the operation made is freed again.
 
 ## Size and speed
 
-The program is 10.5K, 2K of it a table of squares, which leaves 5,664 bytes of the bank for matrices. That is room for three of 19 × 19, or for solving 23 equations. Measured in jsbeeb at 2 MHz:
+The program is 10.7K, 2K of it a table of squares, which leaves 5,416 bytes of the bank for matrices. That is room for three of 19 × 19, or for solving 23 equations. Measured in jsbeeb at 2 MHz:
 
 | Size | Multiply | Solve, one right-hand side | Inverse | Determinant |
 |---|---|---|---|---|

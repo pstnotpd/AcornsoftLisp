@@ -5,7 +5,7 @@ This guide describes every identifier that `(OBLIST)` returns in LISP 6.00 after
 - 139 come with LISP 6.00 itself, from the ROM and its built-in image.
 - 18 are added by `UTILS`: 13 from Appendix B of *LISP on the BBC Microcomputer*, and `LAMBDAP`, `FLAMBDAP`, `MACROP`, `TRACER` and `EXPANSION`, which 5.10's `UTILS` adds so that `TRACE` works on every kind of function.
 
-The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD` and `RANDOM`, the new names in 6.00, were tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.
+The list was taken from a running LISP 5.10 in the jsbeeb emulator, and the examples were run there; `OSWORD`, `OSBYTE`, `RANDOM` and `BYTES`, the new names in 6.00, were tested in 6.00. Most of the descriptions follow the book's Appendix A. Entries that are new since the book are marked **(5.10)**, **(6.00)** or **(not in book)**.
 
 For comments, read macros, quasiquote and `DEFMACRO`, see also [LISP510.md](LISP510.md).
 
@@ -189,7 +189,7 @@ These treat numbers as 16-bit patterns.
 
 ## Identifiers and characters
 
-A **character atom** is an identifier with a one-character name, such as `A`. Typing `7` gives the number 7, not a character atom, so use `(CHARACTER 55)` when a character digit is needed.
+A **character atom** is an identifier with a one-character name, such as `A`. Typing `7` gives the number 7, not a character atom, so use `(CHARACTER 55)` when a character digit is needed. A decimal such as `3.14` is an identifier too **(6.00)**.
 
 | Call | Kind | What it does |
 |---|---|---|
@@ -316,8 +316,10 @@ To time a function `TEDIUM`:
 | `(PEEK addr)` | Subr | Byte at a memory address. |
 | `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. |
 | `(CALL addr a)` | Subr | Calls machine code at `addr` with `a` (optional) in the accumulator, and returns the accumulator afterwards. `(CALL -32)` calls OSRDCH and waits for a key. |
-| `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. |
-| `(OSWORD n list)` | Subr **(6.00)** | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer. |
+| `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. For OSBYTE calls, `OSBYTE` is easier. |
+| `(OSBYTE a x y)` | Expr, image **(6.00)** | Makes OSBYTE call `a` and returns the list (A X Y flags). `x` and `y` are 0 if left out. `(CADR (OSBYTE 0 1))` is 1 on a Model B and 3 on a Master; `(CADDR (OSBYTE 135))` is the screen mode; `(OSBYTE 4 1)` is `*FX 4,1`. |
+| `(OSWORD n list)` | Subr **(6.00)** | Puts the numbers in `list` in a buffer at 1536, one byte each, and calls OSWORD `n` with it. Returns `T`; the reply is in the buffer, where `BYTES` can read it. |
+| `(BYTES addr n)` | Expr, image **(6.00)** | List of the `n` bytes of memory from `addr` on: `(PROGN (OSWORD 1 '(0 0 0 0 0)) (BYTES 1536 5))` gives the five bytes of the system clock. Read the reply to `OSWORD` in the same expression, as the next line you type goes into the same buffer. |
 | `(ADVAL n)` | Subr | Analogue input `n` (1 to 4), joystick fire buttons (0), or the state of a buffer (negative `n`). `(ADVAL -1)` is meant to give the number of characters waiting in the keyboard buffer. |
 
 `OSWORD` keeps the low byte of each number, so `-1` is sent as 255, and stores at most 256 bytes. The list must have a number for every byte the call reads or writes. Read the reply with `PEEK` in the same expression as the call, because LISP uses the same buffer when it reads names and for `SOUND`, `ENVELOPE` and other functions. This gives the 8 rows of the letter A's shape, from OSWORD 10:
@@ -345,10 +347,12 @@ If no ROM knows an OSWORD number, the buffer comes back unchanged. With a second
 
 ## Editor and pretty-printer
 
+In 6.00 the editor, `EDIT` and `SED`, is no longer in the image, to make room there and leave more memory free. Load it from the disc with `(* 'EXEC! EDIT)`. It isn't counted in the list above.
+
 | Call | Kind | What it does |
 |---|---|---|
-| `(EDIT name)` | Fexpr, image | Edits the definition of `name` (not quoted), then stores the result back. Single-key commands: A moves into the `CAR`; D moves into the `CDR`; B goes back up a level (B at the top ends the edit); R reads a new expression to replace the current one; C reads one to put in front; X removes the first element; RETURN prints the current expression. |
-| `(SED x)` | Expr, image | The editor itself, called by `EDIT`. Returns the edited copy of `x`. |
+| `(EDIT name)` | Fexpr, file `EDIT` | Edits the definition of `name` (not quoted), then stores the result back. Single-key commands: A moves into the `CAR`; D moves into the `CDR`; B goes back up a level (B at the top ends the edit); R reads a new expression to replace the current one; C reads one to put in front; X removes the first element; RETURN prints the current expression. |
+| `(SED x)` | Expr, file `EDIT` | The editor itself, called by `EDIT`. Returns the edited copy of `x`. |
 | `(SPRINT x indent)` | Expr, image | Prints `x` laid out over several lines, indenting each level by 3. `indent` is optional (default 0). |
 | `(XTAB n)` | Expr, image | Starts a new line and prints `n` spaces. Used by `SPRINT`. |
 | `(CHARCOUNT x n)` | Expr, image | `n` less the characters needed to print `x`, or NIL if that would be negative. `SPRINT` uses it to decide whether `x` fits on the line. |
@@ -425,6 +429,7 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `BLANK` | Variable | ROM | [Constants](#constants-and-variables) |
 | `BNOT` | Subr | ROM | [Bitwise](#bitwise-operations) |
 | `BOR` | Subr | ROM | [Bitwise](#bitwise-operations) |
+| `BYTES` | Expr | image | [Memory](#memory-images-and-the-machine) |
 | `CAAAR` `CAADR` `CAAR` `CADAR` `CADDR` `CADR` | Subr | ROM | [Lists](#lists) |
 | `CALL` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
 | `CAR` | Subr | ROM | [Lists](#lists) |
@@ -446,7 +451,6 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `DIFFERENCE` | Subr | ROM | [Arithmetic](#arithmetic) |
 | `DIGIT` | Expr | UTILS | [Identifiers](#identifiers-and-characters) |
 | `DOLLAR` | Variable | ROM | [Constants](#constants-and-variables) |
-| `EDIT` | Fexpr | image | [Editor](#editor-and-pretty-printer) |
 | `ENVELOPE` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
 | `EOF` | Subr | ROM | [Files](#files) |
 | `EQ` | Subr | ROM | [Predicates](#predicates-and-tests) |
@@ -498,6 +502,7 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `OPEN` | Subr | ROM | [Files](#files) |
 | `OR` | Fsubr | ROM | [Logic](#logic-and-control) |
 | `ORDINAL` | Subr | ROM | [Identifiers](#identifiers-and-characters) |
+| `OSBYTE` | Expr | image | [Memory](#memory-images-and-the-machine) |
 | `OSWORD` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
 | `PEEK` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
 | `PERIOD` | Variable | ROM | [Constants](#constants-and-variables) |
@@ -528,7 +533,6 @@ Before 5.10, `TRACE` evaluated the arguments of every function, so a traced Fsub
 | `RPLACA` | Subr | ROM | [Lists](#lists) |
 | `RPLACD` | Subr | ROM | [Lists](#lists) |
 | `SAVE` | Subr | ROM | [Memory](#memory-images-and-the-machine) |
-| `SED` | Expr | image | [Editor](#editor-and-pretty-printer) |
 | `SET` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
 | `SETQ` | Fsubr | ROM | [Evaluation](#variables-assignment-and-evaluation) |
 | `SOUND` | Subr | ROM | [Sound and graphics](#sound-and-graphics) |
