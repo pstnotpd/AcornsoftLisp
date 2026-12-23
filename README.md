@@ -5,10 +5,10 @@ Files related to Acornsoft Lisp
 - [src](src): the source of the ROM, version 6.00.
   - [src/maths](src/maths): `MATHS`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
 - [doc](doc): the guide to LISP 6.00, and the disc.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds six sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE and `RANDOM`), and a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes).
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), and a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes).
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements);
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. Section 24.1 of the [addendum](doc/ADDENDUM.md) explains how to set it up.
@@ -83,6 +83,7 @@ Then try:
 | `SHAPES` | addendum 23.16 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(POLY-CIRCLE 640 512 400)`, `(ROSETTE ARROW 45)` or `(SPIN ARROW 10 36)`; on a Master, `(OS-CIRCLE 640 512 300)` |
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
+| `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
 | `REALS` | addendum 24.2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
 | `LINEFIT` | addendum 24.3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
 | `TRIG` | addendum 24.4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
@@ -90,7 +91,7 @@ Then try:
 
 The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 
