@@ -14,7 +14,7 @@ Files related to Acornsoft Lisp
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements);
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. Section 24.1 of the [addendum](doc/ADDENDUM.md) explains how to set it up.
-  - [doc/LISP600GAMES.ssd](doc/LISP600GAMES.ssd) is a second disc image, because the first one is full. It has `R.LISP600`, `R.GAMERAM` and four versions of the maze game: `MUNCH`, `MUNCH2` for a second processor, `MUNCHG` for `GAMERAM`, and `MUNCHG2` for both. `GLIDE` has LISP functions for using `GAMERAM` in other programs.
+  - [doc/LISP600GAMES.ssd](doc/LISP600GAMES.ssd) is a second disc image, because the first one is full. It has `R.LISP600`, `R.GAMERAM` and four versions of the maze game: `MUNCH`, `MUNCH2` for a second processor, `MUNCHG` for `GAMERAM`, and `MUNCHG2` for both. `GLIDE` has LISP functions for using `GAMERAM` in other programs. `BOING` and `BOING5` show the bouncing ball of the Amiga, and need only LISP.
 
     See [Running LISP 6.00](#running-lisp-600) below.
 
@@ -95,6 +95,7 @@ Then try:
 | `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts. On `LISP600GAMES.ssd`; `(MODE 5)`, then `(MUNCH)` |
 | `MUNCHG`, `MUNCHG2` | addendum 25 | versions in which everything glides, without and with a second processor. On `LISP600GAMES.ssd`; they need `GAMERAM` in sideways RAM |
 | `GLIDE` | addendum 26 | with `GAMERAM`: `(MODE 5)`, or `(MODE 133)` on a Master, then `(BOUNCE 40)`, or `(STEER)` with the cursor keys and the space bar. On `LISP600GAMES.ssd` |
+| `BOING`, `BOING5` | – | the turning, bouncing ball of the Amiga, in LISP alone. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it. On `LISP600GAMES.ssd` |
 
 The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 
