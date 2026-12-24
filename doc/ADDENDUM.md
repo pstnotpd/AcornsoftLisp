@@ -2,7 +2,7 @@
 
 This is an addendum to *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0), the manual for Acornsoft LISP. Wherever this addendum, or a comment in one of its programs, says "the book", it means that one.
 
-Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, about `MATHRAM`, a program for sideways RAM that calculates for LISP, a chapter 25, which explains how the game `MUNCH` works, and a chapter 26, about `GAMERAM`, a program for sideways RAM that moves shapes over the screen. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
+Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, about `MATHRAM`, a program for sideways RAM that calculates for LISP, a chapter 25, which explains how the game `MUNCH` works, a chapter 26, about `GAMERAM`, a program for sideways RAM that moves shapes over the screen, and a chapter 27, which explains how the bouncing ball of `BOING` works. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
 
 The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in the folder [`src/lispsrc`](../src/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
 
@@ -51,6 +51,15 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [26.7 All operations](#267-all-operations)
   - [26.8 Points to remember](#268-points-to-remember)
   - [26.9 The complete listing of GLIDE](#269-the-complete-listing-of-glide)
+- [Chapter 27: How BOING works](#chapter-27-how-boing-works)
+  - [27.1 Running it](#271-running-it)
+  - [27.2 Drawing the ball](#272-drawing-the-ball)
+  - [27.3 Moving the screen](#273-moving-the-screen)
+  - [27.4 Turning the ball](#274-turning-the-ball)
+  - [27.5 Everything at the right moment](#275-everything-at-the-right-moment)
+  - [27.6 The version for a Model B](#276-the-version-for-a-model-b)
+  - [27.7 Points to remember](#277-points-to-remember)
+  - [27.8 The complete listing of BOING](#278-the-complete-listing-of-boing)
 - [Appendix D: The OBLIST of LISP 6.00](#appendix-d-the-oblist-of-lisp-600)
   - [Kinds of entry](#kinds-of-entry)
   - [D.1 Names built into LISP](#d1-names-built-into-lisp)
@@ -4291,6 +4300,578 @@ The [guide to GAMES](../src/games/README.md) describes the same for those who wa
          (COND ((INKEY -58) -2) ((INKEY -42) 2) (T 0)))
       (TURN B 8)
       (GLIDE (LIST B) 8)))
+```
+
+# Chapter 27: How BOING works
+
+`BOING` is a copy of the famous bouncing ball that showed what the Commodore Amiga could do. A large ball with red and white squares turns round while it bounces across a grid of lines, with a shadow behind it. It looks like far too much work for LISP on a BBC Microcomputer, and it would be, if the ball had to be drawn again for every picture.
+
+The secret is that it is drawn only once. The Amiga did not redraw it either. The rest is done by two tricks:
+
+- the ball **moves** because the video chip shows the screen from another place in memory (section 27.3);
+- the ball **turns** because its stripes change colour (section 27.4).
+
+Both need only a few bytes to be sent for each step, and `VDU` can send them. The program therefore needs neither `MATHRAM` nor `GAMERAM`. This chapter explains how to run it, how it was made, and which problems had to be solved. Unless it says otherwise, it is about the version `BOING`. The simpler version for a Model B is described in section 27.6.
+
+## 27.1 Running it
+
+Both versions are on the disc `LISP600GAMES.ssd`. After `*LISP`, in MODE 7:
+
+| Machine | Type |
+|---|---|
+| Master | `(* 'EXEC! BOING)`, `(MODE 130)`, `(BOING)` |
+| second processor | `(* 'EXEC! BOING)`, `(MODE 2)`, `(BOING)` |
+| Model B | `(* 'EXEC! BOING5)`, `(MODE 5)`, `(BOING)` |
+
+First you see the picture being drawn, which takes about 35 seconds on a Master, 20 with a second processor, and 10 for the smaller version on a Model B. Then the ball begins to bounce. The space bar or ESCAPE stops it.
+
+## 27.2 Drawing the ball
+
+### Stripes
+
+MODE 2 has 16 colours, and the program uses eight of them for the ball: 4, 5, 6, 7, 12, 13, 14 and 15. The ball is divided into eight belts, from the south pole to the north pole, and each belt into 32 narrow stripes. The stripes get the eight colours in turn. When four of these colours look red, and the next four white, every four stripes together make one square.
+
+The next belt has the same colours, but begins four places further on, so that there is a white square above each red one.
+
+### Points on a sphere
+
+A point of the ball is where a circle of latitude meets a meridian. On a ball that stands upright and is seen from the front, a point at latitude *b* and longitude *a* is at
+
+- *x* = 224 cos *b* sin *a*
+- *y* = 224 sin *b*
+
+where 224 is the radius. The ball leans over by 15 degrees, which means that all points are turned about its middle. That would take four more multiplications for each point. But the latitude is the same for a whole circle, so most of the work can be done beforehand. For one circle, both *x* and *y* are a number times sin *a*, plus another number. `CIRCLES` has these four numbers for each of the nine circles, with the place of the ball on the screen included:
+
+```lisp
+(SETQ CIRCLES '((0 282 0 584) (47 278 13 600) (87 265 23 647)
+   (114 246 31 717) (124 224 33 800) (114 202 31 883)
+   (87 183 23 953) (47 170 13 1000) (0 166 0 1016))
+```
+
+`SINES` has 224 sin *a* for the 33 meridians. `SPOT` needs only two multiplications to find a point:
+
+```lisp
+(DEFUN SPOT (K C S)
+   (PLOT K
+      (PLUS (QUOTIENT (TIMES S (CAR C)) 128) (CADR C))
+      (PLUS (QUOTIENT (TIMES S (CADDR C)) 128) (CAR (CDDDR C)))))
+```
+
+The factors were multiplied by 128 to make whole numbers of them. No product is larger than 224 times 124, or 27,776, which is safely below LISP's limit of 32,767.
+
+### Belts
+
+`BELT` draws the part of the ball between the circles `C` and `D`. `PLOT` 85 fills the triangle between the new point and the last two, so each further point on a zigzag line adds a triangle, and two triangles make one stripe:
+
+```lisp
+(DEFUN BELT (C D M INKS)
+   (SPOT 4 C (CAR M))
+   (SPOT 4 D (CAR M))
+   (LOOP
+      (WHILE (SETQ M (CDR M)))
+      (VDU 18 0 (CAR INKS))
+      (SPOT 85 C (CAR M))
+      (SPOT 85 D (CAR M))
+      (SETQ INKS (CDR INKS))))
+```
+
+`INKS` is a *ring*: a list of which the end has been joined to the beginning. `(CDR INKS)` can be taken for ever, and the colours come round again. The program uses rings for everything that repeats:
+
+```lisp
+(DEFUN RING (L (E))
+   (SETQ E L)
+   (LOOP
+      (WHILE (CDR E) (RPLACD E L) L)
+      (SETQ E (CDR E))))
+```
+
+### Lines and a shadow
+
+`DRAW-LINES` fills the screen with a grid of lines, 32 units apart. The level lines have colour 3. The upright lines have colours 1 and 2 in turn, for a reason that follows in the next section.
+
+The shadow is a filled circle, but the lines must remain visible in it, in blue. `(VDU 18 1 8)` makes this easy. The 1 stands for OR: everything that is drawn adds 8 to the colour that was there. Black becomes colour 8, and the lines become colours 9, 10 and 11. These are then given real colours of their own, with `PAINT`:
+
+| Colours | Used for | Real colour |
+|---|---|---|
+| 0 | background | black |
+| 1, 2 | upright lines | magenta or black |
+| 3 | level lines | magenta |
+| 8 | background in the shadow | black |
+| 9, 10 | upright lines in the shadow | blue or black |
+| 11 | level lines in the shadow | blue |
+| 4 to 7, 12 to 15 | stripes of the ball | red or white |
+
+The ball is drawn last, over a part of the shadow.
+
+## 27.3 Moving the screen
+
+### An experiment
+
+The picture on the television is made by a chip, the 6845. Two of its registers, 12 and 13, tell it where in memory the picture begins. `VDU 23,0` can change them. Type this in MODE 5:
+
+```lisp
+(VDU 23 0 13 1 0 0 0 0 0 0)
+```
+
+The whole screen moves one character to the left. With 40 instead of 1 it moves up by one line, as there are 40 characters in a line. `(MODE 5)` puts everything right.
+
+Nothing was copied. The memory is the same as before, and the chip only starts reading at another place. What disappears at one side comes back at the other.
+
+### Where to begin
+
+In MODE 2 the screen begins at address &3000. The registers count in units of 8 bytes, so the normal value is &3000/8, or 1536. There are 80 of these units in a row, called *columns* here, and 32 rows, which makes 2560 in all.
+
+The ball is drawn at the top left. To show it *X* columns to the right and *Y* rows down, the picture must begin *X* + 80*Y* units earlier. If that is before the start of the screen, it must be taken from the end:
+
+```lisp
+(DEFUN MAKE-PLACES ((H) (L) (X . 0) (A))
+   (SETQ H (RING (APPEND HEIGHTS NIL)))
+   (LOOP
+      (SETQ A (PLUS 1536 (REMAINDER
+         (DIFFERENCE 2560
+            (PLUS X (TIMES 80 (CAR H))))
+         2560)))
+      (SETQ L (CONS
+         (CONS (QUOTIENT A 256) (CONS (REMAINDER A 256)
+            (CONS (TIMES 5 (REMAINDER (ADD1 X) 2))
+               (OR (EQ (CAR H) 17) (ZEROP X) (EQ X 44)))))
+         L))
+      (UNTIL (EQ X 44) L)
+      (SETQ H (CDR H))
+      (SETQ X (ADD1 X))))
+```
+
+`(QUOTIENT A 256)` and `(REMAINDER A 256)` are the high and low byte, for registers 12 and 13. The `REMAINDER` in the first lines takes care of the normal place itself, for which nothing must be added.
+
+This limits the movement to steps of one column, or 4 dots of the 320 in a line of MODE 1, and one row of 8 lines. At 25 steps a second that is small enough.
+
+### Falling
+
+*Y* comes from a table. A falling ball goes faster and faster, and the distance grows with the square of the time:
+
+```lisp
+(SETQ HEIGHTS '(0 0 1 1 2 4 5 7 9 11 14 17 14 11 9 7 5 4 2 1 1 0))
+```
+
+These are 17 × (*t*/11)², for *t* from 0 to 11 and back again. The differences between the numbers are the speed: small at the top, and large near the floor. As the list is made into a ring, the ball never stops bouncing.
+
+A place also has T at its end if the ball hits a wall or the floor there. `BOUNCE` then makes a sound, with an envelope in which the pitch falls quickly.
+
+From wall to wall takes 44 steps, and from floor to floor 22. The way there and back is therefore 88 steps, or three and a half seconds, and then everything begins again. On the way back the ball visits the same 45 places in reverse, so the program works them out only once.
+
+### Lines that stand still
+
+If the whole screen moves, the lines should move with the ball. On the Amiga they stand still. On the BBC Micro, the trick is that a regular pattern looks the same after it has moved by exactly the distance between two lines.
+
+- The screen moves up or down by whole rows, and there is a level line in every row. That is all it needs.
+- To the side it moves by one column. An upright line in every column would be too close together, so only every second one may be visible. After one step to the side, those are the wrong ones.
+
+This is why the upright lines have two colours. One of them is always magenta and the other black, and they change places at every step. As the ball moves one column in every step, the visible lines stay exactly where they were.
+
+There is one more catch. When the screen moves to the side, the columns that leave it at the right come back at the left, one row lower. With a line in every row this cannot be seen. With one in every second row, there would be a break in each line.
+
+## 27.4 Turning the ball
+
+### Changing colours
+
+`VDU 19` changes the real colour of one of the 16 colours at once, wherever it is on the screen. Suppose that these are the colours of the stripes in one belt, with R for red and W for white:
+
+| Colour | 4 | 5 | 6 | 7 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|
+| now | R | R | R | R | W | W | W | W |
+| next step | W | R | R | R | R | W | W | W |
+| the step after | W | W | R | R | R | R | W | W |
+
+The squares have moved to the right by one stripe each time, and that is what a turning ball looks like. Although all the squares move, only two colours change in each step: the one behind the red squares becomes white, and the one in front of them becomes red. After eight steps everything is back where it began.
+
+On the way back the same happens in the other direction. As the colours depend only on the column in which the ball is, the ball turns over when it touches the wall, just as it should.
+
+### Colours in an identifier
+
+For each step, six colours must change: two of the ball, two of the lines, and two of the lines in the shadow. That is six `VDU 19` commands of 6 bytes each. But `VDU` accepts no more than 28 numbers, and two calls of `VDU` would not come quickly enough after each other, as section 27.5 will show.
+
+There is another way to send bytes to the screen. `PRINC` prints an identifier, and the characters of an identifier may be anything, including those that are commands for the screen. Try this in MODE 5:
+
+```lisp
+(SETQ CYAN (IMPLODE (MAPC CHARACTER '(19 3 6 0 0 0))))
+```
+
+Nothing seems to be printed as the value, but the letters on the screen become cyan: the value *is* the command `VDU 19,3,6,0,0,0`. From now on `(PRINC CYAN)` does the same, in one go.
+
+`TURN` makes such an identifier for each of the eight positions of the ball. `CODES` supplies the characters for a list of colours and real colours:
+
+```lisp
+(DEFUN TURN (A B P Q)
+   (IMPLODE (CONS C0 (CODES (LIST 2 Q 9 (SHADE P) 10 (SHADE Q)
+      A 1 B 7)))))
+```
+
+Two details need care:
+
+- **13 must not be used.** LISP prints a character 13 as the start of a new line, which is two characters. Colour 13 is therefore written as 29. In MODE 2 the computer looks only at the last four bits of the number, and those are the same.
+- **`CHARACTER` is slow.** It must look through the names that LISP knows, which takes about a twentieth of a second on a Model B. `MAKE-CHARACTERS` therefore makes the thirty characters that are needed once, in a list.
+
+## 27.5 Everything at the right moment
+
+### The loop
+
+All that is left to do for each step is in `BOUNCE`:
+
+```lisp
+(DEFUN BOUNCE ((P) (C))
+   (LOOP
+      (UNTIL (INKEY -99))
+      (SETQ P (CAAR STEPS))
+      (SETQ C (CDAR STEPS))
+      (* 'FX19)
+      (VDU 23 0 12 (CAR P) 0 0 0 0 0 0
+         23 0 13 (CADR P) 0 0 0 0 0 0
+         19 1 (CADDR P) 0 0)
+      (PRINC (PROGN (* 'FX19) C))
+      (COND ((CDDDR P) (SOUND 1 1 60 6)))
+      (SETQ STEPS (CDR STEPS))))
+```
+
+`STEPS` is a ring of 88 items. Each has a place, with the numbers for the registers, and the identifier for the colours. There is nothing left to calculate, so nothing here makes garbage. The ball never stops for the garbage collector, however long it bounces.
+
+`(* 'FX19)` waits until the television has finished a picture. There are 50 pictures a second, and two waits in each step, so that there are 25 steps a second.
+
+### Between two pictures
+
+The screen must move, and the colours must change, in the short time between two pictures. Otherwise the television shows the top of one step together with the bottom of another. From the moment that `*FX 19` returns, there are only about two and a half thousandths of a second until the next picture begins. That is hardly enough for LISP to do anything at all. Three things make it possible:
+
+1. **The registers can be set early.** The chip looks at registers 12 and 13 only when it begins a new picture. The `VDU` command can therefore be sent during the picture before, and nothing happens until that has been completed.
+2. **The wait is inside the `PRINC`.** LISP first works out what to print, and then prints it. By putting `(* 'FX19)` in the argument, everything has been prepared when the waiting ends, and the characters follow at once.
+3. **The most urgent comes first.** The grid reaches to the top of the screen, so its colours must change before those of the ball. The first of these commands, for colour 1, has even been sent beforehand, except for its last byte. That is the 0 with which `TURN` begins every identifier. A `VDU 19` command does nothing until its last byte arrives.
+
+With a second processor, this is always in time. On a Master, the top five lines of the screen are sometimes too late, for one picture. You need good eyes to see it.
+
+### Stopping safely
+
+A ring has a disadvantage: LISP cannot print it, as there is no end to it. And that is what it would try to do after ESCAPE, when it shows the values of all variables. `BOING` prevents this:
+
+```lisp
+(DEFUN BOING ()
+   (MESSOFF 28)
+   (ERRORSET (DEMO))
+   ; If ESCAPE came in the middle of a VDU command, 0 completes it
+   (VDU 0 23 0 12 6 0 0 0 0 0 0 23 0 13 0 0 0 0 0 0 0)
+   (VDU 23 1 1 0 0 0 0 0 0 0 20 12)
+   (MESSON 28)
+   'DONE)
+```
+
+`MESSOFF` switches off the messages about errors, and `ERRORSET` makes sure that the program continues after an error. The rest puts the screen back in order, for ESCAPE as well as for the space bar. ESCAPE may even come when the first part of a `VDU 19` command has been sent, and the last byte has not. The extra 0 at the beginning completes that command, and otherwise does nothing.
+
+## 27.6 The version for a Model B
+
+A Model B without a second processor has no room for LISP and a MODE 2 screen of 20K together. `BOING5` uses MODE 5, which takes 10K, but has only four colours. This is what has changed:
+
+- **Three colours for the ball.** One is white and two are red, so that a third of each belt is white. A belt has 12 stripes instead of 32, and the ball turns with larger jumps. It does so in every second step.
+- **No grid and no shadow**, as there are no colours left for them.
+- **Larger steps to the side.** There are 40 columns instead of 80, so the ball moves to the side only in every second step. It moves up and down in the same way as in `BOING`.
+- **Numbers for another screen.** The normal place is 2816 and there are 1280 units.
+
+The colour changes are only 12 bytes, and are always in time.
+
+## 27.7 Points to remember
+
+- To move a large object, move the screen. To animate it, change the colours. Both cost the same, however large it is.
+- Work out beforehand what can be worked out beforehand. A loop that only walks through a ring is fast, and makes no garbage.
+- `VDU` and `PRINC` work out all their arguments before they send anything. Put the waiting in the last argument.
+- An identifier can contain a whole series of commands for the screen.
+- Never let LISP print a ring. Let functions that make one return something else, or use them only inside other functions.
+
+### Suggestions for further work
+
+1. Change the colours of the ball. Which numbers must be changed in `TURN` and in `DEMO`?
+2. Let the ball bounce more slowly, with three pictures for each step.
+3. Make `HEIGHTS` for a ball on the moon. How long may the list be, so that it still fits exactly into the 88 steps?
+4. Let the ball turn the other way, as if it rolled along the ceiling.
+5. In MODE 2 there are seven real colours besides black. Give the ball squares of four colours instead of two.
+6. Draw something other than a ball. What must it look like, to be able to turn in this way?
+
+## 27.8 The complete listing of BOING
+
+`BOING5` is on the disc, in the same form. It has the same functions, without those for the grid, the shadow and the list of characters.
+
+```lisp
+; BOING - the bouncing ball of the Amiga, for LISP 6.00
+; Written in LISP alone, for a Master or a second processor.
+; BOING5 is for a Model B.
+; See chapter 27 of the addendum.
+;
+; Load this in MODE 7, and then type:
+;   (MODE 130)   on a Master, or
+;   (MODE 2)     with a second processor
+;   (BOING)      and wait until the ball has been drawn
+; The space bar or ESCAPE stops it.
+;
+; The ball is drawn only once, as on the Amiga:
+; - It moves because the whole screen is moved, by registers 12
+;   and 13 of the video chip.
+; - It turns because the colours of its stripes are changed.
+; - The lines behind it seem to stand still.  They are one
+;   character apart, and that is also how far the screen moves.
+;   Every second upright line is black, and they change places
+;   at every step.
+
+; ---- The ball ----
+
+; 224 times the sine of -90 to 90 degrees, in 32 steps
+(SETQ SINES '(-224 -223 -220 -214 -207 -198 -186 -173 -158 -142
+   -124 -106 -86 -65 -44 -22 0 22 44 65 86 106 124 142 158 173
+   186 198 207 214 220 223 224))
+
+; Nine circles of latitude, from the south pole to the north pole.
+; Each is (a b c d), and a point of it is at a*s/128+b and
+; c*s/128+d, if s is a sine.  The ball leans over by 15 degrees
+(SETQ CIRCLES '((0 282 0 584) (47 278 13 600) (87 265 23 647)
+   (114 246 31 717) (124 224 33 800) (114 202 31 883)
+   (87 183 23 953) (47 170 13 1000) (0 166 0 1016)))
+
+; PLOT K,X,Y
+(DEFUN PLOT (K X Y)
+   (VDU 25 K X (QUOTIENT X 256) Y (QUOTIENT Y 256)))
+
+; PLOT the point where the circle C meets the meridian S
+(DEFUN SPOT (K C S)
+   (PLOT K
+      (PLUS (QUOTIENT (TIMES S (CAR C)) 128) (CADR C))
+      (PLUS (QUOTIENT (TIMES S (CADDR C)) 128) (CAR (CDDDR C)))))
+
+; Draw the ball, belt by belt.  INKS is a ring of colours, and
+; EVEN is the same ring, begun elsewhere
+(DEFUN DRAW-BALL (MERIDIANS INKS EVEN (C))
+   (SETQ C CIRCLES)
+   (LOOP
+      (WHILE (CDR C))
+      (BELT (CAR C) (CADR C) MERIDIANS INKS)
+      (SETQ C (CDR C))
+      (WHILE (CDR C))
+      (BELT (CAR C) (CADR C) MERIDIANS EVEN)
+      (SETQ C (CDR C))))
+
+(DEFUN BELT (C D M INKS)
+   (SPOT 4 C (CAR M))
+   (SPOT 4 D (CAR M))
+   (LOOP
+      (WHILE (SETQ M (CDR M)))
+      (VDU 18 0 (CAR INKS))
+      (SPOT 85 C (CAR M))
+      (SPOT 85 D (CAR M))
+      (SETQ INKS (CDR INKS))))
+
+; ---- The background ----
+
+; Upright lines in colours 1 and 2 by turns, and level ones in 3
+(DEFUN DRAW-LINES ((N . 0))
+   (LOOP
+      (UNTIL (EQ N 1280))
+      (VDU 18 0 1)
+      (PLOT 4 N 0)
+      (PLOT 5 N 1023)
+      (SETQ N (PLUS N 16))
+      (VDU 18 0 2)
+      (PLOT 4 N 0)
+      (PLOT 5 N 1023)
+      (SETQ N (PLUS N 16)))
+   (VDU 18 0 3)
+   (SETQ N 1023)
+   (LOOP
+      (UNTIL (MINUSP N))
+      (PLOT 4 0 N)
+      (PLOT 5 1279 N)
+      (SETQ N (DIFFERENCE N 32))))
+
+; The shadow adds 8 to every colour that is there already
+(DEFUN DRAW-SHADOW ((U) (V))
+   (SETQ U SINES)
+   (SETQ V (MIDDLE SINES))
+   (VDU 18 1 8)
+   (SLICE 4 -224 0)
+   (LOOP
+      (WHILE (SETQ V (CDR V)))
+      (SETQ U (CDR U))
+      (SLICE 85 (CAR U) (CAR V)))
+   (SETQ V SINES)
+   (LOOP
+      (WHILE (SETQ U (CDR U)))
+      (SETQ V (CDR V))
+      (SLICE 85 (CAR U) (MINUS (CAR V)))))
+
+(DEFUN SLICE (K X Y)
+   (SETQ X (PLUS X 320))
+   (PLOT K X (DIFFERENCE 768 Y))
+   (PLOT K X (PLUS 768 Y)))
+
+; The list L from its 17th item
+(DEFUN MIDDLE (L (N . 16))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CDR L))
+      (SETQ N (SUB1 N))))
+
+; ---- Rings and steps ----
+
+; Join the end of the list L to its beginning.  Never let LISP
+; print the result, as it has no end
+(DEFUN RING (L (E))
+   (SETQ E L)
+   (LOOP
+      (WHILE (CDR E) (RPLACD E L) L)
+      (SETQ E (CDR E))))
+
+; How many rows the ball is below the top, in 22 steps
+(SETQ HEIGHTS '(0 0 1 1 2 4 5 7 9 11 14 17 14 11 9 7 5 4 2 1 1 0))
+
+(SETQ C0 (CHARACTER 0))
+(SETQ C19 (CHARACTER 19))
+
+; The characters with the codes 0 to 29.  CHARACTER is too slow to
+; be used every time
+(DEFUN MAKE-CHARACTERS ((N . 30) (L))
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ N (SUB1 N))
+      (SETQ L (CONS (CHARACTER N) L))))
+
+(DEFUN CODE (N) (CAR (NTHCDR CHARACTERS N)))
+
+(DEFUN NTHCDR (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (CDR L))
+      (SETQ N (SUB1 N))))
+
+; The characters of a VDU 19 command for every two numbers in L: a
+; colour, and the real colour that it becomes.  An identifier made
+; of them changes the colours when it is printed.  There must be
+; no 13 in L, as that would be printed as the start of a new line
+(DEFUN CODES (L)
+   (COND
+      (L (APPEND
+         (LIST C19 (CODE (CAR L)) (CODE (CADR L)) C0 C0 C0)
+         (CODES (CDDR L))))))
+
+; For each of the 8 positions of the ball, the VDU 19 commands to
+; get there from the last one.  Colour A becomes red (1) and B
+; becomes white (7).  P and Q are the colours of the upright lines:
+; magenta (5) and black, with blue (4) for magenta in the shadow.
+; The lines come first, as they reach to the top of the screen.
+; For colour 1, only the last 0 is here, and BOUNCE sends the rest
+(DEFUN TURN (A B P Q)
+   (IMPLODE (CONS C0 (CODES (LIST 2 Q 9 (SHADE P) 10 (SHADE Q)
+      A 1 B 7)))))
+
+(DEFUN SHADE (P) (COND ((ZEROP P) 0) (T 4)))
+
+; The ball turns to the right when it goes to the right.  29
+; stands for colour 13
+(DEFUN TO-THE-RIGHT ()
+   (RING (LIST (TURN 7 15 5 0) (TURN 12 4 0 5) (TURN 29 5 5 0)
+      (TURN 14 6 0 5) (TURN 15 7 5 0) (TURN 4 12 0 5)
+      (TURN 5 29 5 0) (TURN 6 14 0 5))))
+
+; Backwards, for the way back
+(DEFUN TO-THE-LEFT ()
+   (RING (LIST (TURN 4 12 5 0) (TURN 15 7 0 5) (TURN 14 6 5 0)
+      (TURN 29 5 0 5) (TURN 12 4 5 0) (TURN 7 15 0 5)
+      (TURN 6 14 5 0) (TURN 5 29 0 5))))
+
+; All 88 steps, to the right and back.  Each is (place . colours):
+; one of the PLACES, and an identifier for the colours
+(DEFUN MAKE-STEPS ((BACK) (STEPS) (CHARACTERS))
+   (SETQ BACK (MAKE-PLACES))
+   (SETQ CHARACTERS (MAKE-CHARACTERS))
+   (ADD-STEPS (CDR (REVERSE BACK)) (CDR (TO-THE-RIGHT)))
+   (ADD-STEPS (CDR BACK) (NTHCDR (TO-THE-LEFT) 5))
+   (RING (REVERSE STEPS)))
+
+(DEFUN ADD-STEPS (P C)
+   (LOOP
+      (WHILE P)
+      (SETQ STEPS (CONS (CONS (CAR P) (CAR C)) STEPS))
+      (SETQ P (CDR P))
+      (SETQ C (CDR C))))
+
+; The 45 places of the ball, the last one first.  A place is
+; (high low line . sound): the numbers for registers 12 and 13,
+; the real colour of the lines in colour 1, and T if the ball hits
+; something there
+(DEFUN MAKE-PLACES ((H) (L) (X . 0) (A))
+   (SETQ H (RING (APPEND HEIGHTS NIL)))
+   (LOOP
+      (SETQ A (PLUS 1536 (REMAINDER
+         (DIFFERENCE 2560
+            (PLUS X (TIMES 80 (CAR H))))
+         2560)))
+      (SETQ L (CONS
+         (CONS (QUOTIENT A 256) (CONS (REMAINDER A 256)
+            (CONS (TIMES 5 (REMAINDER (ADD1 X) 2))
+               (OR (EQ (CAR H) 17) (ZEROP X) (EQ X 44)))))
+         L))
+      (UNTIL (EQ X 44) L)
+      (SETQ H (CDR H))
+      (SETQ X (ADD1 X))))
+
+(DEFUN REVERSE (L (R))
+   (LOOP
+      (WHILE L R)
+      (SETQ R (CONS (CAR L) R))
+      (SETQ L (CDR L))))
+
+; ---- The demonstration ----
+
+; Show the colours in L as the real colour P
+(DEFUN PAINT (L P)
+   (MAPC '(LAMBDA (C) (VDU 19 C P 0 0 0)) L))
+
+; A ring has no end, and LISP would print the rings if there were an
+; error.  So the messages are off, and ERRORSET ends the program
+; after ESCAPE as well
+(DEFUN BOING ()
+   (MESSOFF 28)
+   (ERRORSET (DEMO))
+   ; If ESCAPE came in the middle of a VDU command, 0 completes it
+   (VDU 0 23 0 12 6 0 0 0 0 0 0 23 0 13 0 0 0 0 0 0 0)
+   (VDU 23 1 1 0 0 0 0 0 0 0 20 12)
+   (MESSON 28)
+   'DONE)
+
+(DEFUN DEMO ((INKS) (STEPS))
+   (VDU 23 1 0 0 0 0 0 0 0 0 12)
+   (ENVELOPE 1 1 -12 -4 -1 3 6 12 126 -8 -4 -8 126 60)
+   (PAINT '(4 5 6 7) 1)
+   (PAINT '(12 13 14 15) 7)
+   (PAINT '(1 3) 5)
+   (PAINT '(9 11) 4)
+   (PAINT '(2 8 10) 0)
+   (DRAW-LINES)
+   (DRAW-SHADOW)
+   (SETQ INKS (RING (LIST 4 5 6 7 12 13 14 15)))
+   (DRAW-BALL SINES INKS (NTHCDR INKS 4))
+   (SETQ STEPS (MAKE-STEPS))
+   (RECLAIM)
+   (BOUNCE))
+
+; Each step takes two pictures.  The video chip looks at registers
+; 12 and 13 only when a picture begins, so they can be set during
+; the picture before.  PRINC works out what to print, which
+; includes waiting for the end of that picture, and then sends all
+; the colours at once.  Nothing here makes garbage
+(DEFUN BOUNCE ((P) (C))
+   (LOOP
+      (UNTIL (INKEY -99))
+      (SETQ P (CAAR STEPS))
+      (SETQ C (CDAR STEPS))
+      (* 'FX19)
+      (VDU 23 0 12 (CAR P) 0 0 0 0 0 0
+         23 0 13 (CADR P) 0 0 0 0 0 0
+         19 1 (CADDR P) 0 0)
+      (PRINC (PROGN (* 'FX19) C))
+      (COND ((CDDDR P) (SOUND 1 1 60 6)))
+      (SETQ STEPS (CDR STEPS))))
 ```
 
 # Appendix D: The OBLIST of LISP 6.00
