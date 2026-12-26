@@ -2,23 +2,33 @@
 Files related to Acornsoft Lisp
 
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
-- [src](src): the source of the ROM, version 6.00.
-  - [src/maths](src/maths): `MATHS`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
-  - [src/games](src/games): `GAMERAM`, gliding shapes for games, also for sideways RAM and called with `OSWORD`.
-- [doc](doc): the guide to LISP 6.00, and the discs.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a chapter 24 on `MATHRAM` (setting it up, floating point, matrices, sines and logarithms, and turning shapes), a [chapter 25](doc/ADDENDUM.md#chapter-25-how-munch-works) on how the game `MUNCH` works, a [chapter 26](doc/ADDENDUM.md#chapter-26-moving-shapes-with-gameram) on moving shapes with `GAMERAM`, and a [chapter 27](doc/ADDENDUM.md#chapter-27-how-boing-works) on how the bouncing ball of `BOING` works.
-  - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image containing:
-    - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `REALS`, `LINEFIT`, `TRIG` and `DODECA`;
-    - `MUNCH`, a maze game in the style of Pac-Man, written in LISP only;
-    - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements);
+- [lisp](lisp): the source of the ROM, version 6.00. It needs nothing from the other two folders.
+  - [lisp/lispsrc](lisp/lispsrc): the programs that need only LISP: the book's, and `FILTER`, `LETFINAL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `BENCH`, `MUNCH`, `MUNCH2`, `BOING` and `BOING5`.
+- [mathram](mathram): the source of `MATHRAM`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
+  - [mathram/lispsrc](mathram/lispsrc): the LISP programs that need it: `MATHS`, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES` and `DODECA`.
+- [gameram](gameram): the source of `GAMERAM`, gliding shapes for games, also for sideways RAM and called with `OSWORD`.
+  - [gameram/lispsrc](gameram/lispsrc): the LISP programs that need it: `GLIDE`, `MUNCHG` and `MUNCHG2`.
+- [doc](doc): the guides, and a disc for each part.
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-how-munch-works) on how the game `MUNCH` works, and a [chapter 25](doc/ADDENDUM.md#chapter-25-how-boing-works) on how the bouncing ball of `BOING` works.
+  - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
+  - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up, moving shapes, and how the game `MUNCHG` works.
+  - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image that needs nothing but LISP. It contains:
     - `R.LISP600`, the generated LISP 6.00 ROM image;
-    - `MATHS`, LISP functions for calculating with matrices and fractions, `MFUNCS`, sines, logarithms and so on, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, `DODECA`, a tumbling dodecahedron, and `R.MATHRAM`, the program for sideways RAM that they need. Section 24.1 of the [addendum](doc/ADDENDUM.md) explains how to set it up.
-  - [doc/LISP600GAMES.ssd](doc/LISP600GAMES.ssd) is a second disc image, because the first one is full. It has `R.LISP600`, `R.GAMERAM` and four versions of the maze game: `MUNCH`, `MUNCH2` for a second processor, `MUNCHG` for `GAMERAM`, and `MUNCHG2` for both. `GLIDE` has LISP functions for using `GAMERAM` in other programs. `BOING` and `BOING5` show the bouncing ball of the Amiga, and need only LISP.
+    - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE` and `INLINE`;
+    - `MUNCH`, a maze game in the style of Pac-Man, and `MUNCH2`, a version for a second processor;
+    - `BOING` and `BOING5`, the bouncing ball of the Amiga;
+    - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements).
+  - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
+  - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
 
-    See [Running LISP 6.00](#running-lisp-600) below.
+    See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first disc.
 
 The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0). It is the manual for Acornsoft LISP. The guides refer to its chapters and appendices.
+
+### Building everything
+
+The folders [lisp](lisp), [mathram](mathram) and [gameram](gameram) each have their own `Makefile` and build without the others: run `make` in one, and the result is in its `build` folder. They need the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler; [lisp](lisp/README.md#building-it) also needs a C compiler and an emulator. `make` in the main folder builds all three and puts the discs in [doc](doc), and `make doc/MATHRAM.ssd` builds only that disc.
 
 ## Running LISP 6.00
 
@@ -87,25 +97,30 @@ Then try:
 | `CUBE` | addendum 23.17 | `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(SPIN-CUBE 60)` turns a wire cube once round; `(SPIN-CUBE 30 2)` turns it twice as fast |
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
-| `REALS` | addendum 24.2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
-| `LINEFIT` | addendum 24.3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
-| `TRIG` | addendum 24.4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
-| `DODECA` | addendum 24.5 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
-| `MUNCH` | addendum 25 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
-| `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts. On `LISP600GAMES.ssd`; `(MODE 5)`, then `(MUNCH)` |
-| `MUNCHG`, `MUNCHG2` | addendum 25 | versions in which everything glides, without and with a second processor. On `LISP600GAMES.ssd`; they need `GAMERAM` in sideways RAM |
-| `GLIDE` | addendum 26 | with `GAMERAM`: `(MODE 5)`, or `(MODE 133)` on a Master, then `(BOUNCE 40)`, or `(STEER)` with the cursor keys and the space bar. On `LISP600GAMES.ssd` |
-| `BOING`, `BOING5` | addendum 27 | the turning, bouncing ball of the Amiga, in LISP alone. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it. On `LISP600GAMES.ssd` |
+| `MUNCH` | addendum 24 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
+| `MUNCH2` | addendum 24 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
+| `BOING`, `BOING5` | addendum 25 | the turning, bouncing ball of the Amiga. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it |
 
-The book's programs are annotated: read them in [src/lispsrc](src/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
+These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM.ssd` and `GAMERAM.ssd`:
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `MUNCH`, `REALS`, `LINEFIT`, `TRIG`, `MFUNCS`, `MSHAPES` and `DODECA`.
+| File | Book | Try |
+|---|---|---|
+| `REALS` | [MATHRAM](doc/MATHRAM.md) 2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
+| `LINEFIT` | [MATHRAM](doc/MATHRAM.md) 3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
+| `TRIG` | [MATHRAM](doc/MATHRAM.md) 4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
+| `DODECA` | [MATHRAM](doc/MATHRAM.md) 5 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
+| `GLIDE` | [GAMERAM](doc/GAMERAM.md) 1 | `(MODE 5)`, or `(MODE 133)` on a Master, then `(BOUNCE 40)`, or `(STEER)` with the cursor keys and the space bar |
+| `MUNCHG`, `MUNCHG2` | [GAMERAM](doc/GAMERAM.md) 2 | `MUNCH` with everything gliding, without and with a second processor: `(MODE 5)`, or `(MODE 133)` on a Master, then `(MUNCH)` |
+
+The book's programs are annotated: read them in [lisp/lispsrc](lisp/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
+
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `MUNCH` and `BOING`. [doc/MATHRAM.md](doc/MATHRAM.md) and [doc/GAMERAM.md](doc/GAMERAM.md) describe the programs on the other two discs.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 
 ### UTILS compared with the book
 
-The `UTILS` on the disc, and in [src/lispsrc/UTILS](src/lispsrc/UTILS), is a changed version of the file in Appendix B of the book and on the book's original disc. Programs that use `UTILS` work as before.
+The `UTILS` on the disc, and in [lisp/lispsrc/UTILS](lisp/lispsrc/UTILS), is a changed version of the file in Appendix B of the book and on the book's original disc. Programs that use `UTILS` work as before.
 
 - **`APPEND` is removed.** LISP 6.00 has `APPEND` built in, in its image, because quasiquote's `,@` needs it. The two versions do the same job, so loading `UTILS` no longer replaces it.
 - **`LAMBDAP`, `FLAMBDAP` and `MACROP` are added.** The first two are from chapter 22 of the book, and the third is new. They tell what kind of function a value is:
@@ -160,7 +175,7 @@ The times saved are each a share of the original running time, so they add up to
 | Building a 1500-element list with `CONS` | 13.8% | 1.16× |
 | One garbage collection | 9.7% | 1.11× |
 
-The same tests are on the disc, and in [src/lispsrc/BENCH](src/lispsrc/BENCH), so you can run them yourself:
+The same tests are on the disc, and in [lisp/lispsrc/BENCH](lisp/lispsrc/BENCH), so you can run them yourself:
 
 ```lisp
 (* 'EXEC! BENCH)

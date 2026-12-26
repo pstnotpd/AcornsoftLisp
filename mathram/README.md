@@ -6,11 +6,11 @@
 
 ## Using it from LISP
 
-Chapter 24 of the [addendum](../../doc/ADDENDUM.md) is an introduction with examples: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
+The book [Calculating with MATHRAM](../doc/MATHRAM.md) is an introduction with examples: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
 
-The disc image [LISP600BOOK.ssd](../../doc/LISP600BOOK.ssd) has the program as `R.MATHRAM`, and the LISP functions as `MATHS`. On a Master:
+The disc image [MATHRAM.ssd](../doc/MATHRAM.ssd) has the program as `R.MATHRAM`, and the LISP functions as `MATHS`. The source of `MATHS`, and of the other LISP programs that need `MATHRAM`, is in [lispsrc](lispsrc). On a Master:
 
-1. Load LISP and `MATHRAM` into two different sideways RAM banks:
+1. Load LISP, from the disc [LISP600BOOK.ssd](../doc/LISP600BOOK.ssd), and `MATHRAM` into two different sideways RAM banks:
    ```
    *SRLOAD R.LISP600 8000 4
    *SRLOAD R.MATHRAM 8000 5
@@ -171,7 +171,7 @@ Of the cube's 0.21 s a picture, about 0.16 s is the operating system drawing lin
 
 ## Assembling it
 
-`acme -o MATHRAM maths.a` here makes the program; `maths.a` includes `matrix.a`, `shape.a`, `func.a` and `text.a`. The rest of this guide describes the OSWORD calls, for use from other languages.
+`make` here makes the program as `build/MATHRAM`, with the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler. `acme -o MATHRAM maths.a` does the same without `make`; `maths.a` includes `matrix.a`, `shape.a`, `func.a` and `text.a`. The rest of this guide describes the OSWORD calls, for use from other languages.
 
 ## Numbers
 

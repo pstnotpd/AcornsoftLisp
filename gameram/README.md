@@ -4,9 +4,9 @@
 
 **It is not a ROM image.** It must run from sideways RAM, because it keeps the shapes and its tables in its own bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD, and `*HELP` shows `GAMES 0.01 needs sideways RAM`.
 
-The disc image [LISP600GAMES.ssd](../../doc/LISP600GAMES.ssd) has it as `R.GAMERAM`. On a Master, type `*SRLOAD R.GAMERAM 8000 5` and press CTRL-BREAK. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
+The disc image [GAMERAM.ssd](../doc/GAMERAM.ssd) has it as `R.GAMERAM`. On a Master, type `*SRLOAD R.GAMERAM 8000 5` and press CTRL-BREAK. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
 
-Chapter 26 of the [addendum](../../doc/ADDENDUM.md#chapter-26-moving-shapes-with-gameram) is an introduction for LISP, with the file `GLIDE`, and section 25.6 shows how two versions of the game `MUNCH` use it.
+The book [Moving shapes with GAMERAM](../doc/GAMERAM.md) is an introduction for LISP, with the file `GLIDE`. Its chapter 2 shows how two versions of the game `MUNCH` use it. The LISP sources of these are in [lispsrc](lispsrc).
 
 ## The parameter block
 
@@ -67,4 +67,4 @@ Everything is drawn in exclusive-or during event 4, which comes at the start of 
 
 ## Building it
 
-Assemble with [ACME](https://sourceforge.net/projects/acme-crossass/): `acme -o GAMERAM games.a`. The program is 2K long.
+`make` here makes the program as `build/GAMERAM`, with the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler. `acme -o GAMERAM games.a` does the same without `make`. The program is 2K long.

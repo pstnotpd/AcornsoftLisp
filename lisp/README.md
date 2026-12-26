@@ -16,10 +16,14 @@ The editor, `EDIT`, has moved from the image to a file on the disc.
 
 The [addendum](../doc/ADDENDUM.md) to the book describes what is new and every built-in name, and [Changes](Changes) lists every change since 4.06 with how it works.
 
-[`make-ssd.py`](make-ssd.py) puts the ROM on a DFS disc image. Run it here, where the ROM is built:
+## Building it
 
-```
-python3 make-ssd.py LISP600.ssd "LISP 6.00" R.LISP600=LISP600
-```
+`make` here builds the ROM as `build/LISP600`; `make BUILD=folder` puts everything in another folder, and `make clean` removes it. It needs the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler and a C compiler.
+
+Part of the ROM, the image, is saved by LISP itself after it has read [`init.lsp`](init.lsp), so the build has to run LISP on an emulator. It uses the program `run-bbc` for that. If you don't have it, use another emulator with `make MAKEIMAGE=command`, or do that step by hand; the [Makefile](Makefile) explains both.
+
+`make doc/LISP600BOOK.ssd` in the [main folder](..) builds the ROM and puts it on a disc with the programs.
+
+The programs in [lispsrc](lispsrc) need only this LISP. Those that use a program in sideways RAM are with its source, in [mathram](../mathram) and [gameram](../gameram).
 
 The [main README](../README.md#running-lisp-600) explains how to load and start it.
