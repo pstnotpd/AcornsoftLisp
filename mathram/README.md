@@ -8,7 +8,7 @@
 
 The disc image [MATHRAM.ssd](../doc/MATHRAM.ssd) has it as `R.MATHRAM`. On a Master, type `*SRLOAD R.MATHRAM 8000 5` and press CTRL-BREAK. `*ROMS` should now list `MATHS 01`. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
 
-The book [Calculating with MATHRAM](../doc/MATHRAM.md) is an introduction: setting it up, calling it from any language, two examples in BASIC, and then its use from LISP. The BASIC programs are in [basic](basic), and the LISP programs in [lispsrc](lispsrc).
+The book [Calculating with MATHRAM](../doc/MATHRAM.md) is an introduction: setting it up, calling it from any language, two examples in BASIC and five in assembler, and then its use from LISP. The BASIC programs are in [basic](basic), and the LISP programs in [lispsrc](lispsrc).
 
 ## An example in BASIC
 
@@ -21,7 +21,7 @@ A%=179:X%=block:Y%=block DIV 256:CALL &FFF1
 IF block?3=0 c%=block?6 ELSE PRINT "Error ";block?3
 ```
 
-[BSOLVE](basic/BSOLVE.bas) is a complete program, which also makes the matrices and prints the answer.
+[BSOLVE](basic/BSOLVE.bas) is a complete program, which also makes the matrices and prints the answer. [AROOT](basic/AROOT.bas), [AMEAN](basic/AMEAN.bas), [AMATRIX](basic/AMATRIX.bas), [ASINE](basic/ASINE.bas) and [ACUBE](basic/ACUBE.bas) call `MATHRAM` from machine code, with BASIC's assembler.
 
 ## Assembling it
 

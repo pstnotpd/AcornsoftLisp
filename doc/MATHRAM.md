@@ -10,7 +10,7 @@
 It sits in sideways RAM, and does not belong to any language. A program calls it through `OSWORD`, a routine of the operating system. BASIC can do that, and so can assembler, LISP and most other languages.
 
 - [Chapter 1](#chapter-1-setting-up-and-calling-mathram) is for everyone. It explains how to set `MATHRAM` up and how to call it.
-- [Chapter 2](#chapter-2-mathram-from-basic) has two examples in BASIC.
+- [Chapter 2](#chapter-2-mathram-from-basic-and-assembler) has two examples in BASIC, and five in assembler.
 - [Chapter 3](#chapter-3-mathram-from-lisp) explains how to use it from LISP 6.00, and chapters 4 to 7 have LISP functions and examples for each of the four subjects.
 
 You need a computer with sideways RAM. `MATHRAM` and all the programs in this book are on the disc [`MATHRAM.ssd`](MATHRAM.ssd). The sources are also in the folders [`mathram/basic`](../mathram/basic) and [`mathram/lispsrc`](../mathram/lispsrc).
@@ -23,10 +23,16 @@ You need a computer with sideways RAM. `MATHRAM` and all the programs in this bo
   - [1.5 When something goes wrong](#15-when-something-goes-wrong)
   - [1.6 With a second processor](#16-with-a-second-processor)
   - [1.7 Points to remember](#17-points-to-remember)
-- [Chapter 2: MATHRAM from BASIC](#chapter-2-mathram-from-basic)
+- [Chapter 2: MATHRAM from BASIC and assembler](#chapter-2-mathram-from-basic-and-assembler)
   - [2.1 Solving equations: BSOLVE](#21-solving-equations-bsolve)
   - [2.2 A shape that turns: BSPIN](#22-a-shape-that-turns-bspin)
-  - [2.3 Suggestions for further work](#23-suggestions-for-further-work)
+  - [2.3 From assembler: AROOT](#23-from-assembler-aroot)
+  - [2.4 Arithmetic: AMEAN](#24-arithmetic-amean)
+  - [2.5 Matrices: AMATRIX](#25-matrices-amatrix)
+  - [2.6 Whole numbers: ASINE](#26-whole-numbers-asine)
+  - [2.7 A turning cube: ACUBE](#27-a-turning-cube-acube)
+  - [2.8 In programs of your own](#28-in-programs-of-your-own)
+  - [2.9 Suggestions for further work](#29-suggestions-for-further-work)
 - [Chapter 3: MATHRAM from LISP](#chapter-3-mathram-from-lisp)
   - [3.1 The LISP files](#31-the-lisp-files)
   - [3.2 How LISP calls MATHRAM](#32-how-lisp-calls-mathram)
@@ -123,7 +129,7 @@ LDY #block DIV 256
 JSR &FFF1
 ```
 
-`MATHRAM` borrows some zero page while it works, and puts it back. The next chapter shows the same call in BASIC, and chapter 3 in LISP.
+`MATHRAM` borrows some zero page while it works, and puts it back. The next chapter shows the same call in BASIC, with complete programs in assembler from section 2.3 on, and chapter 3 in LISP.
 
 ## 1.4 The operations
 
@@ -172,13 +178,24 @@ DFS 0.90 takes every `OSWORD` number above 127 for its own, so `MATHRAM` may not
 - One call for a lot of work is much faster than many small ones.
 - Free the matrices that are no longer needed. They even survive BREAK.
 
-# Chapter 2: MATHRAM from BASIC
+# Chapter 2: MATHRAM from BASIC and assembler
 
-BASIC has fractions, sines and logarithms of its own. What `MATHRAM` can add is work on whole tables of numbers, and shapes that turn. This chapter has an example of each. Both are on the `MATHRAM` disc. Start them with `CHAIN`:
+BASIC has fractions, sines and logarithms of its own. What `MATHRAM` can add is work on whole tables of numbers, and shapes that turn. This chapter has an example of each. Machine code has no fractions at all, and the other examples show how `MATHRAM` provides them there. They use the assembler that is part of BASIC. All the programs are on the `MATHRAM` disc:
+
+| Program | Language | What it does |
+|---|---|---|
+| `BSOLVE` | BASIC | solves two equations |
+| `BSPIN` | BASIC | turns a triangle |
+| `AROOT` | assembler | square roots |
+| `AMEAN` | assembler | the mean of the numbers that you type |
+| `AMATRIX` | assembler | inverts and multiplies matrices, and solves three equations |
+| `ASINE` | assembler | draws a sine curve |
+| `ACUBE` | assembler | turns a cube, without its hidden lines |
+
+The names of the programs in BASIC begin with a B, and those of the programs in assembler with an A. Start them all with `CHAIN`, for example
 
 ```
 CHAIN "BSOLVE"
-CHAIN "BSPIN"
 ```
 
 ## 2.1 Solving equations: BSOLVE
@@ -297,11 +314,723 @@ On a Model B the triangle turns once round in about 10 seconds. On a Master, `MO
 
 `block!10` stores four bytes at once: the *x* and *y* of the middle, of two bytes each.
 
-## 2.3 Suggestions for further work
+## 2.3 From assembler: AROOT
+
+The only arithmetic of the 6502 is adding and subtracting whole numbers. A machine-code program that needs fractions, square roots or sines can leave them to `MATHRAM`. This program asks for a number, prints its square root, and asks for the next one, until RETURN is pressed on an empty line:
+
+```
+>CHAIN "AROOT"
+?2
+1.41421356
+?0.25
+0.5
+?
+```
+
+BASIC only assembles it. From `CALL start` on, everything is done by the machine code and `MATHRAM`. It needs BASIC II or later, because of `EQUB`, `EQUW` and `EQUS`.
+
+```basic
+   10 REM Square roots in assembler, with MATHRAM
+   20 DIM block 40,code 250
+   30 osnewl=&FFE7:oswrch=&FFEE:osword=&FFF1
+   40 FOR pass=0 TO 2 STEP 2
+   50 P%=code
+   60 [OPT pass
+   70 .start
+   80 LDA #ASC"?":JSR oswrch
+   90 \ Read a line into the block, from byte 10
+  100 LDX #line MOD 256:LDY #line DIV 256
+  110 LDA #0:JSR osword
+  120 BCS done \ ESCAPE
+  130 CPY #0:BEQ done \ nothing typed
+  140 \ Turn the text into a number
+  150 STY block+9
+  160 LDA #0:STA block+4
+  170 LDA #36:JSR maths
+  180 \ Take its square root, function 4
+  190 LDA #4:STA block+9
+  200 LDA #37:JSR maths
+  210 \ Make a matrix of 1 row and 1 column
+  220 LDA #1:STA block+7:STA block+8
+  230 LDA #16:JSR maths
+  240 \ Put the number in, and get it as text
+  250 LDA #1:STA block+9
+  260 LDA #0:STA block+7:STA block+8
+  270 LDA #19:JSR maths
+  280 LDA #22:JSR maths
+  290 \ Free the matrix
+  300 LDA #17:JSR maths
+  310 \ Print the text
+  320 LDX #0
+  330 .print
+  340 LDA block+10,X:JSR oswrch
+  350 INX:CPX block+9:BNE print
+  360 JSR osnewl
+  370 JMP start
+  380 .done
+  390 RTS
+  400 \
+  410 \ Call MATHRAM with the operation in A
+  420 .maths
+  430 STA block+2
+  440 LDA #40:STA block:STA block+1
+  450 LDA #255:STA block+3
+  460 LDX #block MOD 256:LDY #block DIV 256
+  470 LDA #179:JSR osword
+  480 LDA block+3:BNE wrong
+  490 RTS
+  500 .wrong
+  510 CMP #255:BEQ absent
+  520 STA failed+1 \ the status becomes ERR
+  530 .failed
+  540 BRK:EQUB 0
+  550 EQUS "No square root":EQUB 0
+  560 .absent
+  570 BRK:EQUB 255
+  580 EQUS "No MATHRAM":EQUB 0
+  590 \
+  600 \ For OSWORD 0, the address, length and characters
+  610 .line
+  620 EQUW block+10
+  630 EQUB 28:EQUB 32:EQUB 126
+  640 ]
+  650 NEXT
+  660 CALL start
+```
+
+### The subroutine maths
+
+All the calls go through the subroutine `maths`, with the operation in A. It fills in the first four bytes of the block, and calls `OSWORD` with 179 in A and the address of the block in X and Y. Afterwards it looks at the status. It is short enough to copy into any program.
+
+If the status is not 0, the program stops with an ordinary error, which is a `BRK` followed by a number and a message. Line 520 makes the status the number of the error, so that it is in `ERR`. For −4 that is 11, and for a word instead of a number it is 12, as in the table of section 1.5.
+
+### Six calls for a square root
+
+The rest of the block stays as it is between two calls, except for the bytes that an operation answers in. Each call can therefore use what the last one left:
+
+| Operation | What it does here |
+|---|---|
+| 36 | turns the text from byte 10 on into a number of five bytes, in the same place. Byte 4 is 0, so that it isn't put in a matrix as well |
+| 37 | replaces that number by its square root, as byte 9 is 4 |
+| 16 | makes a matrix of one row and one column |
+| 19 | puts the number in it |
+| 22 | turns it into text, again from byte 10 on, with the length in byte 9 |
+| 17 | frees the matrix |
+
+The matrix is there only because operation 22 takes its number from one. A program that goes on calculating with the result needs only the first two calls.
+
+The text is typed straight into the block. `OSWORD` with 0 in A, which reads a line from the keyboard, has a block of its own at `line`: the address for the text, the greatest length, and the lowest and highest character that it accepts.
+
+## 2.4 Arithmetic: AMEAN
+
+This program prints the mean of all the numbers that have been typed so far, each time that another is added:
+
+```
+>CHAIN "AMEAN"
+?2
+2
+?5
+3.5
+?1E3
+335.666667
+?
+```
+
+It keeps the total in five bytes of its own, at `total`. The arithmetic of `MATHRAM` takes its first number from bytes 4 to 8, and its second from bytes 9 to 13. The result takes the place of the first number.
+
+- **Operation 1** adds the new number to the total. The text has been turned into a number at byte 10, so it must first move down by one byte.
+- **Operation 5** makes a 5-byte number of the count, which is an ordinary 16-bit number.
+- **Operation 4** divides the total by the count.
+- **The subroutine `show`** prints the result, in the same way as `AROOT`.
+
+```basic
+   10 REM The mean of numbers, in assembler, with MATHRAM
+   20 DIM block 40,code 400
+   30 osnewl=&FFE7:oswrch=&FFEE:osword=&FFF1
+   40 FOR pass=0 TO 2 STEP 2
+   50 P%=code
+   60 [OPT pass
+   70 .start
+   80 \ Begin with a total and a count of 0
+   90 LDA #0:LDX #6
+  100 .clear
+  110 STA total,X:DEX:BPL clear
+  120 .next
+  130 LDA #ASC"?":JSR oswrch
+  140 \ Read a line into the block, from byte 10
+  150 LDX #line MOD 256:LDY #line DIV 256
+  160 LDA #0:JSR osword
+  170 BCS done \ ESCAPE
+  180 CPY #0:BNE typed
+  190 .done
+  200 RTS
+  210 .typed
+  220 \ Turn the text into a number
+  230 STY block+9
+  240 LDA #0:STA block+4
+  250 LDA #36:JSR maths
+  260 \ Move it to byte 9, as the second number
+  270 LDX #0
+  280 .move
+  290 LDA block+10,X:STA block+9,X
+  300 INX:CPX #5:BNE move
+  310 \ Add it to the total
+  320 JSR first
+  330 LDA #1:JSR maths
+  340 LDX #4
+  350 .keep
+  360 LDA block+4,X:STA total,X
+  370 DEX:BPL keep
+  380 \ Count it, and make the count a 5-byte number
+  390 INC count:BNE counted
+  400 INC count+1
+  410 .counted
+  420 LDA count:STA block+4
+  430 LDA count+1:STA block+5
+  440 LDA #5:JSR maths
+  450 \ Divide the total by it
+  460 LDX #4
+  470 .second
+  480 LDA block+4,X:STA block+9,X
+  490 DEX:BPL second
+  500 JSR first
+  510 LDA #4:JSR maths
+  520 JSR show
+  530 JMP next
+  540 \
+  550 \ Make the total the first number
+  560 .first
+  570 LDX #4
+  580 .copy
+  590 LDA total,X:STA block+4,X
+  600 DEX:BPL copy
+  610 RTS
+  620 \
+  630 \ Print the number at byte 4
+  640 .show
+  650 LDX #4
+  660 .shift
+  670 LDA block+4,X:STA block+10,X
+  680 DEX:BPL shift
+  690 LDA #1:STA block+7:STA block+8
+  700 LDA #16:JSR maths \ make a matrix
+  710 LDA #1:STA block+9
+  720 LDA #0:STA block+7:STA block+8
+  730 LDA #19:JSR maths \ put the number in
+  740 LDA #22:JSR maths \ get it as text
+  750 LDA #17:JSR maths \ free the matrix
+  760 LDX #0
+  770 .print
+  780 LDA block+10,X:JSR oswrch
+  790 INX:CPX block+9:BNE print
+  800 JMP osnewl
+  810 \
+  820 \ Call MATHRAM with the operation in A
+  830 .maths
+  840 STA block+2
+  850 LDA #40:STA block:STA block+1
+  860 LDA #255:STA block+3
+  870 LDX #block MOD 256:LDY #block DIV 256
+  880 LDA #179:JSR osword
+  890 LDA block+3:BNE wrong
+  900 RTS
+  910 .wrong
+  920 CMP #255:BEQ absent
+  930 STA failed+1 \ the status becomes ERR
+  940 .failed
+  950 BRK:EQUB 0
+  960 EQUS "Wrong number":EQUB 0
+  970 .absent
+  980 BRK:EQUB 255
+  990 EQUS "No MATHRAM":EQUB 0
+ 1000 \
+ 1010 .total
+ 1020 EQUD 0:EQUB 0
+ 1030 .count
+ 1040 EQUW 0
+ 1050 \ For OSWORD 0, the address, length and characters
+ 1060 .line
+ 1070 EQUW block+10
+ 1080 EQUB 28:EQUB 32:EQUB 126
+ 1090 ]
+ 1100 NEXT
+ 1110 CALL start
+```
+
+## 2.5 Matrices: AMATRIX
+
+Multiplying matrices is a lot of work in assembler, and solving equations is much more. Here each is one call. The program takes a table of three rows and three columns, *A*, and prints its inverse. Then it solves these equations:
+
+- 2*x* + *y* − *z* = 8
+- −3*x* − *y* + 2*z* = −11
+- −2*x* + *y* + 2*z* = −3
+
+Last, it multiplies *A* by the answer, to check it:
+
+```
+X, where A times X = B
+            2
+            3
+           -1
+
+A times X
+            8
+          -11
+           -3
+```
+
+Some elements of the inverse are printed as 0.999999999 instead of 1. Those are rounding errors in the last of the nine digits.
+
+- **The subroutine `make`** makes a matrix from a table in the program: the number of rows, the number of columns, and then the numbers, of one byte each. Operation 21 puts them in the matrix one at a time. It needs the number as 16 bits, so `make` puts 0 or 255 in byte 11, for a positive or a negative one.
+- **The subroutine `new`** does a calculation that begins with *A*. The 0 in byte 6 asks for a new matrix for the result, and its number comes back there. A matrix is therefore as easy to pass from one subroutine to another as a single byte.
+- **Operation 28** solves the equations. With 0 as the second matrix, it gives the inverse.
+- **Operation 23** multiplies two matrices.
+- **The subroutine `show`** prints a matrix of any size. Operation 18 tells how many rows and columns it has.
+
+At the end operation 17 frees *A*, and with it all the matrices that were made later. If a call goes wrong, `wrong` does the same before it reports the error.
+
+```basic
+   10 REM Matrices in assembler, with MATHRAM
+   20 DIM block 40,code 600
+   30 osnewl=&FFE7:oswrch=&FFEE:osword=&FFF1
+   40 table=&70:item=&72:row=&73:col=&74
+   50 FOR pass=0 TO 2 STEP 2
+   60 P%=code
+   70 [OPT pass
+   80 .start
+   90 LDA #0:STA a
+  100 \ Make A and B from the tables
+  110 LDX #left MOD 256:LDY #left DIV 256
+  120 JSR make:STA a
+  130 LDX #right MOD 256:LDY #right DIV 256
+  140 JSR make:STA b
+  150 LDX #text1 MOD 256:LDY #text1 DIV 256
+  160 LDA a:JSR show
+  170 \ The inverse of A, solving with B=0
+  180 LDA #0:STA block+5
+  190 LDA #28:JSR new
+  200 LDX #text2 MOD 256:LDY #text2 DIV 256
+  210 JSR show
+  220 \ Solve A times X = B
+  230 LDA b:STA block+5
+  240 LDA #28:JSR new:STA x
+  250 LDX #text3 MOD 256:LDY #text3 DIV 256
+  260 JSR show
+  270 \ Multiply A by X, which should give B
+  280 LDA x:STA block+5
+  290 LDA #23:JSR new
+  300 LDX #text4 MOD 256:LDY #text4 DIV 256
+  310 JSR show
+  320 \ Free A, and all that were made after it
+  330 LDA a:STA block+4
+  340 LDA #17:JMP maths
+  350 \
+  360 \ Operation A on matrix a, with a new matrix
+  370 \ for the answer. Its number is returned in A
+  380 .new
+  390 LDX a:STX block+4
+  400 LDX #0:STX block+6
+  410 JSR maths
+  420 LDA block+6
+  430 RTS
+  440 \
+  450 \ Print the text at X and Y, and matrix A
+  460 .show
+  470 STA block+4
+  480 STX table:STY table+1
+  490 LDY #0
+  500 .letter
+  510 LDA (table),Y:BEQ size
+  520 JSR oswrch:INY:BNE letter
+  530 .size
+  540 JSR osnewl
+  550 LDA #18:JSR maths \ rows and columns
+  560 LDA block+7:STA rows
+  570 LDA block+8:STA cols
+  580 LDA #0:STA row
+  590 .line
+  600 LDA #0:STA col
+  610 .element
+  620 LDA row:STA block+7
+  630 LDA col:STA block+8
+  640 LDA #22:JSR maths \ get it as text
+  650 \ Spaces up to a width of 13
+  660 LDX block+9
+  670 .space
+  680 LDA #32:JSR oswrch
+  690 INX:CPX #13:BCC space
+  700 LDX #0
+  710 .print
+  720 LDA block+10,X:JSR oswrch
+  730 INX:CPX block+9:BNE print
+  740 INC col:LDA col
+  750 CMP cols:BNE element
+  760 JSR osnewl
+  770 INC row:LDA row
+  780 CMP rows:BNE line
+  790 JMP osnewl
+  800 \
+  810 \ Make a matrix from the table at X and Y
+  820 .make
+  830 STX table:STY table+1
+  840 LDY #0:LDA (table),Y:STA block+7
+  850 INY:LDA (table),Y:STA block+8
+  860 LDA #16:JSR maths
+  870 LDA #2:STA item
+  880 LDA #1:STA block+9
+  890 LDA #0:STA block+7:STA block+8
+  900 STA block+12 \ no power of ten
+  910 .number
+  920 LDY item:INC item
+  930 LDX #0
+  940 LDA (table),Y:STA block+10
+  950 BPL positive
+  960 DEX
+  970 .positive
+  980 STX block+11
+  990 LDA #21:JSR maths
+ 1000 \ The next column, or the next row
+ 1010 INC block+8
+ 1020 LDY #1:LDA (table),Y
+ 1030 CMP block+8:BNE number
+ 1040 LDA #0:STA block+8
+ 1050 INC block+7
+ 1060 TAY:LDA (table),Y
+ 1070 CMP block+7:BNE number
+ 1080 LDA block+4
+ 1090 RTS
+ 1100 \
+ 1110 \ Call MATHRAM with the operation in A
+ 1120 .maths
+ 1130 JSR call:BNE wrong
+ 1140 RTS
+ 1150 .call
+ 1160 STA block+2
+ 1170 LDA #40:STA block:STA block+1
+ 1180 LDA #255:STA block+3
+ 1190 LDX #block MOD 256:LDY #block DIV 256
+ 1200 LDA #179:JSR osword
+ 1210 LDA block+3
+ 1220 RTS
+ 1230 .wrong
+ 1240 CMP #255:BEQ absent
+ 1250 STA failed+1 \ the status becomes ERR
+ 1260 LDA a:BEQ failed
+ 1270 STA block+4 \ free what has been made
+ 1280 LDA #17:JSR call
+ 1290 .failed
+ 1300 BRK:EQUB 0
+ 1310 EQUS "MATHRAM error":EQUB 0
+ 1320 .absent
+ 1330 BRK:EQUB 255
+ 1340 EQUS "No MATHRAM":EQUB 0
+ 1350 \
+ 1360 .a
+ 1370 EQUB 0
+ 1380 .b
+ 1390 EQUB 0
+ 1400 .x
+ 1410 EQUB 0
+ 1420 .rows
+ 1430 EQUB 0
+ 1440 .cols
+ 1450 EQUB 0
+ 1460 .text1
+ 1470 EQUS "A":EQUB 0
+ 1480 .text2
+ 1490 EQUS "Inverse of A":EQUB 0
+ 1500 .text3
+ 1510 EQUS "X, where A times X = B":EQUB 0
+ 1520 .text4
+ 1530 EQUS "A times X":EQUB 0
+ 1540 \
+ 1550 \ Tables of rows, columns and numbers
+ 1560 .left
+ 1570 EQUB 3:EQUB 3
+ 1580 EQUB 2:EQUB 1:EQUB -1
+ 1590 EQUB -3:EQUB -1:EQUB 2
+ 1600 EQUB -2:EQUB 1:EQUB 2
+ 1610 .right
+ 1620 EQUB 3:EQUB 1
+ 1630 EQUB 8:EQUB -11:EQUB -3
+ 1640 ]
+ 1650 NEXT
+ 1660 CALL start
+```
+
+## 2.6 Whole numbers: ASINE
+
+This program draws a sine curve. The screen needs whole numbers only, and so does operation 35. It takes a 16-bit number and a power of ten, works out the function, multiplies it by another 16-bit number, and gives the nearest whole number:
+
+| Bytes | Contents here |
+|---|---|
+| 4 | 0 |
+| 9 | the function: 0 for the sine |
+| 10, 11 | the angle, in tenths of a degree |
+| 12 | 255, which is −1: the angle is multiplied by 10⁻¹ |
+| 13, 14 | 400, the height of the curve |
+
+The answer, from −400 to 400, is in bytes 10 and 11. Adding 512 to it puts the curve in the middle of the screen. As 512 is &200, only the high byte changes. The numbers are then sent to the screen as `VDU 25`, which is `PLOT`.
+
+```basic
+   10 REM A sine curve in assembler, with MATHRAM
+   20 MODE 4
+   30 DIM block 40,code 250
+   40 oswrch=&FFEE:osword=&FFF1
+   50 FOR pass=0 TO 2 STEP 2
+   60 P%=code
+   70 [OPT pass
+   80 .start
+   90 LDA #0
+  100 STA angle:STA angle+1
+  110 STA x:STA x+1
+  120 LDA #4:STA plot \ move to the first point
+  130 .next
+  140 \ The angle, in tenths of a degree
+  150 LDA angle:STA block+10
+  160 LDA angle+1:STA block+11
+  170 LDA #255:STA block+12 \ times 10 to the power -1
+  180 \ Multiply the sine by 400
+  190 LDA #400 MOD 256:STA block+13
+  200 LDA #400 DIV 256:STA block+14
+  210 LDA #0:STA block+4
+  220 STA block+9 \ function 0 is the sine
+  230 LDA #35:JSR maths
+  240 \ Add 512, for the middle of the screen
+  250 CLC
+  260 LDA block+11:ADC #2:STA block+11
+  270 \ PLOT plot,x,y
+  280 LDA #25:JSR oswrch
+  290 LDA plot:JSR oswrch
+  300 LDA x:JSR oswrch
+  310 LDA x+1:JSR oswrch
+  320 LDA block+10:JSR oswrch
+  330 LDA block+11:JSR oswrch
+  340 LDA #5:STA plot \ draw from now on
+  350 \ The next angle is 4.5 degrees further
+  360 CLC
+  370 LDA angle:ADC #45:STA angle
+  380 BCC across
+  390 INC angle+1
+  400 .across
+  410 CLC
+  420 LDA x:ADC #8:STA x
+  430 BCC next
+  440 INC x+1
+  450 LDA x+1:CMP #5:BNE next \ up to 1280
+  460 RTS
+  470 \
+  480 \ Call MATHRAM with the operation in A
+  490 .maths
+  500 STA block+2
+  510 LDA #40:STA block:STA block+1
+  520 LDA #255:STA block+3
+  530 LDX #block MOD 256:LDY #block DIV 256
+  540 LDA #179:JSR osword
+  550 LDA block+3:BNE wrong
+  560 RTS
+  570 .wrong
+  580 CMP #255:BEQ absent
+  590 STA failed+1 \ the status becomes ERR
+  600 .failed
+  610 BRK:EQUB 0
+  620 EQUS "MATHRAM error":EQUB 0
+  630 .absent
+  640 BRK:EQUB 255
+  650 EQUS "No MATHRAM":EQUB 0
+  660 \
+  670 .angle
+  680 EQUW 0
+  690 .x
+  700 EQUW 0
+  710 .plot
+  720 EQUB 0
+  730 ]
+  740 NEXT
+  750 CALL start
+```
+
+## 2.7 A turning cube: ACUBE
+
+A cube turns about two axes until a key is pressed, and only the sides that can be seen are drawn. `MATHRAM` works out the corners, decides which lines are hidden, and draws the others. The program has little more to do than to supply four matrices:
+
+| Matrix | Size | Contents |
+|---|---|---|
+| corners | 8 rows of 3 | *x*, *y* and *z*, in hundreds: *x* is to the right, *y* up, and *z* towards you |
+| edges | 12 rows of 4 | two corners, and the two sides that meet there. All are counted from 1 |
+| sides | 6 rows of 3 | the direction in which each side faces |
+| picture | 8 rows of 2 | nothing: `MATHRAM` remembers in it what it has drawn |
+
+`make` is the subroutine of `AMATRIX`, with a power of ten for each table. The numbers come from `DATA` lines. `FNbytes` puts them in the program while it is assembled: `OPT` only gives the assembler a reason to call it.
+
+The block for operation 33 is laid out in advance at `spin`, and the numbers of the matrices are put into it as they are made. `MATHRAM` leaves the angles for the next picture in bytes 15 to 20, so the same block can be sent again and again. Each call draws five pictures. In between, `OSBYTE` with 129 looks whether a key has been pressed.
+
+After ESCAPE, operation 33 stops with status 6. The program then frees its matrices and returns, and BASIC reports the ESCAPE.
+
+```basic
+   10 REM A turning cube in assembler, with MATHRAM
+   20 MODE 4
+   30 GCOL 3,1
+   40 VDU 23,1,0;0;0;0;
+   50 DIM block 40,code 500
+   60 osbyte=&FFF4:osword=&FFF1
+   70 table=&70:item=&72
+   80 FOR pass=0 TO 2 STEP 2
+   90 P%=code
+  100 [OPT pass
+  110 .start
+  120 \ Make the matrices
+  130 LDA #0:STA cube
+  140 LDX #corners MOD 256:LDY #corners DIV 256
+  150 JSR make:STA cube
+  160 LDX #edges MOD 256:LDY #edges DIV 256
+  170 JSR make:STA path
+  180 LDX #sides MOD 256:LDY #sides DIV 256
+  190 JSR make:STA faces
+  200 LDA #8:STA block+7
+  210 LDA #2:STA block+8
+  220 LDA #16:JSR maths
+  230 LDA block+4:STA picture
+  240 \ Fill in the block for operation 33
+  250 LDX #27
+  260 .fill
+  270 LDA spin,X:STA block,X
+  280 DEX:CPX #3:BNE fill
+  290 .turn
+  300 LDA #33:JSR call
+  310 BNE stop \ ESCAPE
+  320 \ Go on until a key is pressed
+  330 LDX #0:LDY #0
+  340 LDA #129:JSR osbyte
+  350 BCS turn
+  360 .stop
+  370 \ Free all four matrices
+  380 LDA cube:STA block+4
+  390 LDA #17:JMP maths
+  400 \
+  410 \ Make a matrix from the table at X and Y
+  420 .make
+  430 STX table:STY table+1
+  440 LDY #0:LDA (table),Y:STA block+7
+  450 INY:LDA (table),Y:STA block+8
+  460 INY:LDA (table),Y:STA block+12
+  470 LDA #16:JSR maths
+  480 LDA #3:STA item
+  490 LDA #1:STA block+9
+  500 LDA #0:STA block+7:STA block+8
+  510 .number
+  520 LDY item:INC item
+  530 LDX #0
+  540 LDA (table),Y:STA block+10
+  550 BPL positive
+  560 DEX
+  570 .positive
+  580 STX block+11
+  590 LDA #21:JSR maths
+  600 \ The next column, or the next row
+  610 INC block+8
+  620 LDY #1:LDA (table),Y
+  630 CMP block+8:BNE number
+  640 LDA #0:STA block+8
+  650 INC block+7
+  660 TAY:LDA (table),Y
+  670 CMP block+7:BNE number
+  680 LDA block+4
+  690 RTS
+  700 \
+  710 \ Call MATHRAM with the operation in A
+  720 .maths
+  730 JSR call:BNE wrong
+  740 RTS
+  750 .call
+  760 STA block+2
+  770 LDA #40:STA block:STA block+1
+  780 LDA #255:STA block+3
+  790 LDX #block MOD 256:LDY #block DIV 256
+  800 LDA #179:JSR osword
+  810 LDA block+3
+  820 RTS
+  830 .wrong
+  840 CMP #255:BEQ absent
+  850 STA failed+1 \ the status becomes ERR
+  860 LDA cube:BEQ failed
+  870 STA block+4 \ free what has been made
+  880 LDA #17:JSR call
+  890 .failed
+  900 BRK:EQUB 0
+  910 EQUS "MATHRAM error":EQUB 0
+  920 .absent
+  930 BRK:EQUB 255
+  940 EQUS "No MATHRAM":EQUB 0
+  950 \
+  960 \ Tables of rows, columns, power of ten, numbers
+  970 .corners
+  980 EQUB 8:EQUB 3:EQUB 2
+  990 OPT FNbytes(24)
+ 1000 .edges
+ 1010 EQUB 12:EQUB 4:EQUB 0
+ 1020 OPT FNbytes(48)
+ 1030 .sides
+ 1040 EQUB 6:EQUB 3:EQUB 0
+ 1050 OPT FNbytes(18)
+ 1060 \
+ 1070 \ The block for operation 33, from byte 0
+ 1080 .spin
+ 1090 EQUD 0
+ 1100 .cube
+ 1110 EQUB 0:EQUB 0
+ 1120 .path
+ 1130 EQUB 0
+ 1140 .faces
+ 1150 EQUB 0:EQUB 0:EQUB 0
+ 1160 EQUW 640:EQUW 512 \ the middle
+ 1170 .picture
+ 1180 EQUB 0
+ 1190 EQUW 0:EQUW 20:EQUW 20 \ the first angles
+ 1200 EQUW 0:EQUW 4:EQUW 2 \ added each time
+ 1210 EQUB 5 \ pictures in a call
+ 1220 ]
+ 1230 RESTORE
+ 1240 NEXT
+ 1250 CALL start
+ 1260 END
+ 1270 REM The corners, in hundreds
+ 1280 DATA -2,-2,-2, 2,-2,-2, 2,2,-2, -2,2,-2
+ 1290 DATA -2,-2,2, 2,-2,2, 2,2,2, -2,2,2
+ 1300 REM The edges: two corners and two sides
+ 1310 DATA 1,2,1,3, 2,3,1,6, 3,4,1,4, 4,1,1,5
+ 1320 DATA 1,5,3,5, 5,6,2,3, 6,7,2,6, 7,8,2,4
+ 1330 DATA 8,5,2,5, 2,6,3,6, 3,7,4,6, 4,8,4,5
+ 1340 REM The sides: the way they face
+ 1350 DATA 0,0,-1, 0,0,1, 0,-1,0, 0,1,0
+ 1360 DATA -1,0,0, 1,0,0
+ 1370 :
+ 1380 REM Put n bytes from DATA in the code
+ 1390 DEF FNbytes(n)
+ 1400 LOCAL i,b
+ 1410 FOR i=1 TO n
+ 1420 READ b:?P%=b:P%=P%+1
+ 1430 NEXT
+ 1440 =pass
+```
+
+## 2.8 In programs of your own
+
+- `OSWORD` does not keep A, X and Y. Save them if they are still needed.
+- `MATHRAM` borrows the 50 bytes of zero page from &30 to &61, and puts them back before it returns. A program can use them, but its interrupt and event routines can't.
+- Don't call `MATHRAM` from an interrupt or event routine.
+- A program for a language ROM or a second processor makes the call in the same way. The block must be in memory that can be written to.
+- Another assembler needs other words for `EQUB`, `EQUW`, `EQUS`, `MOD` and `DIV`, and the instructions are the same.
+
+## 2.9 Suggestions for further work
 
 1. Change `BSPIN` to draw a pentagon. The picture needs as many rows as there are corners.
 2. Use operation 23, which multiplies two matrices, to check the answer of `BSOLVE`.
 3. Operation 37 finds the function of a number of five bytes. Is it faster than `SIN` in BASIC, if all of `PROCcall` is counted?
+4. Change `AROOT` to print sines. Only one line has to be different, apart from the message.
+5. Let `AROOT` read two numbers and print their product, with operation 3. The numbers must be in bytes 4 to 8 and 9 to 13.
+6. Let `AMATRIX` print the determinant of *A* as well. Operation 29 gives it as a number at byte 10.
+7. Change the tables of `ACUBE` to make a pyramid.
 
 # Chapter 3: MATHRAM from LISP
 
