@@ -1,14 +1,184 @@
 # MATHS: arithmetic, functions, matrices and turning shapes for sideways RAM
 
-`MATHS` adds floating-point arithmetic, functions such as sines and logarithms, matrix calculations and fast drawing of turned shapes to the BBC Micro as OSWORD &B3 (179), for LISP 6.00's `OSWORD` or any other language. The LISP file `MATHS` has functions that make it easy to use from LISP.
+`MATHS` adds floating-point arithmetic, functions such as sines and logarithms, matrix calculations and fast drawing of turned shapes to the BBC Micro as OSWORD &B3 (179), for any language that can call `OSWORD`, such as BASIC, assembler or LISP 6.00. It also works from a second processor.
 
 **It is not a ROM image.** It must run from sideways RAM, because it keeps its workspace and matrices in its own 16K bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD and `*HELP` shows `MATHS 0.06 needs sideways RAM`.
 
+## Loading it
+
+The disc image [MATHRAM.ssd](../doc/MATHRAM.ssd) has it as `R.MATHRAM`. On a Master, type `*SRLOAD R.MATHRAM 8000 5` and press CTRL-BREAK. `*ROMS` should now list `MATHS 01`. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
+
+The book [Calculating with MATHRAM](../doc/MATHRAM.md) is an introduction: setting it up, calling it from any language, two examples in BASIC, and then its use from LISP. The BASIC programs are in [basic](basic), and the LISP programs in [lispsrc](lispsrc).
+
+## An example in BASIC
+
+This multiplies two matrices that exist already, with the numbers `a%` and `b%`, and makes a new one, `c%`. `block` is an area of at least 10 bytes, from `DIM block 10`:
+
+```basic
+block?0=10:block?1=10:block?2=23:block?3=255
+block?4=a%:block?5=b%:block?6=0
+A%=179:X%=block:Y%=block DIV 256:CALL &FFF1
+IF block?3=0 c%=block?6 ELSE PRINT "Error ";block?3
+```
+
+[BSOLVE](basic/BSOLVE.bas) is a complete program, which also makes the matrices and prints the answer.
+
+## Assembling it
+
+`make` here makes the program as `build/MATHRAM`, with the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler. `acme -o MATHRAM maths.a` does the same without `make`; `maths.a` includes `matrix.a`, `shape.a`, `func.a` and `text.a`.
+
+## Numbers
+
+Numbers are in BBC BASIC's 5-byte format, with about 9 digits: the exponent plus 128, then the 32-bit mantissa, top byte first, with the sign in place of its top bit. An exponent of 0 means the number 0. For example, 3.5 is `130 96 0 0 0`.
+
+## Arithmetic
+
+| Byte | Meaning |
+|---|---|
+| 0, 1 | number of bytes sent and returned (14 for all of these) |
+| 2 | operation |
+| 3 | status; set it to 255 first. If it is still 255 afterwards, `MATHS` isn't there |
+| 4–8 | first number, and the result |
+| 9–13 | second number |
+
+| Operation | Result |
+|---|---|
+| 0 | bytes 4, 5: version (6); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
+| 1, 2, 3, 4 | first number +, −, ×, ÷ second number |
+| 5 | the 16-bit integer in bytes 4, 5 as a floating-point number |
+| 6 | the floating-point number as the nearest 16-bit integer, in bytes 4, 5 |
+
+From LISP, 7 ÷ 2:
+
+```lisp
+(PROGN (OSWORD 179 '(14 14 4 255 131 96 0 0 0 130 0 0 0 0))
+   (BYTES 1539 6))
+```
+
+The value is `(0 130 96 0 0 0)`: status 0, then 3.5.
+
+## Matrices
+
+A matrix is known by a number, from 1 to 16. Freeing a matrix also frees all those made after it. Matrices survive BREAK, but not switching off.
+
+| Byte | Meaning |
+|---|---|
+| 0, 1 | number of bytes sent and returned: at least 10, plus any data; at most 127 with a second processor |
+| 2, 3 | operation and status, as above |
+| 4, 5, 6 | matrices A, B and C |
+| 7, 8 | row and column, counted from 0 |
+| 9 | count |
+| 10 on | data |
+
+| Operation | What it does |
+|---|---|
+| 16 | Makes a matrix filled with 0, with the number of rows in byte 7 and of columns in byte 8. Returns its number in byte 4 |
+| 17 | Frees A and all matrices made after it |
+| 18 | Returns A's rows in byte 7 and columns in byte 8 |
+| 19, 20 | Puts numbers in A, or gets them: as many as the count, 5 bytes each, from the row and column on. At the end of a row they go on with the next. At most 23 fit in 127 bytes |
+| 21 | Puts integers in A, 3 bytes each: a 16-bit integer, low byte first, and a power of ten from −128 to 127. `58 1 -2` is 314 × 10⁻² = 3.14. At most 39 fit in 127 bytes |
+| 22 | Returns one element of A as text from byte 10, up to 16 characters, with its length in byte 9 |
+| 23 | C = A × B |
+| 24, 25 | C = A + B, C = A − B |
+| 26 | C = A × the 5-byte number at byte 10 |
+| 27 | C = A with its rows and columns exchanged |
+| 28 | Solves A × C = B for C, which can have several columns. If B is 0, C is the inverse of A |
+| 29 | Returns the determinant of A, a 5-byte number, at byte 10 |
+
+For operations 23 to 28, if C is 0 a new matrix is made and its number is returned in byte 6. Otherwise C must already have the right size. C can be the same matrix as A or B in operations 24 to 26, and the same as B in 28.
+
+Solving uses LU decomposition with row exchanges, and needs room for a temporary copy of A. So does the determinant.
+
+## Turning and drawing
+
+A shape is a matrix with 2 or 3 columns and a point in each row. Angles are whole degrees, and angles and screen positions are 16-bit integers, low byte first.
+
+| Operation | What it does |
+|---|---|
+| 30 | C = the 3 × 3 matrix that turns a shape by the angle at byte 10 in the plane of the screen, then the one at 12 about the y axis, then the one at 14 about the x axis |
+| 31 | Draws shape A, turned by matrix B, along path C, with its middle at the x at byte 10 and the y at 12. Byte 9 is the `PLOT` code for the lines, or 0 for 13. Byte 14 is a picture. B, C and the picture can be 0. Byte 7 is a matrix of faces, or 0 to draw all lines |
+| 32 | C = a regular polygon with the number of corners in byte 7, and the integer at byte 10 as its radius |
+| 33 | Draws as many pictures of A as the number at byte 27. Bytes 6, 7 and 9 to 14 are as for 31. The angles are at 15, 17 and 19, in the order of operation 30, and those at 21, 23 and 25 are added to them after each picture. Returns the next angles at 15 to 20 |
+
+For operations 30 and 32, C is as for 23 to 28. A path is a matrix of any shape with point numbers from 1, negative to move instead of draw. With a matrix of faces, which has 3 columns with the direction each face points in, C has 4 columns instead: the two points of an edge and the numbers of its two faces, or 0. An edge is drawn if one of its faces points towards the front. A shape can have at most twice as many faces as points. Point and face numbers must be integers. A picture is a matrix with 2 columns and as many rows as A, filled with 0 to begin with. Operations 31 and 33 keep the screen positions in it in a form of their own, which calculations take as 0.
+
+Drawing needs room for 10 bytes a point and a free matrix number while it works, and operation 33 for a 3 × 3 matrix as well. All positions are worked out before the old picture is rubbed out. If ESCAPE is pressed, a picture may be left half drawn.
+
+## Numbers from text
+
+| Operation | What it does |
+|---|---|
+| 36 | Turns the text at byte 10, with its length in byte 9, into a 5-byte number at byte 10. If A is not 0, the number is also stored in that matrix, at the row and column in bytes 7 and 8 |
+
+The text can have a sign, a point and a power of ten: `-3.14`, `.5`, `6.02E23`. It can be up to 28 characters long; digits after the first 11 or 12 make no difference. Anything else gives status 12. A number too close to 0 becomes 0. In 12,000 random numbers the largest error was 0.2 × 10⁻⁹ of the value. It takes about 2 ms.
+
+## Functions
+
+| Operation | What it does |
+|---|---|
+| 34 | C = the function of each element of A. C is as for 23 to 28, and can be A |
+| 35 | The function of the integer at byte 10 times the power of ten at 12, multiplied by the integer at 13. Returns the nearest integer at bytes 10 and 11. If byte 4 is not 0, the function of the 5-byte number at 15 is taken instead |
+| 37 | The function of the 5-byte number at byte 10, returned at byte 10 |
+
+Byte 9 is the number of the function: 0 SIN, 1 COS, 2 TAN, 3 ATN, 4 SQRT, 5 EXP or 6 LN. Angles are in degrees.
+
+| Function | Time | Largest error found |
+|---|---|---|
+| SIN, COS | 5.9 ms | 2.3 × 10⁻¹⁰ |
+| TAN | 9.8 ms | 3.2 × 10⁻⁹ of the value |
+| ATN | 8.9 ms | 0.8 × 10⁻⁹ of the value |
+| SQRT | 6.4 ms | 0.2 × 10⁻⁹ of the value |
+| EXP | 8.4 ms | 0.3 × 10⁻⁹ of the value |
+| LN | 9.3 ms | 0.8 × 10⁻⁹ of the value |
+
+The errors are from about 2,800 numbers for each function in each of three runs. Very close to a whole multiple of 90 degrees, where a sine, cosine or tangent is nearly 0, the error is larger compared with the value. The angles are taken as exact, so a large angle with a fraction gives fewer digits. Sines of whole degrees come from a table.
+
+## Status
+
+| Status | Meaning |
+|---|---|
+| 0 | done |
+| 1 | unknown operation |
+| 2 | overflow |
+| 3 | division by zero |
+| 4 | too big for a 16-bit integer |
+| 5 | the matrix is singular, as far as 32 bits can tell |
+| 6 | ESCAPE was pressed |
+| 7 | no matrix with that number |
+| 8 | the sizes don't match, or C may not be the same matrix as A or B |
+| 9 | no room, or 16 matrices already |
+| 10 | elements outside the matrix |
+| 11 | square root of a negative number, or logarithm of 0 or a negative number |
+| 12 | the text is not a number |
+
+If the status isn't 0, any matrix the operation made is freed again.
+
+## Size and speed
+
+The program is 10.7K, 2K of it a table of squares, which leaves 5,416 bytes of the bank for matrices. That is room for three of 19 × 19, or for solving 23 equations. Measured in jsbeeb at 2 MHz:
+
+| Size | Multiply | Solve, one right-hand side | Inverse | Determinant |
+|---|---|---|---|---|
+| 3 × 3 | 0.02 s | 0.03 s | 0.05 s | 0.02 s |
+| 10 × 10 | 0.6 s | 0.5 s | 1.1 s | 0.4 s |
+| 19 × 19 | 4.0 s | 2.3 s | 6.1 s | 2.0 s |
+
+| Routine | Cycles | Time |
+|---|---|---|
+| Multiply two numbers | 887 | 0.44 ms |
+| Divide | 3,311 | 1.7 ms |
+| One term of a dot product, fractions | 1,136 | 0.57 ms |
+| One term of a dot product, small integers | 725 | 0.36 ms |
+| Rotation about two axes | 19,000 | 9.5 ms |
+| Working out a cube's 8 points and sending 16 `PLOT`s, without the time to draw them | 71,600 | 36 ms |
+
+`MATHS` itself adds about 1 ms to each call; the operating system and LISP take some time as well.
+
+Dot products are added up with 40-bit mantissas and rounded to 32 bits at the end.
+
 ## Using it from LISP
 
-The book [Calculating with MATHRAM](../doc/MATHRAM.md) is an introduction with examples: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
-
-The disc image [MATHRAM.ssd](../doc/MATHRAM.ssd) has the program as `R.MATHRAM`, and the LISP functions as `MATHS`. The source of `MATHS`, and of the other LISP programs that need `MATHRAM`, is in [lispsrc](lispsrc). On a Master:
+The LISP file `MATHS`, on the same disc, has functions that make the calls. On a Master:
 
 1. Load LISP, from the disc [LISP600BOOK.ssd](../doc/LISP600BOOK.ssd), and `MATHRAM` into two different sideways RAM banks:
    ```
@@ -168,156 +338,3 @@ Times on a Model B in jsbeeb, in MODE 4, including making the matrices and colle
 | Circle | 1.2 s | 0.7 s | 0.7 s | 0.5 s |
 
 Of the cube's 0.21 s a picture, about 0.16 s is the operating system drawing lines. Making the matrices takes 1 to 3 seconds in some of these; once they exist, `(MDRAW A (ROTATION 30))` takes 0.11 s.
-
-## Assembling it
-
-`make` here makes the program as `build/MATHRAM`, with the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler. `acme -o MATHRAM maths.a` does the same without `make`; `maths.a` includes `matrix.a`, `shape.a`, `func.a` and `text.a`. The rest of this guide describes the OSWORD calls, for use from other languages.
-
-## Numbers
-
-Numbers are in BBC BASIC's 5-byte format, with about 9 digits: the exponent plus 128, then the 32-bit mantissa, top byte first, with the sign in place of its top bit. An exponent of 0 means the number 0. For example, 3.5 is `130 96 0 0 0`.
-
-## Arithmetic
-
-| Byte | Meaning |
-|---|---|
-| 0, 1 | number of bytes sent and returned (14 for all of these) |
-| 2 | operation |
-| 3 | status; set it to 255 first. If it is still 255 afterwards, `MATHS` isn't there |
-| 4–8 | first number, and the result |
-| 9–13 | second number |
-
-| Operation | Result |
-|---|---|
-| 0 | bytes 4, 5: version (6); bytes 6, 7: free workspace in bytes, low byte first; byte 8: number of matrices |
-| 1, 2, 3, 4 | first number +, −, ×, ÷ second number |
-| 5 | the 16-bit integer in bytes 4, 5 as a floating-point number |
-| 6 | the floating-point number as the nearest 16-bit integer, in bytes 4, 5 |
-
-From LISP, 7 ÷ 2:
-
-```lisp
-(PROGN (OSWORD 179 '(14 14 4 255 131 96 0 0 0 130 0 0 0 0))
-   (BYTES 1539 6))
-```
-
-The value is `(0 130 96 0 0 0)`: status 0, then 3.5.
-
-## Matrices
-
-A matrix is known by a number, from 1 to 16. Freeing a matrix also frees all those made after it. Matrices survive BREAK, but not switching off.
-
-| Byte | Meaning |
-|---|---|
-| 0, 1 | number of bytes sent and returned: at least 10, plus any data; at most 127 with a second processor |
-| 2, 3 | operation and status, as above |
-| 4, 5, 6 | matrices A, B and C |
-| 7, 8 | row and column, counted from 0 |
-| 9 | count |
-| 10 on | data |
-
-| Operation | What it does |
-|---|---|
-| 16 | Makes a matrix filled with 0, with the number of rows in byte 7 and of columns in byte 8. Returns its number in byte 4 |
-| 17 | Frees A and all matrices made after it |
-| 18 | Returns A's rows in byte 7 and columns in byte 8 |
-| 19, 20 | Puts numbers in A, or gets them: as many as the count, 5 bytes each, from the row and column on. At the end of a row they go on with the next. At most 23 fit in 127 bytes |
-| 21 | Puts integers in A, 3 bytes each: a 16-bit integer, low byte first, and a power of ten from −128 to 127. `58 1 -2` is 314 × 10⁻² = 3.14. At most 39 fit in 127 bytes |
-| 22 | Returns one element of A as text from byte 10, up to 16 characters, with its length in byte 9 |
-| 23 | C = A × B |
-| 24, 25 | C = A + B, C = A − B |
-| 26 | C = A × the 5-byte number at byte 10 |
-| 27 | C = A with its rows and columns exchanged |
-| 28 | Solves A × C = B for C, which can have several columns. If B is 0, C is the inverse of A |
-| 29 | Returns the determinant of A, a 5-byte number, at byte 10 |
-
-For operations 23 to 28, if C is 0 a new matrix is made and its number is returned in byte 6. Otherwise C must already have the right size. C can be the same matrix as A or B in operations 24 to 26, and the same as B in 28.
-
-Solving uses LU decomposition with row exchanges, and needs room for a temporary copy of A. So does the determinant.
-
-## Turning and drawing
-
-A shape is a matrix with 2 or 3 columns and a point in each row. Angles are whole degrees, and angles and screen positions are 16-bit integers, low byte first.
-
-| Operation | What it does |
-|---|---|
-| 30 | C = the 3 × 3 matrix that turns a shape by the angle at byte 10 in the plane of the screen, then the one at 12 about the y axis, then the one at 14 about the x axis |
-| 31 | Draws shape A, turned by matrix B, along path C, with its middle at the x at byte 10 and the y at 12. Byte 9 is the `PLOT` code for the lines, or 0 for 13. Byte 14 is a picture. B, C and the picture can be 0. Byte 7 is a matrix of faces, or 0 to draw all lines |
-| 32 | C = a regular polygon with the number of corners in byte 7, and the integer at byte 10 as its radius |
-| 33 | Draws as many pictures of A as the number at byte 27. Bytes 6, 7 and 9 to 14 are as for 31. The angles are at 15, 17 and 19, in the order of operation 30, and those at 21, 23 and 25 are added to them after each picture. Returns the next angles at 15 to 20 |
-
-For operations 30 and 32, C is as for 23 to 28. A path is a matrix of any shape with point numbers from 1, negative to move instead of draw. With a matrix of faces, which has 3 columns with the direction each face points in, C has 4 columns instead: the two points of an edge and the numbers of its two faces, or 0. An edge is drawn if one of its faces points towards the front. A shape can have at most twice as many faces as points. Point and face numbers must be integers. A picture is a matrix with 2 columns and as many rows as A, filled with 0 to begin with. Operations 31 and 33 keep the screen positions in it in a form of their own, which calculations take as 0.
-
-Drawing needs room for 10 bytes a point and a free matrix number while it works, and operation 33 for a 3 × 3 matrix as well. All positions are worked out before the old picture is rubbed out. If ESCAPE is pressed, a picture may be left half drawn.
-
-## Numbers from text
-
-| Operation | What it does |
-|---|---|
-| 36 | Turns the text at byte 10, with its length in byte 9, into a 5-byte number at byte 10. If A is not 0, the number is also stored in that matrix, at the row and column in bytes 7 and 8 |
-
-The text can have a sign, a point and a power of ten: `-3.14`, `.5`, `6.02E23`. It can be up to 28 characters long; digits after the first 11 or 12 make no difference. Anything else gives status 12. A number too close to 0 becomes 0. In 12,000 random numbers the largest error was 0.2 × 10⁻⁹ of the value. It takes about 2 ms.
-
-## Functions
-
-| Operation | What it does |
-|---|---|
-| 34 | C = the function of each element of A. C is as for 23 to 28, and can be A |
-| 35 | The function of the integer at byte 10 times the power of ten at 12, multiplied by the integer at 13. Returns the nearest integer at bytes 10 and 11. If byte 4 is not 0, the function of the 5-byte number at 15 is taken instead |
-| 37 | The function of the 5-byte number at byte 10, returned at byte 10 |
-
-Byte 9 is the number of the function: 0 SIN, 1 COS, 2 TAN, 3 ATN, 4 SQRT, 5 EXP or 6 LN. Angles are in degrees.
-
-| Function | Time | Largest error found |
-|---|---|---|
-| SIN, COS | 5.9 ms | 2.3 × 10⁻¹⁰ |
-| TAN | 9.8 ms | 3.2 × 10⁻⁹ of the value |
-| ATN | 8.9 ms | 0.8 × 10⁻⁹ of the value |
-| SQRT | 6.4 ms | 0.2 × 10⁻⁹ of the value |
-| EXP | 8.4 ms | 0.3 × 10⁻⁹ of the value |
-| LN | 9.3 ms | 0.8 × 10⁻⁹ of the value |
-
-The errors are from about 2,800 numbers for each function in each of three runs. Very close to a whole multiple of 90 degrees, where a sine, cosine or tangent is nearly 0, the error is larger compared with the value. The angles are taken as exact, so a large angle with a fraction gives fewer digits. Sines of whole degrees come from a table.
-
-## Status
-
-| Status | Meaning |
-|---|---|
-| 0 | done |
-| 1 | unknown operation |
-| 2 | overflow |
-| 3 | division by zero |
-| 4 | too big for a 16-bit integer |
-| 5 | the matrix is singular, as far as 32 bits can tell |
-| 6 | ESCAPE was pressed |
-| 7 | no matrix with that number |
-| 8 | the sizes don't match, or C may not be the same matrix as A or B |
-| 9 | no room, or 16 matrices already |
-| 10 | elements outside the matrix |
-| 11 | square root of a negative number, or logarithm of 0 or a negative number |
-| 12 | the text is not a number |
-
-If the status isn't 0, any matrix the operation made is freed again.
-
-## Size and speed
-
-The program is 10.7K, 2K of it a table of squares, which leaves 5,416 bytes of the bank for matrices. That is room for three of 19 × 19, or for solving 23 equations. Measured in jsbeeb at 2 MHz:
-
-| Size | Multiply | Solve, one right-hand side | Inverse | Determinant |
-|---|---|---|---|---|
-| 3 × 3 | 0.02 s | 0.03 s | 0.05 s | 0.02 s |
-| 10 × 10 | 0.6 s | 0.5 s | 1.1 s | 0.4 s |
-| 19 × 19 | 4.0 s | 2.3 s | 6.1 s | 2.0 s |
-
-| Routine | Cycles | Time |
-|---|---|---|
-| Multiply two numbers | 887 | 0.44 ms |
-| Divide | 3,311 | 1.7 ms |
-| One term of a dot product, fractions | 1,136 | 0.57 ms |
-| One term of a dot product, small integers | 725 | 0.36 ms |
-| Rotation about two axes | 19,000 | 9.5 ms |
-| Working out a cube's 8 points and sending 16 `PLOT`s, without the time to draw them | 71,600 | 36 ms |
-
-`MATHS` itself adds about 1 ms to each call; the operating system and LISP take some time as well.
-
-Dot products are added up with 40-bit mantissas and rounded to 32 bits at the end.

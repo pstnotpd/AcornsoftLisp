@@ -1,122 +1,344 @@
-# Calculating with MATHRAM: a book for LISP 6.00
+# Calculating with MATHRAM
 
-`MATHRAM` is a machine-code program that calculates for LISP. It adds four things that LISP lacks or does slowly:
+`MATHRAM` is a machine-code program for the BBC Microcomputer that calculates for other programs. It can do four things:
 
-- arithmetic with fractions, to about nine digits ([chapter 2](#chapter-2-calculating-with-fractions-reals));
-- calculations with whole tables of numbers ([chapter 3](#chapter-3-tables-of-numbers-matrices));
-- sines, logarithms, square roots and similar functions ([chapter 4](#chapter-4-sines-roots-and-logarithms-mfuncs));
-- turning shapes and drawing them ([chapter 5](#chapter-5-shapes-that-turn-mshapes-and-dodeca)).
+- arithmetic with fractions, to about nine digits;
+- calculations with whole tables of numbers, such as solving equations;
+- sines, logarithms, square roots and similar functions;
+- turning shapes and drawing them.
 
-[Chapter 1](#chapter-1-setting-up-and-using-mathram) explains how to set it up, and each of the others has example programs that use it.
+It sits in sideways RAM, and does not belong to any language. A program calls it through `OSWORD`, a routine of the operating system. BASIC can do that, and so can assembler, LISP and most other languages.
 
-You need LISP 6.00 and a computer with sideways RAM. LISP itself works without `MATHRAM`. It is described in *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983), and in the [addendum](ADDENDUM.md) to that book, which is about what LISP 6.00 has added.
+- [Chapter 1](#chapter-1-setting-up-and-calling-mathram) is for everyone. It explains how to set `MATHRAM` up and how to call it.
+- [Chapter 2](#chapter-2-mathram-from-basic) has two examples in BASIC.
+- [Chapter 3](#chapter-3-mathram-from-lisp) explains how to use it from LISP 6.00, and chapters 4 to 7 have LISP functions and examples for each of the four subjects.
 
-`MATHRAM` and all the programs in this book are on the disc [`MATHRAM.ssd`](MATHRAM.ssd). The LISP sources are also in the folder [`mathram/lispsrc`](../mathram/lispsrc). LISP itself is on [`LISP600BOOK.ssd`](LISP600BOOK.ssd).
+You need a computer with sideways RAM. `MATHRAM` and all the programs in this book are on the disc [`MATHRAM.ssd`](MATHRAM.ssd). The sources are also in the folders [`mathram/basic`](../mathram/basic) and [`mathram/lispsrc`](../mathram/lispsrc).
 
-- [Chapter 1: Setting up and using MATHRAM](#chapter-1-setting-up-and-using-mathram)
+- [Chapter 1: Setting up and calling MATHRAM](#chapter-1-setting-up-and-calling-mathram)
   - [1.1 Why sideways RAM](#11-why-sideways-ram)
   - [1.2 Loading it](#12-loading-it)
-  - [1.3 The LISP files](#13-the-lisp-files)
-  - [1.4 How LISP calls MATHRAM](#14-how-lisp-calls-mathram)
-  - [1.5 Error messages](#15-error-messages)
-  - [1.6 Making good use of it](#16-making-good-use-of-it)
+  - [1.3 How a program calls it](#13-how-a-program-calls-it)
+  - [1.4 The operations](#14-the-operations)
+  - [1.5 When something goes wrong](#15-when-something-goes-wrong)
+  - [1.6 With a second processor](#16-with-a-second-processor)
   - [1.7 Points to remember](#17-points-to-remember)
-- [Chapter 2: Calculating with fractions: REALS](#chapter-2-calculating-with-fractions-reals)
-  - [2.1 Floating-point numbers](#21-floating-point-numbers)
-  - [2.2 Doing sums](#22-doing-sums)
-  - [2.3 Sines and logarithms](#23-sines-and-logarithms)
-  - [2.4 Returning to whole numbers](#24-returning-to-whole-numbers)
-  - [2.5 Two examples](#25-two-examples)
-  - [2.6 Rounding](#26-rounding)
-  - [2.7 Points to remember](#27-points-to-remember)
-  - [2.8 Suggestions for further work](#28-suggestions-for-further-work)
-  - [2.9 The complete listing](#29-the-complete-listing)
-- [Chapter 3: Tables of numbers: matrices](#chapter-3-tables-of-numbers-matrices)
-  - [3.1 Making a matrix](#31-making-a-matrix)
-  - [3.2 Solving equations](#32-solving-equations)
-  - [3.3 The other calculations](#33-the-other-calculations)
-  - [3.4 Clearing up](#34-clearing-up)
-  - [3.5 A line through measurements](#35-a-line-through-measurements)
-  - [3.6 Points to remember](#36-points-to-remember)
-  - [3.7 Suggestions for further work](#37-suggestions-for-further-work)
-  - [3.8 The complete listing](#38-the-complete-listing)
-- [Chapter 4: Sines, roots and logarithms: MFUNCS](#chapter-4-sines-roots-and-logarithms-mfuncs)
-  - [4.1 The seven functions](#41-the-seven-functions)
-  - [4.2 One number at a time](#42-one-number-at-a-time)
-  - [4.3 A whole matrix at a time](#43-a-whole-matrix-at-a-time)
-  - [4.4 Distances and powers](#44-distances-and-powers)
-  - [4.5 Speed](#45-speed)
-  - [4.6 Points to remember](#46-points-to-remember)
-  - [4.7 Suggestions for further work](#47-suggestions-for-further-work)
-  - [4.8 The complete listing](#48-the-complete-listing)
-- [Chapter 5: Shapes that turn: MSHAPES and DODECA](#chapter-5-shapes-that-turn-mshapes-and-dodeca)
-  - [5.1 Old shapes, faster](#51-old-shapes-faster)
-  - [5.2 A shape of your own](#52-a-shape-of-your-own)
-  - [5.3 Hidden lines](#53-hidden-lines)
-  - [5.4 A tumbling dodecahedron](#54-a-tumbling-dodecahedron)
-  - [5.5 Points to remember](#55-points-to-remember)
-  - [5.6 Suggestions for further work](#56-suggestions-for-further-work)
-  - [5.7 The complete listing](#57-the-complete-listing)
+- [Chapter 2: MATHRAM from BASIC](#chapter-2-mathram-from-basic)
+  - [2.1 Solving equations: BSOLVE](#21-solving-equations-bsolve)
+  - [2.2 A shape that turns: BSPIN](#22-a-shape-that-turns-bspin)
+  - [2.3 Suggestions for further work](#23-suggestions-for-further-work)
+- [Chapter 3: MATHRAM from LISP](#chapter-3-mathram-from-lisp)
+  - [3.1 The LISP files](#31-the-lisp-files)
+  - [3.2 How LISP calls MATHRAM](#32-how-lisp-calls-mathram)
+  - [3.3 Error messages](#33-error-messages)
+  - [3.4 Making good use of it](#34-making-good-use-of-it)
+  - [3.5 Points to remember](#35-points-to-remember)
+- [Chapter 4: Calculating with fractions: REALS](#chapter-4-calculating-with-fractions-reals)
+  - [4.1 Floating-point numbers](#41-floating-point-numbers)
+  - [4.2 Doing sums](#42-doing-sums)
+  - [4.3 Sines and logarithms](#43-sines-and-logarithms)
+  - [4.4 Returning to whole numbers](#44-returning-to-whole-numbers)
+  - [4.5 Two examples](#45-two-examples)
+  - [4.6 Rounding](#46-rounding)
+  - [4.7 Points to remember](#47-points-to-remember)
+  - [4.8 Suggestions for further work](#48-suggestions-for-further-work)
+  - [4.9 The complete listing](#49-the-complete-listing)
+- [Chapter 5: Tables of numbers: matrices](#chapter-5-tables-of-numbers-matrices)
+  - [5.1 Making a matrix](#51-making-a-matrix)
+  - [5.2 Solving equations](#52-solving-equations)
+  - [5.3 The other calculations](#53-the-other-calculations)
+  - [5.4 Clearing up](#54-clearing-up)
+  - [5.5 A line through measurements](#55-a-line-through-measurements)
+  - [5.6 Points to remember](#56-points-to-remember)
+  - [5.7 Suggestions for further work](#57-suggestions-for-further-work)
+  - [5.8 The complete listing](#58-the-complete-listing)
+- [Chapter 6: Sines, roots and logarithms: MFUNCS](#chapter-6-sines-roots-and-logarithms-mfuncs)
+  - [6.1 The seven functions](#61-the-seven-functions)
+  - [6.2 One number at a time](#62-one-number-at-a-time)
+  - [6.3 A whole matrix at a time](#63-a-whole-matrix-at-a-time)
+  - [6.4 Distances and powers](#64-distances-and-powers)
+  - [6.5 Speed](#65-speed)
+  - [6.6 Points to remember](#66-points-to-remember)
+  - [6.7 Suggestions for further work](#67-suggestions-for-further-work)
+  - [6.8 The complete listing](#68-the-complete-listing)
+- [Chapter 7: Shapes that turn: MSHAPES and DODECA](#chapter-7-shapes-that-turn-mshapes-and-dodeca)
+  - [7.1 Old shapes, faster](#71-old-shapes-faster)
+  - [7.2 A shape of your own](#72-a-shape-of-your-own)
+  - [7.3 Hidden lines](#73-hidden-lines)
+  - [7.4 A tumbling dodecahedron](#74-a-tumbling-dodecahedron)
+  - [7.5 Points to remember](#75-points-to-remember)
+  - [7.6 Suggestions for further work](#76-suggestions-for-further-work)
+  - [7.7 The complete listing](#77-the-complete-listing)
 
-# Chapter 1: Setting up and using MATHRAM
+# Chapter 1: Setting up and calling MATHRAM
 
-This chapter describes how to load `MATHRAM`, how to find out whether it works, and how LISP uses it.
+This chapter is for every language. It describes how to load `MATHRAM`, how to find out whether it works, and how a program calls it.
 
 ## 1.1 Why sideways RAM
 
-The BBC Microcomputer has room for several programs at the same addresses, from &8000 to &BFFF, in what are called sideways *banks*. LISP occupies one bank, and `MATHRAM` another. As the operating system switches between them, `MATHRAM` takes none of LISP's memory.
+The BBC Microcomputer has room for several programs at the same addresses, from &8000 to &BFFF, in what are called sideways *banks*. BASIC occupies one bank, and `MATHRAM` another. As the operating system switches between them, `MATHRAM` takes none of the memory that a program can use.
 
 `MATHRAM` is about 10.7K long, and keeps its numbers and tables in the rest of its own bank, where 5,416 bytes are free for them. The bank must therefore be RAM, and it must be possible to write to it. `MATHRAM` would not work in a ROM or an EPROM.
 
 ## 1.2 Loading it
 
-LISP is on the disc `LISP600BOOK.ssd`, and `MATHRAM` on a disc of its own, `MATHRAM.ssd`. On a Master, they are loaded into two different banks. Any of the banks 4 to 7 will do. With the LISP disc in the drive, type
-
-```
-*SRLOAD R.LISP600 8000 4
-```
-
-and then, with the `MATHRAM` disc in the drive,
+The program is the file `R.MATHRAM` on the disc [`MATHRAM.ssd`](MATHRAM.ssd). On a Master, put the disc in the drive and load the program into one of the banks 4 to 7:
 
 ```
 *SRLOAD R.MATHRAM 8000 5
 ```
 
-Then press CTRL-BREAK, to let the computer find the new programs. On a Model B, use the loader supplied with the sideways RAM board to load both files at &8000, leave the bank that holds `MATHRAM` writable, and press CTRL-BREAK. Both programs stay there until the computer is switched off.
+This takes about 10 seconds. Then press CTRL-BREAK, to let the computer find the new program. On a Model B, use the loader supplied with the sideways RAM board to load the file at &8000, leave the bank writable, and press CTRL-BREAK. `MATHRAM` stays there until the computer is switched off.
 
-`*HELP` shows whether all is well. Its list should contain the lines
+`*HELP` shows whether all is well. Its list should contain the line
 
 ```
-LISP 6.00
 MATHS 0.06
 ```
 
-as `MATHS` is the name by which `MATHRAM` announces itself. If the second line is `MATHS 0.06 needs sideways RAM`, the bank cannot be written to. Many sideways RAM boards have a switch for this.
+as `MATHS` is the name by which `MATHRAM` announces itself. If the line is `MATHS 0.06 needs sideways RAM`, the bank cannot be written to. Many sideways RAM boards have a switch for this.
 
-## 1.3 The LISP files
+## 1.3 How a program calls it
 
-`MATHRAM` is of little use without some LISP functions that call it. They are on the same disc, so leave it in the drive. After `*LISP`, load the file `MATHS`:
+`MATHRAM` answers to `OSWORD` with the number 179, or &B3. `OSWORD` is a routine of the operating system at &FFF1. It is given the number in the A register, and in X and Y the address of a *block*: some bytes of memory with what the routine needs to know. The system offers each number that it does not know to the programs in the sideways banks. Any language that can call `OSWORD`, or a machine-code routine, can therefore use `MATHRAM`.
+
+The block always begins in the same way:
+
+| Byte | Contents |
+|---|---|
+| 0 | how many bytes are sent |
+| 1 | how many bytes come back |
+| 2 | the operation |
+| 3 | 255. `MATHRAM` replaces it by the *status*, which is 0 if all went well |
+| 4 on | what the operation needs, and afterwards its answer |
+
+If byte 3 is still 255 after the call, there is no `MATHRAM` to answer.
+
+In assembler, a call is
+
+```
+LDA #179
+LDX #block MOD 256
+LDY #block DIV 256
+JSR &FFF1
+```
+
+`MATHRAM` borrows some zero page while it works, and puts it back. The next chapter shows the same call in BASIC, and chapter 3 in LISP.
+
+## 1.4 The operations
+
+| Operations | What they do |
+|---|---|
+| 0 | tells the version and the free space |
+| 1 to 6 | adds, subtracts, multiplies and divides two numbers, and converts to and from whole numbers |
+| 16 to 22 | makes a matrix, which is a table of numbers, frees it, and puts numbers in it or gets them |
+| 23 to 29 | calculates with whole matrices, and solves equations |
+| 30 to 33 | turns shapes, and draws them |
+| 34, 35, 37 | sines, square roots, logarithms and so on, of a matrix or of one number |
+| 36 | turns a number written as text, such as `3.14` or `6.02E23`, into one that it can calculate with |
+
+A matrix is known by a number from 1 to 16, which `MATHRAM` gives it when it is made. The table itself stays in the sideways RAM. A single number takes five bytes, in the same form as in BASIC. The [guide to MATHS](../mathram/README.md) gives the block for every operation.
+
+## 1.5 When something goes wrong
+
+| Status | Meaning |
+|---|---|
+| 0 | all went well |
+| 1 | there is no such operation |
+| 2 | the answer is too large |
+| 3 | division by zero |
+| 4 | the answer does not fit in a 16-bit whole number |
+| 5 | the equations have no single solution |
+| 6 | ESCAPE was pressed |
+| 7 | there is no matrix with that number |
+| 8 | the sizes of the matrices do not fit together |
+| 9 | there is no room, or there are 16 matrices already |
+| 10 | the place is outside the matrix |
+| 11 | the square root of a negative number, or the logarithm of 0 or less |
+| 12 | the text is not a number |
+| 255 | `MATHRAM` is not in sideways RAM, or its bank cannot be written to |
+
+## 1.6 With a second processor
+
+With a second processor the program runs there, while `MATHRAM` stays in the computer itself. This needs no special care, as `OSWORD` carries the block across. That is what bytes 0 and 1 are for. Neither should be more than 127.
+
+DFS 0.90 takes every `OSWORD` number above 127 for its own, so `MATHRAM` may not work with it.
+
+## 1.7 Points to remember
+
+- Load `MATHRAM` into sideways RAM that can be written to, in a bank of its own, and press CTRL-BREAK.
+- It must be loaded again after the computer has been switched off.
+- Put 255 in byte 3 before every call, and look at it afterwards.
+- One call for a lot of work is much faster than many small ones.
+- Free the matrices that are no longer needed. They even survive BREAK.
+
+# Chapter 2: MATHRAM from BASIC
+
+BASIC has fractions, sines and logarithms of its own. What `MATHRAM` can add is work on whole tables of numbers, and shapes that turn. This chapter has an example of each. Both are on the `MATHRAM` disc. Start them with `CHAIN`:
+
+```
+CHAIN "BSOLVE"
+CHAIN "BSPIN"
+```
+
+## 2.1 Solving equations: BSOLVE
+
+This program solves two equations at once:
+
+- 2*x* + *y* = 3
+- *x* + 3*y* = 5
+
+The multipliers go into one matrix, with two rows and two columns, and the right-hand sides into another. Operation 28 does the rest.
+
+```basic
+   10 REM Solve 2x+y=3 and x+3y=5 with MATHRAM
+   20 DIM block 40
+   30 a=FNmatrix(2,2)
+   40 b=FNmatrix(2,1)
+   50 block?4=a:block?5=b:block?6=0
+   60 PROCcall(28)
+   70 c=block?6
+   80 PRINT "x = ";FNelement(c,0,0)
+   90 PRINT "y = ";FNelement(c,1,0)
+  100 block?4=a:PROCcall(17)
+  110 END
+  120 REM The numbers of the two matrices
+  130 DATA 2,1,1,3
+  140 DATA 3,5
+  150 :
+  160 REM Call operation op
+  170 DEF PROCcall(op)
+  180 block?0=40:block?1=40
+  190 block?2=op:block?3=255
+  200 A%=179:X%=block:Y%=block DIV 256
+  210 CALL &FFF1
+  220 IF block?3=255 PRINT "No MATHRAM":END
+  230 IF block?3 PRINT "Error ";block?3:END
+  240 ENDPROC
+  250 :
+  260 REM Make a matrix, and fill it from DATA
+  270 DEF FNmatrix(rows,cols)
+  280 LOCAL m,r,c,n$
+  290 block?7=rows:block?8=cols:PROCcall(16)
+  300 m=block?4
+  310 FOR r=0 TO rows-1:FOR c=0 TO cols-1
+  320 READ n$
+  330 block?4=m:block?7=r:block?8=c
+  340 block?9=LEN n$:$(block+10)=n$
+  350 PROCcall(36)
+  360 NEXT:NEXT
+  370 =m
+  380 :
+  390 REM An element as text
+  400 DEF FNelement(m,r,c)
+  410 block?4=m:block?7=r:block?8=c
+  420 PROCcall(22)
+  430 block?(10+block?9)=13
+  440 =$(block+10)
+```
+
+It prints
+
+```
+x = 0.8
+y = 1.4
+```
+
+`PROCcall` makes all the calls. `CALL` passes the values of `A%`, `X%` and `Y%` to the machine-code routine in the A, X and Y registers, and that is all `OSWORD` needs. The block is 40 bytes for every operation here, although most of them use less.
+
+- **Operation 16** makes a matrix of the size in bytes 7 and 8, and gives its number in byte 4.
+- **Operation 36** turns the text at byte 10 into a number. As byte 4 is not 0, it also puts the number into that matrix, at the row and column in bytes 7 and 8. These are counted from 0. Byte 9 is the length of the text.
+- **Operation 28** solves the equations. Bytes 4 and 5 are the two matrices, and the 0 in byte 6 asks for a new one for the answer. Its number comes back in the same place.
+- **Operation 22** gives an element as text. Line 430 puts a carriage return behind it, as BASIC expects at the end of a string.
+- **Operation 17** frees a matrix, and all that were made after it. Line 100 therefore frees all three.
+
+To solve more equations, change only the sizes in lines 30 and 40, the numbers in the `DATA` lines, and the printing. There is room for 23.
+
+## 2.2 A shape that turns: BSPIN
+
+Here `MATHRAM` works out the corners of a triangle and draws it in 120 positions, all in one call:
+
+```basic
+   10 REM A triangle that turns, with MATHRAM
+   20 DIM block 40
+   30 MODE 4
+   40 GCOL 3,1
+   50 REM The shape: 3 corners, 400 from the middle
+   60 block?6=0:block?7=3
+   70 block!10=400:PROCcall(32)
+   80 s=block?6
+   90 REM The picture: 3 rows and 2 columns
+  100 block?7=3:block?8=2:PROCcall(16)
+  110 p=block?4
+  120 REM Draw it 120 times, 3 degrees further each time
+  130 FOR i=0 TO 36 STEP 4:block!i=0:NEXT
+  140 block?4=s:block?14=p
+  150 block!10=640+512*65536
+  160 block!21=3:block?27=120
+  170 PROCcall(33)
+  180 block?4=s:PROCcall(17)
+  190 END
+  200 :
+  210 DEF PROCcall(op)
+  220 block?0=40:block?1=40
+  230 block?2=op:block?3=255
+  240 A%=179:X%=block:Y%=block DIV 256
+  250 CALL &FFF1
+  260 IF block?3=255 PRINT "No MATHRAM":END
+  270 IF block?3 PRINT "Error ";block?3:END
+  280 ENDPROC
+```
+
+On a Model B the triangle turns once round in about 10 seconds. On a Master, `MODE 129` works as well.
+
+- **Operation 32** makes a shape with as many corners as byte 7 says. Bytes 10 and 11 are the distance from the middle.
+- **A picture** is an empty matrix with a row for each corner. `MATHRAM` remembers in it what it has drawn. In exclusive-or, which `GCOL 3,1` chooses, drawing something again rubs it out.
+- **Operation 33** does all the drawing. Its block has the shape in byte 4, the middle of the screen from byte 10 on, the picture in byte 14, and the number of drawings in byte 27. The two bytes from 21 on are the angle to turn between one drawing and the next, in degrees. The other bytes, which line 130 makes 0, are for tilting a solid shape, joining its corners in another order, and leaving out hidden lines.
+
+`block!10` stores four bytes at once: the *x* and *y* of the middle, of two bytes each.
+
+## 2.3 Suggestions for further work
+
+1. Change `BSPIN` to draw a pentagon. The picture needs as many rows as there are corners.
+2. Use operation 23, which multiplies two matrices, to check the answer of `BSOLVE`.
+3. Operation 37 finds the function of a number of five bytes. Is it faster than `SIN` in BASIC, if all of `PROCcall` is counted?
+
+# Chapter 3: MATHRAM from LISP
+
+LISP 6.00 can call `OSWORD` as well, and `MATHRAM` gives it what it lacks or does slowly: arithmetic with fractions, sines and logarithms, tables of numbers and turning shapes. This chapter explains how the two work together. The chapters after it each have functions and example programs for one of these subjects.
+
+## 3.1 The LISP files
+
+LISP 6.00 is on the disc [`LISP600BOOK.ssd`](LISP600BOOK.ssd). It goes into another bank than `MATHRAM`. On a Master, for example, type
+
+```
+*SRLOAD R.LISP600 8000 4
+```
+
+and press CTRL-BREAK. LISP itself is described in *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983), and in the [addendum](ADDENDUM.md) to that book, which is about what LISP 6.00 has added.
+
+A block of bytes is not a natural thing for a LISP program, so the `MATHRAM` disc has some LISP functions that make the calls. With that disc in the drive, type `*LISP`, and then load the file `MATHS`:
 
 ```lisp
 (* 'EXEC! MATHS)
 ```
 
-This takes about 20 seconds, and is needed for everything that follows. `(MCOUNT)`, which counts the tables in the sideways RAM, is a quick test: the value should be 0 to begin with. If `MATHRAM` cannot be found, any such call gives the error `(MATHRAM IS NOT IN SIDEWAYS RAM)`.
+This takes about 20 seconds, and is needed for all the LISP programs that follow. `(MCOUNT)`, which counts the tables in the sideways RAM, is a quick test: the value should be 0 to begin with. If `MATHRAM` cannot be found, any such call gives the error `(MATHRAM IS NOT IN SIDEWAYS RAM)`.
 
 The other files are loaded after `MATHS`, and only when they are needed:
 
 | File | What it is for | Chapter | Memory |
 |---|---|---|---|
-| `MATHS` | tables of numbers, and calling `MATHRAM` | 3 | 6,362 bytes |
-| `REALS` | calculating with fractions | 2 | 2,344 bytes |
-| `MFUNCS` | sines, roots and logarithms | 4 | 1,565 bytes |
-| `MSHAPES` | turning shapes | 5 | 2,733 bytes |
+| `MATHS` | tables of numbers, and calling `MATHRAM` | 5 | 6,362 bytes |
+| `REALS` | calculating with fractions | 4 | 2,344 bytes |
+| `MFUNCS` | sines, roots and logarithms | 6 | 1,565 bytes |
+| `MSHAPES` | turning shapes | 7 | 2,733 bytes |
 
 The last column is the part of LISP's memory that the functions take. A Model B in MODE 7 has 14,359 bytes left with `MATHS` loaded. A graphics mode takes much more, so load only what a program uses, and load it in MODE 7. `SAVE` can keep a workspace with all the files in it, to save the time of loading them again.
 
-## 1.4 How LISP calls MATHRAM
+## 3.2 How LISP calls MATHRAM
 
-The link between LISP and `MATHRAM` is the function `OSWORD`, new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks, and `MATHRAM` answers to 179. The reply is left in the buffer, where `PEEK` can read a single byte, and `(BYTES address n)`, another new function, gives a list of several. This call asks for the whole number 7 in floating point:
+The link between LISP and `MATHRAM` is the function `OSWORD`, new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The list is the block of section 1.3, and the reply is left in the buffer, where `PEEK` can read a single byte, and `(BYTES address n)`, another new function, gives a list of several. This call asks for the whole number 7 in floating point:
 
 ```lisp
 (PROGN
@@ -124,13 +346,13 @@ The link between LISP and `MATHRAM` is the function `OSWORD`, new in LISP 6.00. 
    (BYTES 1539 6))
 ```
 
-The first two numbers say that 14 bytes are sent and 14 are to come back. The 5 is the operation, and the 255 is a place for `MATHRAM` to report how it went. Then follows the number 7, as a low and a high byte, and the rest is not used.
+The 5 is the operation. Then follows the number 7, as a low and a high byte, and the rest is not used.
 
 The value is `(0 131 96 0 0 0)`. The 0 has taken the place of the 255, and says that all went well. If it were still 255, there would be no `MATHRAM` to answer. The others are the five bytes of the number 7, as BASIC would store it. The `PROGN` is necessary: LISP uses the same buffer to read what is typed, so the reply would be gone by the time a second line had been entered.
 
-There is seldom any need to do this by hand. `MATHS` makes such calls in the function `M-CALL`, and `REALS` has a similar function, `F-CALL`. Both also turn a bad reply into an error message. The [guide to MATHS](../mathram/README.md) describes every operation, for those who want to add functions of their own, or to use `MATHRAM` from another language.
+There is seldom any need to do this by hand. `MATHS` makes such calls in the function `M-CALL`, and `REALS` has a similar function, `F-CALL`. Both also turn a bad reply into an error message. The [guide to MATHS](../mathram/README.md) describes every operation, for those who want to add functions of their own.
 
-## 1.5 Error messages
+## 3.3 Error messages
 
 A mistake stops the program with error 15 and one of these messages:
 
@@ -147,28 +369,25 @@ A mistake stops the program with error 15 and one of these messages:
 | `(MATRIX IS SINGULAR)` | the equations have no single solution |
 | `(NO ROOM FOR MATRIX)` | the sideways RAM is full, or there are 16 tables already: use `(MFREE)` |
 
-## 1.6 Making good use of it
+## 3.4 Making good use of it
 
 `MATHRAM` is fast, but each call to it is slow, because LISP must first build the list of numbers to send. On a Model B, 20 calls for one sine each take 0.8 seconds, while one call for 20 sines takes 0.09. The general rule is to ask for a lot of work in each call.
 
-With a second processor, LISP runs there, while `MATHRAM` stays in the computer itself. This needs no special care, as `OSWORD` carries the numbers across.
+## 3.5 Points to remember
 
-## 1.7 Points to remember
-
-- Load `MATHRAM` into sideways RAM that can be written to, in a different bank from LISP, and press CTRL-BREAK.
-- It must be loaded again after the computer has been switched off.
+- Load LISP and `MATHRAM` into different banks.
 - Load the file `MATHS` before any of the others.
 - Read the reply to `OSWORD` in the same expression as the call.
 
-# Chapter 2: Calculating with fractions: REALS
+# Chapter 4: Calculating with fractions: REALS
 
-LISP's numbers are whole numbers from −32768 to 32767. The programs `SHAPES` and `CUBE` got round this by scaling their sines, at the cost of some care to avoid overflow. This chapter describes another way: `MATHRAM` calculates in *floating point*, as BASIC does. With `MATHRAM` and `MATHS` loaded as described in chapter 1, load the functions of this chapter with
+LISP's numbers are whole numbers from −32768 to 32767. The programs `SHAPES` and `CUBE` got round this by scaling their sines, at the cost of some care to avoid overflow. This chapter describes another way: `MATHRAM` calculates in *floating point*, as BASIC does. With `MATHRAM` and `MATHS` loaded as described in chapters 1 and 3, load the functions of this chapter with
 
 ```lisp
 (* 'EXEC! REALS)
 ```
 
-## 2.1 Floating-point numbers
+## 4.1 Floating-point numbers
 
 Scientists write very large and very small numbers as a few digits and a power of ten, such as 3.14 × 10⁶. The power says where the decimal point belongs, so that the point can "float" to wherever it is needed. The computer does the same with powers of two. Each number takes five bytes, one for the power and four for the digits, which is enough for about nine decimal digits and for numbers of up to 38 figures.
 
@@ -180,7 +399,7 @@ A point straight after a digit is always read in this way. A dotted pair of numb
 
 A fraction can also be given as a dotted pair of a whole number and a power of ten: `'(314 . -2)` is 314 hundredths, or 3.14. This is convenient when a program has to make a fraction out of whole numbers, for it can do so with `CONS`.
 
-## 2.2 Doing sums
+## 4.2 Doing sums
 
 `FADD`, `FSUB`, `FMUL` and `FDIV` add, subtract, multiply and divide. Each takes two numbers and gives the answer as a list of bytes, which can be handed straight to the next calculation. For example,
 
@@ -209,7 +428,7 @@ Note that the arguments can be of four kinds: whole numbers, decimals, pairs, an
    X)
 ```
 
-The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Chapter 3 is about such tables.
+The function `M-DECIMAL` in `MATHS` recognises a decimal, as it is an atom but not a number, and sends its characters to `MATHRAM`. For anything else its value is NIL. An identifier that is no number, such as `FRED`, gives the error `(NOT A NUMBER)`. A whole number is recognised by `NUMBERP`, and a pair by having a number as its `CDR`. Anything else must be a list of bytes already, and is left alone. For these two the conversion is also done by `MATHRAM`, which is asked to put the number into a table of one element, and to give back its five bytes. Chapter 5 is about such tables.
 
 Converting is slow: on a Model B, `(FADD 1 2)` and `(FADD '1.5 '2.25)` each take about 0.4 seconds, but a sum takes only 0.07 seconds if both numbers have been converted. A program that uses a number many times should therefore convert it once, and keep the result:
 
@@ -219,7 +438,7 @@ Converting is slow: on a Model B, `(FADD 1 2)` and `(FADD '1.5 '2.25)` each take
 
 `REALS` does this for two constants: `PI`, which is 3.14159265, and `EXP1`, which is 2.71828183, the number *e*.
 
-## 2.3 Sines and logarithms
+## 4.3 Sines and logarithms
 
 `REALS` also has seven functions of one number, with a floating-point answer: `FSIN`, `FCOS`, `FTAN`, `FATN`, `FSQRT`, `FEXP` for *e* to the power *x*, and `FLN` for the natural logarithm. Angles are in degrees:
 
@@ -230,9 +449,9 @@ Converting is slow: on a Model B, `(FADD 1 2)` and `(FADD '1.5 '2.25)` each take
 | `(FSHOW (FSQRT 2))` | `1.41421356` |
 | `(FSHOW (FLN 10))` | `2.30258509` |
 
-Chapter 4 has forms of the same functions that give whole numbers, or work on many numbers at once.
+Chapter 6 has forms of the same functions that give whole numbers, or work on many numbers at once.
 
-## 2.4 Returning to whole numbers
+## 4.4 Returning to whole numbers
 
 The value of `FSHOW` is meant for printing. It is a proper number if the answer happens to be a whole number that LISP can hold, but `0.3` is only an identifier, and `PLUS` cannot add anything to it. The functions of `REALS` can, but the digits that `FSHOW` left out are lost, so it is better to go on with the original list of bytes.
 
@@ -245,7 +464,7 @@ To carry on in ordinary LISP, use `FIX`, which gives the nearest whole number. `
    (GREATERP (CADR (FSUB X Y)) 127))
 ```
 
-## 2.5 Two examples
+## 4.5 Two examples
 
 `MEAN` finds the average of a list of numbers, and is an ordinary LISP loop:
 
@@ -282,7 +501,7 @@ Multiplying by 0.5 halves the sum. For the square root of 2, starting from 1, th
 
 The number of correct digits roughly doubles at every step, and the fourth answer is right to all nine. `FSQRT` is much faster, as its method is built into `MATHRAM`.
 
-## 2.6 Rounding
+## 4.6 Rounding
 
 Nine digits are plenty for most purposes, but they are not endless, and most fractions cannot be stored exactly. One tenth is an example: in binary it has a repeating pattern, just as one third has in decimal. The errors can be made visible by adding 0.1 ten times:
 
@@ -297,7 +516,7 @@ Nine digits are plenty for most purposes, but they are not endless, and most fra
 
 The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and not 0: the sum is too large by about half a thousand-millionth, too little for `FSHOW` to show. It follows that a program should never test whether two calculated fractions are *equal*. It should test whether they differ by less than some small amount.
 
-## 2.7 Points to remember
+## 4.7 Points to remember
 
 - `MATHS` must be loaded before `REALS`.
 - Write 3.14 as `'3.14`, and put spaces round the dot of a dotted pair.
@@ -306,17 +525,17 @@ The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and n
 - Convert a constant once with `FLOAT`, and not every time round a loop.
 - Do not test calculated fractions for equality.
 
-## 2.8 Suggestions for further work
+## 4.8 Suggestions for further work
 
 1. Write `CELSIUS` and `FAHRENHEIT` to convert temperatures. `(FSHOW (FADD (FMUL (FDIV 9 5) 37) 32))` should be 98.6.
 2. Make `ROOT` stop by itself when an improvement changes the guess by less than a given amount.
 3. Add 1 + 1/1 + 1/2 + 1/6 + 1/24 and so on, dividing each term by the next whole number to get the one after it. How many terms does it take to find *e*, 2.71828183?
 
-## 2.9 The complete listing
+## 4.9 The complete listing
 
 ```lisp
 ; REALS - calculating with fractions, for LISP 6.00
-; See chapter 2 of the MATHRAM book.
+; See chapter 4 of the MATHRAM book.
 ; Needs MATHRAM in sideways RAM, and MATHS loaded.
 ;
 ; A floating-point number is a list of 5 bytes.  Every function
@@ -401,15 +620,15 @@ The value is 1, as expected. But `(FSHOW (FSUB X 1))` is `4.65661287E-10`, and n
       (SETQ N (SUB1 N))))
 ```
 
-# Chapter 3: Tables of numbers: matrices
+# Chapter 5: Tables of numbers: matrices
 
-`MATHRAM` can work on whole tables of numbers at once. This saves a great deal of time, because LISP has to make only one call for a calculation with hundreds of steps. This chapter needs `MATHRAM` and the file `MATHS`, loaded as described in chapter 1. The example at the end is kept in the file `LINEFIT`:
+`MATHRAM` can work on whole tables of numbers at once. This saves a great deal of time, because LISP has to make only one call for a calculation with hundreds of steps. This chapter needs `MATHRAM` and the file `MATHS`, loaded as described in chapters 1 and 3. The example at the end is kept in the file `LINEFIT`:
 
 ```lisp
 (* 'EXEC! LINEFIT)
 ```
 
-## 3.1 Making a matrix
+## 5.1 Making a matrix
 
 A *matrix* is a table of numbers in rows and columns. `MATRIX` makes one from a list of its rows:
 
@@ -419,7 +638,7 @@ A *matrix* is a table of numbers in rows and columns. `MATRIX` makes one from a 
 
 The value is 1, and this is all LISP ever sees of the matrix: a number by which to refer to it. The table itself is in the sideways RAM. `MPRINT` prints it. The rows may also contain fractions, as in `(MATRIX '((2 1.5) (0.25 3)))`. They need no quotes of their own, as the whole list is quoted already.
 
-## 3.2 Solving equations
+## 5.2 Solving equations
 
 Matrices are the natural way to handle simultaneous equations. The equations
 
@@ -441,7 +660,7 @@ and `(MPRINT (SOLVE A B))` prints the answer, *x* = 0.8 and *y* = 1.4:
 
 There is room to solve 23 equations at once.
 
-## 3.3 The other calculations
+## 5.3 The other calculations
 
 | Call | What it gives |
 |---|---|
@@ -459,9 +678,9 @@ With `A` as above, `(DET A)` is 5, and `(MPRINT (INVERSE A))` prints
       -0.2       0.4
 ```
 
-`(MREF A 2 1)` gives the element in row 2 and column 1. Like `FSHOW` in chapter 2, it gives a number if the element is a whole number that LISP can hold, and otherwise an identifier for printing, such as `0.8`. `(MSET A 2 1 X)` changes the element to `X`. The [guide to MATHS](../mathram/README.md#using-it-from-lisp) describes all the functions.
+`(MREF A 2 1)` gives the element in row 2 and column 1. Like `FSHOW` in chapter 4, it gives a number if the element is a whole number that LISP can hold, and otherwise an identifier for printing, such as `0.8`. `(MSET A 2 1 X)` changes the element to `X`. The [guide to MATHS](../mathram/README.md#using-it-from-lisp) describes all the functions.
 
-## 3.4 Clearing up
+## 5.4 Clearing up
 
 LISP's garbage collector finds lists that are no longer needed, but it knows nothing about matrices. To LISP, the matrix `A` is just the number 1. The programmer must therefore clear up, and since there can be only 16 matrices at a time, forgetting to do so is soon noticed. `(MFREE)` frees all the matrices, and `(MFREE A)` frees `A` together with every matrix made after it.
 
@@ -473,7 +692,7 @@ The macro `WITH-MATRICES` is usually more convenient. It works through a series 
 
 The product is freed as soon as its determinant is known. Note that the value of `WITH-MATRICES` should not be a matrix made inside it, as that will just have been freed. The next example shows what to do instead.
 
-## 3.5 A line through measurements
+## 5.5 A line through measurements
 
 Suppose that something has been measured ten times, and that the results ought to lie on a straight line, *y* = *ax* + *b*, but that every measurement is a little wrong. What are the best values of *a* and *b*? `RANDOM` ([section 23.18 of the addendum](ADDENDUM.md#2318-random-numbers-random)) can supply the measurements, by taking the line *y* = 2*x* + 5 and adding an error of up to `E` either way:
 
@@ -524,9 +743,9 @@ For the measurements above, `(MPRINT (FIT PTS))` prints
 4.93333332
 ```
 
-which is close to the 2 and 5 that the measurements were made from. Without any errors, `(MPRINT (FIT (MEASURE 8 0)))` prints 2 and 5.00000001. The last digit is a rounding error of the kind described in chapter 2.
+which is close to the 2 and 5 that the measurements were made from. Without any errors, `(MPRINT (FIT (MEASURE 8 0)))` prints 2 and 5.00000001. The last digit is a rounding error of the kind described in chapter 4.
 
-## 3.6 Points to remember
+## 5.6 Points to remember
 
 - A matrix is only a number to LISP. The table is in sideways RAM.
 - There can be 16 matrices at most. Free them with `MFREE`, or use `WITH-MATRICES`.
@@ -534,17 +753,17 @@ which is close to the 2 and 5 that the measurements were made from. Without any 
 - Rows and columns are counted from 1.
 - One large request to `MATHRAM` is much faster than many small ones.
 
-## 3.7 Suggestions for further work
+## 5.7 Suggestions for further work
 
 1. Use `SOLVE` to find three numbers from their sums in pairs.
 2. Multiply a matrix by its inverse. Are the answers exactly 0 and 1?
 3. Extend `FIT` to find the best curve *y* = *ax*² + *bx* + *c*. Only `X-ROW` and the size of `R` need to change.
 
-## 3.8 The complete listing
+## 5.8 The complete listing
 
 ```lisp
 ; LINEFIT - the best line through measurements, for LISP 6.00
-; See chapter 3 of the MATHRAM book.
+; See chapter 5 of the MATHRAM book.
 ; Needs MATHRAM in sideways RAM, and MATHS loaded.
 
 ; N measurements (x y) of y = 2x + 5, each up to E wrong
@@ -572,16 +791,16 @@ which is close to the 2 and 5 that the measurements were made from. Without any 
 (DEFUN X-ROW (P) (LIST (CAR P) 1))
 ```
 
-# Chapter 4: Sines, roots and logarithms: MFUNCS
+# Chapter 6: Sines, roots and logarithms: MFUNCS
 
-`SHAPES`, on the LISP disc, had to work out its own sines, from a formula, in whole numbers. `MATHRAM` has sines and six other functions of the kind found on a scientific calculator. They are used through the file `MFUNCS`, which is loaded after `MATHS` (see chapter 1). The examples in this chapter are in the file `TRIG`:
+`SHAPES`, on the LISP disc, had to work out its own sines, from a formula, in whole numbers. `MATHRAM` has sines and six other functions of the kind found on a scientific calculator. They are used through the file `MFUNCS`, which is loaded after `MATHS` (see chapter 3). The examples in this chapter are in the file `TRIG`:
 
 ```lisp
 (* 'EXEC! MFUNCS)
 (* 'EXEC! TRIG)
 ```
 
-## 4.1 The seven functions
+## 6.1 The seven functions
 
 Each function comes in two forms, one for a single number and one for a whole matrix:
 
@@ -597,7 +816,7 @@ Each function comes in two forms, one for a single number and one for a whole ma
 
 Angles are in degrees, as in `SHAPES`, and not in radians as in BASIC.
 
-## 4.2 One number at a time
+## 6.2 One number at a time
 
 The functions for a number have names that begin with `I`, for *integer*. The sine of 30 degrees is 0.5, which is not a whole number, so these functions multiply the answer by *m* before rounding it to the nearest whole number. `(ISIN 30)` is 500, or 0.5 × 1000, and `(ISIN 30 200)` is 100. The number *x* may be a fraction: `(ISIN '30.5)` is the sine of 30.5 degrees, 508.
 
@@ -613,7 +832,7 @@ which gives `(319 241)`: compare this with the work that `SHAPES` had to do in [
 (DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
 ```
 
-The `CONS` makes a pair with a power of ten, as in chapter 2, to divide `UP` by 100. So `(SLOPE 12)` is 68.
+The `CONS` makes a pair with a power of ten, as in chapter 4, to divide `UP` by 100. So `(SLOPE 12)` is 68.
 
 Since both numbers in a division can be scaled alike, their scales cancel. At 5% interest, money doubles in
 
@@ -623,7 +842,7 @@ Since both numbers in a division can be scaled alike, their scales cancel. At 5%
 
 or 14 years. The result of each function must still fit in LISP's whole numbers: `(IEXP 11)` gives the error `(TOO LARGE FOR AN INTEGER)`. A square root of a negative number, or a logarithm of 0 or less, gives `(NO ROOT OR LOGARITHM)`.
 
-## 4.3 A whole matrix at a time
+## 6.3 A whole matrix at a time
 
 The functions for a matrix have names that begin with `M`. They make a new matrix, with the function of every element to about nine digits. `(MPRINT (MSIN (MATRIX '((0) (15) (30) (45)))) 12)` prints a small table of sines, in a column 12 characters wide:
 
@@ -634,7 +853,7 @@ The functions for a matrix have names that begin with `M`. They make a new matri
  0.707106781
 ```
 
-## 4.4 Distances and powers
+## 6.4 Distances and powers
 
 The matrix functions are the ones to use when the steps in between are too large or too precise for LISP. The distance between two points is a good example, for 300 × 300 alone is more than 32767. `DISTANCE` leaves the squares to `MATHRAM`: a matrix of one row, multiplied by itself turned into a column, gives the sum of its squares.
 
@@ -655,28 +874,28 @@ The matrix functions are the ones to use when the steps in between are too large
 
 `(POWER 2 10)` is 1024, `(POWER 2 '0.5)` is 1.41421356, the square root of 2, and `(POWER '1.05 10)` shows that ten years at 5% multiply a sum of money by 1.62889462.
 
-## 4.5 Speed
+## 6.5 Speed
 
 The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN` take 0.8 seconds, and `MSIN` of a matrix with 20 elements takes 0.09. The sines themselves take the same time in both. The difference is the time LISP needs to make 20 calls instead of one.
 
-## 4.6 Points to remember
+## 6.6 Points to remember
 
 - Angles are in degrees.
-- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices. For one number to nine digits, `REALS` has a third set, whose names begin with `F` (chapter 2).
+- The functions whose names begin with `I` give a scaled whole number, and those that begin with `M` work on whole matrices. For one number to nine digits, `REALS` has a third set, whose names begin with `F` (chapter 4).
 - The scale can be any whole number, such as the length of a line.
 - `ISIN`, `ICOS`, `ITAN` and `ILN` multiply by 1000 if no scale is given; the others by 1.
 
-## 4.7 Suggestions for further work
+## 6.7 Suggestions for further work
 
 1. Draw a clock face, using `ICOS` and `ISIN` to find the positions of the hours and hands.
 2. Draw a random walk: start in the middle of the screen, and draw a short line in a random direction again and again.
 3. Rewrite `ROSETTE` from [section 23.16 of the addendum](ADDENDUM.md#2316-drawing-with-whole-numbers-shapes) with `ISIN` and `ICOS`. Is it faster?
 
-## 4.8 The complete listing
+## 6.8 The complete listing
 
 ```lisp
 ; TRIG - distances, slopes and powers, for LISP 6.00
-; See chapter 4 of the MATHRAM book.
+; See chapter 6 of the MATHRAM book.
 ; Needs MATHRAM in sideways RAM, and MATHS and MFUNCS loaded.
 
 ; The distance between two points that are DX apart across and DY
@@ -696,9 +915,9 @@ The matrix form is much faster for many numbers. On a Model B, 20 calls of `ISIN
 (DEFUN SLOPE (UP) (IATN (CONS UP -2) 10))
 ```
 
-# Chapter 5: Shapes that turn: MSHAPES and DODECA
+# Chapter 7: Shapes that turn: MSHAPES and DODECA
 
-The arrow of [section 23.16 of the addendum](ADDENDUM.md#2316-drawing-with-whole-numbers-shapes) and the cube of [section 23.17 of the addendum](ADDENDUM.md#2317-a-spinning-cube-cube) spent most of their time in LISP, working out where their corners were. `MATHRAM` can do this as well: given a matrix of points, and a matrix that says how to join them, it turns the shape, finds the points on the screen, and draws the lines. The LISP functions for this are in the file `MSHAPES`. With `MATHRAM` and `MATHS` loaded as in chapter 1, type in MODE 7
+The arrow of [section 23.16 of the addendum](ADDENDUM.md#2316-drawing-with-whole-numbers-shapes) and the cube of [section 23.17 of the addendum](ADDENDUM.md#2317-a-spinning-cube-cube) spent most of their time in LISP, working out where their corners were. `MATHRAM` can do this as well: given a matrix of points, and a matrix that says how to join them, it turns the shape, finds the points on the screen, and draws the lines. The LISP functions for this are in the file `MSHAPES`. With `MATHRAM` and `MATHS` loaded as in chapters 1 and 3, type in MODE 7
 
 ```lisp
 (* 'EXEC! MSHAPES)
@@ -706,7 +925,7 @@ The arrow of [section 23.16 of the addendum](ADDENDUM.md#2316-drawing-with-whole
 
 and then `(MODE 4)` on a Model B, or `(MODE 129)` on a Master.
 
-## 5.1 Old shapes, faster
+## 7.1 Old shapes, faster
 
 The file has new versions of the earlier examples:
 
@@ -719,7 +938,7 @@ The file has new versions of the earlier examples:
 
 The times are for a Model B. What remains is mostly the time that the operating system needs to draw the lines. Do not load `SHAPES` or `CUBE` together with `MSHAPES`: there is little memory to spare on a Model B, and both `SHAPES` and `MSHAPES` have an `ARROW`, written in different ways.
 
-## 5.2 A shape of your own
+## 7.2 A shape of your own
 
 A shape is a matrix with a point in each row: *x* to the right, *y* up, and *z* towards the viewer, all measured from the middle of the shape. This is a pyramid, with four corners at the bottom and one at the top:
 
@@ -748,7 +967,7 @@ The first angle turns the shape in the plane of the screen, the second about its
 
 draws 60 pictures. The first list has the angles to start from, and the second what to add to them after each picture. As in [section 23.16 of the addendum](ADDENDUM.md#2316-drawing-with-whole-numbers-shapes), each picture is drawn in exclusive-or, and rubbed out by drawing it again.
 
-## 5.3 Hidden lines
+## 7.3 Hidden lines
 
 The pyramid is a wire model, in which the lines at the back show through. To leave them out, `MATHRAM` must know about the *faces* of the shape. Each row of the matrix of faces is the direction in which a face points. For the pyramid they are the bottom, back, right, front and left:
 
@@ -769,7 +988,7 @@ The bottom points straight down. The others point outwards and a little up, sinc
 
 now draws a solid pyramid in the middle of the screen, at (640, 512). When both faces of an edge point away from the viewer, the edge cannot be seen and is not drawn. This simple rule is right for any solid without hollows. It also saves time: an edge that is left out need not be drawn, and drawing is the slowest part.
 
-## 5.4 A tumbling dodecahedron
+## 7.4 A tumbling dodecahedron
 
 The file `DODECA` puts all this together with `RANDOM`. A *dodecahedron* is a solid with 12 five-sided faces, 20 corners and 30 edges. Return to MODE 7, free the matrices, load the file, and choose the graphics mode again:
 
@@ -809,7 +1028,7 @@ The 60 pictures take about 24 seconds on a Model B. The file makes three matrice
 
 The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a list of numbers to send to `MATHRAM`, and this takes much longer than the arithmetic it asks for. The general rule is to ask `MATHRAM` for a lot of work in each call.
 
-## 5.5 Points to remember
+## 7.5 Points to remember
 
 - Load the files in MODE 7. A Model B has only about 1,800 bytes left in MODE 4 with `DODECA` loaded, so do not load `MFUNCS` or the examples of the earlier chapters as well.
 - `(MFREE)` also frees the dodecahedron. Load `DODECA` again to get it back.
@@ -817,13 +1036,13 @@ The number 10 is a compromise. Between two calls of `MSPIN`, LISP has to build a
 - The rule for hidden lines is only right for solids without hollows. A star, for example, would show lines that should be hidden.
 - There is no perspective: the back of a shape is as large as its front.
 
-## 5.6 Suggestions for further work
+## 7.6 Suggestions for further work
 
 1. Draw the octahedron, which has 6 corners, 8 faces and 12 edges, and make it tumble like the dodecahedron.
 2. Give `FAST-DODECA` a larger or smaller `TWIST`. When does the movement become too jerky?
 3. Write a function that works out the direction of a face from three of its corners.
 
-## 5.7 The complete listing
+## 7.7 The complete listing
 
 ```lisp
 ; DODECA - a tumbling dodecahedron, for LISP 6.00

@@ -4,14 +4,16 @@ Files related to Acornsoft Lisp
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
 - [lisp](lisp): the source of the ROM, version 6.00. It needs nothing from the other two folders.
   - [lisp/lispsrc](lisp/lispsrc): the programs that need only LISP: the book's, and `FILTER`, `LETFINAL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `BENCH`, `MUNCH`, `MUNCH2`, `BOING` and `BOING5`.
-- [mathram](mathram): the source of `MATHRAM`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM, called with `OSWORD`.
+- [mathram](mathram): the source of `MATHRAM`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM. Any language that can call `OSWORD` can use it.
+  - [mathram/basic](mathram/basic): two examples in BASIC, `BSOLVE` and `BSPIN`.
   - [mathram/lispsrc](mathram/lispsrc): the LISP programs that need it: `MATHS`, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES` and `DODECA`.
-- [gameram](gameram): the source of `GAMERAM`, gliding shapes for games, also for sideways RAM and called with `OSWORD`.
+- [gameram](gameram): the source of `GAMERAM`, gliding shapes for games, also for sideways RAM and for any language that can call `OSWORD`.
+  - [gameram/basic](gameram/basic): an example in BASIC, `BBALL`.
   - [gameram/lispsrc](gameram/lispsrc): the LISP programs that need it: `GLIDE`, `MUNCHG` and `MUNCHG2`.
 - [doc](doc): the guides, and a disc for each part.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-how-munch-works) on how the game `MUNCH` works, and a [chapter 25](doc/ADDENDUM.md#chapter-25-how-boing-works) on how the bouncing ball of `BOING` works.
-  - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up, floating point, matrices, sines and logarithms, and turning shapes.
-  - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up, moving shapes, and how the game `MUNCHG` works.
+  - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up and calling it from any language, examples in BASIC, and then its use from LISP: floating point, matrices, sines and logarithms, and turning shapes.
+  - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up and calling it from any language, an example in BASIC, and then its use from LISP, and how the game `MUNCHG` works.
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image that needs nothing but LISP. It contains:
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
@@ -19,8 +21,8 @@ Files related to Acornsoft Lisp
     - `MUNCH`, a maze game in the style of Pac-Man, and `MUNCH2`, a version for a second processor;
     - `BOING` and `BOING5`, the bouncing ball of the Amiga;
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements).
-  - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
-  - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
+  - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, the BASIC examples `BSOLVE` and `BSPIN`, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
+  - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, the BASIC example `BBALL`, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
 
     See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first disc.
 
@@ -101,16 +103,16 @@ Then try:
 | `MUNCH2` | addendum 24 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
 | `BOING`, `BOING5` | addendum 25 | the turning, bouncing ball of the Amiga. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it |
 
-These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM.ssd` and `GAMERAM.ssd`:
+These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM.ssd` and `GAMERAM.ssd`. The BASIC examples on those discs need no LISP: start them with `CHAIN "BSOLVE"`, `CHAIN "BSPIN"` and `CHAIN "BBALL"`. The two books explain them. The LISP programs are:
 
 | File | Book | Try |
 |---|---|---|
-| `REALS` | [MATHRAM](doc/MATHRAM.md) 2 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
-| `LINEFIT` | [MATHRAM](doc/MATHRAM.md) 3 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
-| `TRIG` | [MATHRAM](doc/MATHRAM.md) 4 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
-| `DODECA` | [MATHRAM](doc/MATHRAM.md) 5 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
-| `GLIDE` | [GAMERAM](doc/GAMERAM.md) 1 | `(MODE 5)`, or `(MODE 133)` on a Master, then `(BOUNCE 40)`, or `(STEER)` with the cursor keys and the space bar |
-| `MUNCHG`, `MUNCHG2` | [GAMERAM](doc/GAMERAM.md) 2 | `MUNCH` with everything gliding, without and with a second processor: `(MODE 5)`, or `(MODE 133)` on a Master, then `(MUNCH)` |
+| `REALS` | [MATHRAM](doc/MATHRAM.md) 4 | with `MATHRAM` and `MATHS`: `(FSHOW (FMUL '3.14 '2.5))`, `(FSHOW (FSIN '30.5))` |
+| `LINEFIT` | [MATHRAM](doc/MATHRAM.md) 5 | with `MATHRAM` and `MATHS`: `(MPRINT (FIT (MEASURE 10 2)))` |
+| `TRIG` | [MATHRAM](doc/MATHRAM.md) 6 | with `MATHRAM`, `MATHS` and `MFUNCS`: `(DISTANCE 300 400)`, `(POWER 2 10)` |
+| `DODECA` | [MATHRAM](doc/MATHRAM.md) 7 | with `MATHRAM`, `MATHS` and `MSHAPES`: `(MODE 4)` on a Model B or `(MODE 129)` on a Master, then `(FAST-DODECA 60)` |
+| `GLIDE` | [GAMERAM](doc/GAMERAM.md) 3 | `(MODE 5)`, or `(MODE 133)` on a Master, then `(BOUNCE 40)`, or `(STEER)` with the cursor keys and the space bar |
+| `MUNCHG`, `MUNCHG2` | [GAMERAM](doc/GAMERAM.md) 4 | `MUNCH` with everything gliding, without and with a second processor: `(MODE 5)`, or `(MODE 133)` on a Master, then `(MUNCH)` |
 
 The book's programs are annotated: read them in [lisp/lispsrc](lisp/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 

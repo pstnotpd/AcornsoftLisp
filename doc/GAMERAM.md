@@ -1,66 +1,262 @@
-# Moving shapes with GAMERAM: a book for LISP 6.00
+# Moving shapes with GAMERAM
 
-`GAMERAM` is a machine-code program that moves shapes over the screen for LISP. A program says where each shape is and which way it goes, and `GAMERAM` moves it there smoothly, 50 times a second. Meanwhile LISP can do something else, such as working out what must happen next. That makes it useful for games.
+`GAMERAM` is a machine-code program for the BBC Microcomputer that moves shapes over the screen for other programs. A program says where each shape is and which way it goes, and `GAMERAM` moves it there smoothly, 50 times a second. Meanwhile the program can do something else, such as working out what must happen next. That makes it useful for games.
 
-[Chapter 1](#chapter-1-moving-shapes-with-gameram) explains how to set it up and how to use it in programs of your own. [Chapter 2](#chapter-2-how-munchg-works) shows how a complete game, `MUNCHG`, is built on it.
+It sits in sideways RAM, and does not belong to any language. A program calls it through `OSWORD`, a routine of the operating system. BASIC can do that, and so can assembler, LISP and most other languages.
 
-You need LISP 6.00 and a computer with sideways RAM. LISP itself works without `GAMERAM`. It is described in *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983), and in the [addendum](ADDENDUM.md) to that book, which is about what LISP 6.00 has added.
+- [Chapter 1](#chapter-1-setting-up-and-calling-gameram) is for everyone. It explains how to set `GAMERAM` up, how to call it, and what it can do.
+- [Chapter 2](#chapter-2-gameram-from-basic) has an example in BASIC.
+- [Chapter 3](#chapter-3-gameram-from-lisp) explains how to use it from LISP 6.00.
+- [Chapter 4](#chapter-4-how-munchg-works) shows how a complete game in LISP, `MUNCHG`, is built on it.
 
-`GAMERAM` and all the programs in this book are on the disc [`GAMERAM.ssd`](GAMERAM.ssd). The LISP sources are also in the folder [`gameram/lispsrc`](../gameram/lispsrc). LISP itself is on [`LISP600BOOK.ssd`](LISP600BOOK.ssd).
+You need a computer with sideways RAM. `GAMERAM` and all the programs in this book are on the disc [`GAMERAM.ssd`](GAMERAM.ssd). The sources are also in the folders [`gameram/basic`](../gameram/basic) and [`gameram/lispsrc`](../gameram/lispsrc).
 
-- [Chapter 1: Moving shapes with GAMERAM](#chapter-1-moving-shapes-with-gameram)
-  - [1.1 Setting up and using GAMERAM](#11-setting-up-and-using-gameram)
-  - [1.2 Shapes](#12-shapes)
-  - [1.3 Things that glide](#13-things-that-glide)
-  - [1.4 Two examples: BOUNCE and STEER](#14-two-examples-bounce-and-steer)
-  - [1.5 Making it fast enough](#15-making-it-fast-enough)
-  - [1.6 How GAMERAM works](#16-how-gameram-works)
-  - [1.7 All operations](#17-all-operations)
+- [Chapter 1: Setting up and calling GAMERAM](#chapter-1-setting-up-and-calling-gameram)
+  - [1.1 Loading it](#11-loading-it)
+  - [1.2 How a program calls it](#12-how-a-program-calls-it)
+  - [1.3 All operations](#13-all-operations)
+  - [1.4 Shapes](#14-shapes)
+  - [1.5 Things that glide](#15-things-that-glide)
+  - [1.6 Text and scrolling](#16-text-and-scrolling)
+  - [1.7 How GAMERAM works](#17-how-gameram-works)
   - [1.8 Points to remember](#18-points-to-remember)
-  - [1.9 The complete listing of GLIDE](#19-the-complete-listing-of-glide)
-- [Chapter 2: How MUNCHG works](#chapter-2-how-munchg-works)
-  - [2.1 Playing the game](#21-playing-the-game)
-  - [2.2 Shapes](#22-shapes)
-  - [2.3 One list for a whole step](#23-one-list-for-a-whole-step)
-  - [2.4 Working while things move](#24-working-while-things-move)
-  - [2.5 Dots and ghosts](#25-dots-and-ghosts)
-  - [2.6 Two processors: MUNCHG2](#26-two-processors-munchg2)
-  - [2.7 Points to remember](#27-points-to-remember)
-  - [2.8 The complete listing of MUNCHG](#28-the-complete-listing-of-munchg)
+- [Chapter 2: GAMERAM from BASIC](#chapter-2-gameram-from-basic)
+  - [2.1 The complete listing of BBALL](#21-the-complete-listing-of-bball)
+  - [2.2 How it works](#22-how-it-works)
+  - [2.3 Suggestions for further work](#23-suggestions-for-further-work)
+- [Chapter 3: GAMERAM from LISP](#chapter-3-gameram-from-lisp)
+  - [3.1 Setting it up](#31-setting-it-up)
+  - [3.2 Error messages](#32-error-messages)
+  - [3.3 How LISP calls GAMERAM](#33-how-lisp-calls-gameram)
+  - [3.4 Shapes](#34-shapes)
+  - [3.5 Things that glide](#35-things-that-glide)
+  - [3.6 Two examples: BOUNCE and STEER](#36-two-examples-bounce-and-steer)
+  - [3.7 Making it fast enough](#37-making-it-fast-enough)
+  - [3.8 Points to remember](#38-points-to-remember)
+  - [3.9 The complete listing of GLIDE](#39-the-complete-listing-of-glide)
+- [Chapter 4: How MUNCHG works](#chapter-4-how-munchg-works)
+  - [4.1 Playing the game](#41-playing-the-game)
+  - [4.2 Shapes](#42-shapes)
+  - [4.3 One list for a whole step](#43-one-list-for-a-whole-step)
+  - [4.4 Working while things move](#44-working-while-things-move)
+  - [4.5 Dots and ghosts](#45-dots-and-ghosts)
+  - [4.6 Two processors: MUNCHG2](#46-two-processors-munchg2)
+  - [4.7 Points to remember](#47-points-to-remember)
+  - [4.8 The complete listing of MUNCHG](#48-the-complete-listing-of-munchg)
 
-# Chapter 1: Moving shapes with GAMERAM
+# Chapter 1: Setting up and calling GAMERAM
 
-This chapter shows how a LISP program can make things move.
+This chapter is for every language. It describes how to load `GAMERAM`, how a program calls it, and what it can do.
 
-- Section 1.1 explains how to set it up and how LISP uses it.
-- Sections 1.2 and 1.3 are about making shapes, and letting them glide.
-- Section 1.4 has two examples, `BOUNCE` and `STEER`.
-- Section 1.5 is about making programs fast enough.
-- Sections 1.6 and 1.7 explain how `GAMERAM` works, and list all its operations.
+## 1.1 Loading it
 
-## 1.1 Setting up and using GAMERAM
+`GAMERAM` is 2K long. It occupies a sideways bank of its own, and keeps its shapes and tables in that same bank. It therefore takes none of the memory that a program can use, but the bank must be RAM, and it must be possible to write to it. `GAMERAM` would not work in a ROM or an EPROM.
 
-### Loading it
-
-`GAMERAM` is 2K long. It occupies a sideways bank of its own, and keeps its shapes and tables in that same bank. It therefore takes none of LISP's memory, but the bank must be RAM, and it must be possible to write to it. `GAMERAM` would not work in a ROM or an EPROM.
-
-It is on the disc `GAMERAM.ssd`, and LISP is on `LISP600BOOK.ssd`. On a Master, load them into two different banks. Any of the banks 4 to 7 will do. With the LISP disc in the drive, type
-
-```
-*SRLOAD R.LISP600 8000 4
-```
-
-and then, with the `GAMERAM` disc in the drive,
+The program is the file `R.GAMERAM` on the disc [`GAMERAM.ssd`](GAMERAM.ssd). On a Master, put the disc in the drive and load the program into one of the banks 4 to 7:
 
 ```
 *SRLOAD R.GAMERAM 8000 5
 ```
 
-Then press CTRL-BREAK, to let the computer find the new programs. On a Model B, use the loader supplied with the sideways RAM board to load both files at &8000, leave the bank that holds `GAMERAM` writable, and press CTRL-BREAK. Both programs stay there until the computer is switched off.
+This takes a few seconds. Then press CTRL-BREAK, to let the computer find the new program. On a Model B, use the loader supplied with the sideways RAM board to load the file at &8000, leave the bank writable, and press CTRL-BREAK. `GAMERAM` stays there until the computer is switched off.
 
-`*HELP` shows whether all is well. Its list should contain the line `GAMES 0.01`, as `GAMES` is the name by which `GAMERAM` announces itself. If it is `GAMES 0.01 needs sideways RAM`, the bank cannot be written to.
+`*HELP` shows whether all is well. Its list should contain the line
 
-### The LISP file
+```
+GAMES 0.01
+```
+
+as `GAMES` is the name by which `GAMERAM` announces itself. If the line is `GAMES 0.01 needs sideways RAM`, the bank cannot be written to. Many sideways RAM boards have a switch for this.
+
+## 1.2 How a program calls it
+
+`GAMERAM` answers to `OSWORD` with the number 180, or &B4. `OSWORD` is a routine of the operating system at &FFF1. It is given the number in the A register, and in X and Y the address of a *block*: some bytes of memory with what the routine needs to know. The system offers each number that it does not know to the programs in the sideways banks. Any language that can call `OSWORD`, or a machine-code routine, can therefore use `GAMERAM`.
+
+The block always begins in the same way:
+
+| Byte | Contents |
+|---|---|
+| 0 | how many bytes are sent |
+| 1 | how many bytes come back, at least 4 |
+| 2 | the operation |
+| 3 | 255. `GAMERAM` replaces it by the *status* |
+| 4 on | what the operation needs |
+
+The status is 0 if all went well, 1 for an unknown operation, and 2 for a wrong number or screen mode. If it is still 255, there is no `GAMERAM` to answer.
+
+In assembler, a call is
+
+```
+LDA #180
+LDX #block MOD 256
+LDY #block DIV 256
+JSR &FFF1
+```
+
+With a second processor the program runs there, while `GAMERAM` stays in the computer itself. This needs no special care, as `OSWORD` carries the block across. That is what bytes 0 and 1 are for. DFS 0.90 takes every `OSWORD` number above 127 for its own, so `GAMERAM` may not work with it.
+
+## 1.3 All operations
+
+| Operation | What it does | Block, from byte 4 on |
+|---|---|---|
+| 0 | tells what it can do | afterwards: the version, the number of things (5) and of shapes (16). Byte 1 must be 7 |
+| 1 | starts | |
+| 2 | takes a shape | its number, and 16 rows |
+| 3 | waits for the end of the last step, and begins the next | see section 1.5 |
+| 4 | takes everything away, and stops | |
+| 5 | waits for the end of the last step | |
+
+A program chooses MODE 5, or MODE 133 on a Master, gives its shapes with operation 2, and starts with operation 1. Then it uses operation 3 again and again, and ends with operation 4. `GAMERAM` works in no other modes.
+
+Until operation 4, `GAMERAM` goes on working at every picture, and it must not do that when the mode is changed. A program should therefore also use operation 4 after an error or ESCAPE.
+
+## 1.4 Shapes
+
+A shape is 8 pixels wide and 16 lines high. As a pixel of MODE 5 is twice as wide as it is high, that is a square. Each line is one byte, just like the numbers after `VDU 23`: 128 for the pixel at the left, then 64, 32, 16, 8, 4, 2 and 1. There can be 16 shapes, numbered from 1.
+
+Once `GAMERAM` has a shape, it keeps it until the computer is switched off.
+
+## 1.5 Things that glide
+
+A *thing* is a shape somewhere on the screen, and there can be five. Operation 3 moves them all. Byte 4 is how many things there are, and byte 5 during how many pictures they move. The television shows 50 pictures a second. Byte 6 is 0, or a larger number of pictures, over which the movement is spread: with 8 and 12, everything moves 8 times in the time of 12 pictures. Then there are eight bytes for each thing:
+
+| Byte | Name | Meaning |
+|---|---|---|
+| 0 | `x` | from 0 at the left to 152 at the right |
+| 1 | `y` | from 0 at the top to 240 at the bottom |
+| 2, 3 | `dx`, `dy` | what is added to `x` and `y` in each picture. 255 is −1, 254 is −2 and so on |
+| 4 | shape | its number, or 0 for none |
+| 5 | middle | the shape for the middle half of the step, or 0 if it does not change |
+| 6 | colour | from 1 to 3 |
+| 7 | eaten | 0, or a shape of colour 2 that is rubbed out half way |
+
+The place is that of the top left corner. Note that `y` is counted from the top, and in lines, unlike the numbers of `PLOT`. A thing with a `dx` of 1 crosses the whole screen in three seconds. With an `x` of more than 152 a thing is not shown. It can therefore leave the screen at the right and come back at the left. There is no such freedom for `y`, which must stay between 0 and 240.
+
+The *middle* shape is for things that move their legs or their mouth. The *eaten* shape is for things that eat: it is drawn in exclusive-or exactly where the thing is going, so it must be there already.
+
+**The program goes on.** Operation 3 does not wait until the things have arrived. It returns as soon as they have begun, so the program can work out the next step while they are on their way. If the next call comes too early, it waits for the end of the last step. A program that is always in time therefore keeps an even speed without looking at the clock. If it is late, everything stands still for a moment, and nothing else goes wrong.
+
+**The same order.** `GAMERAM` knows the things only by their place in the block. One that is left out at the end stays where it is. To take a thing away, give it shape 0.
+
+**Things on top of each other.** Things are drawn in exclusive-or, so they can pass over each other and over anything else on the screen without damage. Where they overlap, the colours mix: 1 and 2 make 3, and two things of the same colour make a hole.
+
+## 1.6 Text and scrolling
+
+When text reaches the bottom of the screen, everything moves up. `GAMERAM` does not notice this, and the things leave pieces behind. So clear the screen before operation 1, and do not let it scroll or clear it again before operation 4. Text can be printed anywhere with `VDU 31`, which is `PRINT TAB(x,y)` in BASIC, as long as it stays away from the last character of the bottom line.
+
+## 1.7 How GAMERAM works
+
+### Fifty times a second
+
+Each time the television begins a new picture, the operating system can call a program: this is *event 4*. Operation 1 puts `GAMERAM` in line for it. From then on, whatever the program is doing is interrupted 50 times a second for a few thousandths of a second. `GAMERAM` adds `dx` and `dy` to every place, draws, and lets the program continue. The program notices nothing, except that it works a little more slowly. On a Model B, moving five things takes up to a quarter of the computer's time.
+
+Operation 4 puts everything back as it was. This is why it must not be forgotten.
+
+### Drawing without flicker
+
+Everything is drawn in exclusive-or, so drawing something a second time takes it away. The simplest way to move a shape would be to take it away completely, and then to draw it in its new place. But then there are moments when it is not there at all, and it flickers. `GAMERAM` works line by line: in each line of a shape, the old one is taken away and the new one drawn at once.
+
+Things that have not moved or changed are not drawn again.
+
+### On a Master
+
+In MODE 133 the screen is in shadow memory, at the same addresses as the program's own memory. `GAMERAM` switches to it before drawing, and back again afterwards. On other computers it accepts MODE 5 only, and refuses if the screen is not where it expects it, rather than drawing into the program.
+
+## 1.8 Points to remember
+
+- Load `GAMERAM` into sideways RAM that can be written to, in a bank of its own, and press CTRL-BREAK.
+- Choose the mode and clear the screen first, then start. The screen must not scroll while things are on it.
+- Stop before changing the mode, and after an error or ESCAPE.
+- Do the thinking while things move.
+- Put 255 in byte 3 before every call, and look at it afterwards.
+
+The [guide to GAMES](../gameram/README.md) describes the same in a shorter form.
+
+# Chapter 2: GAMERAM from BASIC
+
+This program lets a ball bounce about until the space bar is pressed. It is on the `GAMERAM` disc. Start it with `CHAIN`:
+
+```
+CHAIN "BBALL"
+```
+
+It also works on a Master. With `MODE 133` in line 30, the screen takes none of BASIC's memory there.
+
+## 2.1 The complete listing of BBALL
+
+```basic
+   10 REM A bouncing ball, with GAMERAM
+   20 DIM block 40
+   30 MODE 5
+   40 ON ERROR PROCcall(4):REPORT:PRINT:END
+   50 REM Shape 1: 16 rows of 8 pixels
+   60 block?4=1
+   70 FOR i=5 TO 20:READ n:block?i=n:NEXT
+   80 PROCcall(2)
+   90 VDU 23,1,0;0;0;0;
+  100 PROCcall(1)
+  110 x=72:y=120:dx=1:dy=2
+  120 REPEAT
+  130 REM Turn round at the edges
+  140 IF x+8*dx<0 OR x+8*dx>152 dx=-dx
+  150 IF y+8*dy<0 OR y+8*dy>240 dy=-dy
+  160 REM One thing, 8 pictures
+  170 block?4=1:block?5=8:block?6=0
+  180 block?7=x:block?8=y
+  190 block?9=dx:block?10=dy
+  200 block?11=1:block?12=0
+  210 block?13=2:block?14=0
+  220 PROCcall(3)
+  230 REM The ball moves while BASIC goes on
+  240 x=x+8*dx:y=y+8*dy
+  250 UNTIL INKEY(-99)
+  260 PROCcall(4)
+  270 END
+  280 DATA 0,60,126,126,126,255,255,255
+  290 DATA 255,255,255,126,126,126,60,0
+  300 :
+  310 DEF PROCcall(op)
+  320 block?0=40:block?1=7
+  330 block?2=op:block?3=255
+  340 A%=180:X%=block:Y%=block DIV 256
+  350 CALL &FFF1
+  360 IF block?3=255 PRINT "No GAMERAM":END
+  370 IF block?3 PRINT "Error ";block?3:END
+  380 ENDPROC
+```
+
+## 2.2 How it works
+
+`PROCcall` makes all the calls. `CALL` passes the values of `A%`, `X%` and `Y%` to the machine-code routine in the A, X and Y registers, and that is all `OSWORD` needs.
+
+- **Lines 60 to 80** give `GAMERAM` the ball as shape 1. The `DATA` lines are its 16 rows.
+- **Line 90** switches off the cursor, and line 100 starts.
+- **Lines 140 and 150** look where the ball would be after the next 8 pictures. If that is outside the screen, it turns round.
+- **Lines 170 to 220** fill in the block and send the ball on its way. `?` stores only the low byte of a number, so −1 becomes 255 by itself.
+- **Line 240** works out where the ball will be. It is still on its way there. The next time round, `GAMERAM` waits for it to arrive, and that keeps the speed even.
+- **Line 40** stops `GAMERAM` after an error or ESCAPE, before BASIC does anything else.
+
+On a Model B, BASIC needs about 0.04 seconds of each step of 0.16 for all this. In a game, the rest of the time is for reading the keys and deciding what the other things must do.
+
+## 2.3 Suggestions for further work
+
+1. Add a second ball. Byte 4 becomes 2, and its eight bytes begin at byte 15.
+2. Steer the ball with the cursor keys: `INKEY(-26)` is left, `INKEY(-122)` right, `INKEY(-58)` up and `INKEY(-42)` down.
+3. Make the ball fall, by adding 1 to `dy` before every step.
+
+# Chapter 3: GAMERAM from LISP
+
+LISP 6.00 can call `OSWORD` as well. The file `GLIDE` has functions that make the calls, and this chapter shows how to use them.
+
+## 3.1 Setting it up
+
+LISP 6.00 is on the disc [`LISP600BOOK.ssd`](LISP600BOOK.ssd). It goes into another bank than `GAMERAM`. On a Master, for example, type
+
+```
+*SRLOAD R.LISP600 8000 4
+```
+
+and press CTRL-BREAK. LISP itself is described in *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983), and in the [addendum](ADDENDUM.md) to that book, which is about what LISP 6.00 has added.
 
 The file `GLIDE`, on the `GAMERAM` disc, has LISP functions that call `GAMERAM`. After `*LISP`, load it in MODE 7:
 
@@ -79,7 +275,7 @@ This takes about 12 seconds, and the functions take 3,167 bytes. Then choose the
 | `(GLIDE-WAIT)` | waits until everything has arrived |
 | `(GLIDE-OFF)` | takes everything away, and stops |
 
-### Error messages
+## 3.2 Error messages
 
 A mistake stops the program with error 15 and one of these messages:
 
@@ -90,9 +286,9 @@ A mistake stops the program with error 15 and one of these messages:
 
 After any error, or after ESCAPE, type `(GLIDE-OFF)`. Until then `GAMERAM` goes on working at every picture, and it must not do that when the mode is changed.
 
-### How LISP calls GAMERAM
+## 3.3 How LISP calls GAMERAM
 
-The link between LISP and `GAMERAM` is the function `OSWORD`, new in LISP 6.00. `(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls the operating system's `OSWORD` routine with the number *n*. The system offers each number that it does not know to the programs in the sideways banks. `GAMERAM` answers to 180. This call asks what it can do:
+`(OSWORD n list)` stores the numbers in the list as bytes in a buffer at 1536, and calls `OSWORD` with the number *n*. The list is the block of section 1.2. This call asks what `GAMERAM` can do:
 
 ```lisp
 (PROGN
@@ -100,7 +296,7 @@ The link between LISP and `GAMERAM` is the function `OSWORD`, new in LISP 6.00. 
    (BYTES 1539 4))
 ```
 
-The first two numbers say that 7 bytes are sent and 7 are to come back. The 0 is the operation, and the 255 is a place for `GAMERAM` to report how it went. The value is `(0 1 5 16)`: all went well, this is version 1, and there can be 5 things and 16 shapes. In `GLIDE`, all calls are made by one function:
+The value is `(0 1 5 16)`: all went well, this is version 1, and there can be 5 things and 16 shapes. In `GLIDE`, all calls are made by one function:
 
 ```lisp
 (DEFUN G-CALL (OP L (S))
@@ -112,9 +308,9 @@ The first two numbers say that 7 bytes are sent and 7 are to come back. The 0 is
       (T (ERROR '(WRONG NUMBER OR MODE)))))
 ```
 
-## 1.2 Shapes
+## 3.4 Shapes
 
-A shape is 8 pixels wide and 16 lines high. As a pixel of MODE 5 is twice as wide as it is high, that is a square. `SHAPE` takes it as a picture, in which `#` is a dot and any other letter or `_` is not:
+`SHAPE` takes a shape as a picture of 16 rows, in which `#` is a dot and any other letter or `_` is not:
 
 ```lisp
 (SETQ ARROW-UP '(
@@ -137,7 +333,7 @@ A shape is 8 pixels wide and 16 lines high. As a pixel of MODE 5 is twice as wid
 (SHAPE 2 ARROW-UP)
 ```
 
-LISP reads each row as an identifier. `ROW-BYTE` takes it apart with `EXPLODE`, and works out the number that stands for it, just like the numbers after `VDU 23`:
+LISP reads each row as an identifier. `ROW-BYTE` takes it apart with `EXPLODE`, and works out the number that stands for it, as section 1.4 describes:
 
 ```lisp
 (DEFUN ROW-BYTE (ROW (N . 0))
@@ -152,7 +348,7 @@ Every character doubles the number so far, and a `#` adds 1. `SHAPE` does this f
 
 Once `GAMERAM` has a shape, it keeps it until the computer is switched off, even if LISP is started again. The picture is then no longer needed, and `(SETQ ARROW-UP NIL)` gives its memory back.
 
-## 1.3 Things that glide
+## 3.5 Things that glide
 
 ### A first try
 
@@ -167,21 +363,9 @@ A *thing* is a shape somewhere on the screen. `THING` makes one from its place, 
 
 The arrow glides upwards and to the right for two seconds. `(GLIDE-OFF)` takes it away.
 
-| Item | Meaning |
-|---|---|
-| `x` | from 0 at the left to 152 at the right |
-| `y` | from 0 at the top to 240 at the bottom |
-| `dx`, `dy` | what is added to `x` and `y` in each picture. They may be negative |
-| `s` | the number of the shape |
-| `k` | its colour, from 1 to 3 |
+The numbers are `x`, `y`, `dx`, `dy`, the shape and the colour, as in section 1.5.
 
-The place is that of the top left corner. Note that `y` is counted from the top, and in lines, unlike the numbers of `PLOT`. The television shows 50 pictures a second, so a thing with a `dx` of 1 crosses the whole screen in three seconds.
-
-With an `x` of more than 152 a thing is not shown. It can therefore leave the screen at the right and come back at the left. There is no such freedom for `y`, which must stay between 0 and 240.
-
-### Text and scrolling
-
-`(VDU 12)` clears the screen, and that is more than tidiness. When text reaches the bottom of the screen, everything moves up. `GAMERAM` does not notice this, and the things leave pieces behind. So clear the screen before `GLIDE-ON`, and do not let it scroll or clear it again before `GLIDE-OFF`. `VDU 31` can print text anywhere without scrolling, as long as it stays away from the last character of the bottom line.
+`(VDU 12)` clears the screen, so that nothing scrolls while the arrow is there. `VDU 31` can print text anywhere without scrolling.
 
 ### One step after another
 
@@ -199,11 +383,7 @@ With an `x` of more than 152 a thing is not shown. It can therefore leave the sc
 
 Always give the things in the same order, since `GAMERAM` knows them only by their place in the list. One that is left out at the end stays where it is. To take a thing away, give it shape 0.
 
-### Things on top of each other
-
-Things are drawn in exclusive-or, so they can pass over each other and over anything else on the screen without damage. Where they overlap, the colours mix: 1 and 2 make 3, and two things of the same colour make a hole.
-
-## 1.4 Two examples: BOUNCE and STEER
+## 3.6 Two examples: BOUNCE and STEER
 
 ### Bouncing balls
 
@@ -263,7 +443,7 @@ The same function serves for both directions. The speed `dx` is two places after
 
 A step is only 8 pictures here, or a sixth of a second, so that the ball obeys quickly. It is always in motion or waiting for the next step, but never jumps, however irregularly LISP works.
 
-## 1.5 Making it fast enough
+## 3.7 Making it fast enough
 
 Movement is only even if LISP has the next step ready in time. These are the times that a call of `GLIDE` takes, measured in pictures of 1/50 second:
 
@@ -275,7 +455,7 @@ Movement is only even if LISP has the next step ready in time. These are the tim
 
 A step must take at least as many pictures as this, plus the time for the program's own work. That is why `BOUNCE` uses 20. If a program is late, everything stands still for a moment, and nothing else goes wrong.
 
-`GLIDE` was written to be easy to use, and not to be fast. Most of its time goes into making a new list of numbers for each step, which also means garbage. If that is too slow, do as `MUNCHG` does in section 2.3: keep one list for `OSWORD`, and only change the numbers in it with `RPLACA`. `MUNCHG2` moves five things in steps of 8 pictures in that way, and has time left to let four ghosts think.
+`GLIDE` was written to be easy to use, and not to be fast. Most of its time goes into making a new list of numbers for each step, which also means garbage. If that is too slow, do as `MUNCHG` does in section 4.3: keep one list for `OSWORD`, and only change the numbers in it with `RPLACA`. `MUNCHG2` moves five things in steps of 8 pictures in that way, and has time left to let four ghosts think.
 
 These also help:
 
@@ -283,56 +463,10 @@ These also help:
 - **A second processor** does not lose any time to the drawing, as `GAMERAM` works in the BBC Micro itself. On a Model B, moving five things takes up to a quarter of the computer's time.
 - **Fewer things** make every step shorter. What does not move can be drawn once with `VDU` or `PLOT`.
 
-## 1.6 How GAMERAM works
+## 3.8 Points to remember
 
-### Fifty times a second
-
-Each time the television begins a new picture, the operating system can call a program: this is *event 4*. `GLIDE-ON` puts `GAMERAM` in line for it. From then on, whatever LISP is doing is interrupted 50 times a second for a few thousandths of a second. `GAMERAM` adds `dx` and `dy` to every place, draws, and lets LISP continue. LISP notices nothing, except that it works a little more slowly.
-
-`GLIDE-OFF` puts everything back as it was. This is why it must not be forgotten.
-
-### Drawing without flicker
-
-As in [section 23.17 of the addendum](ADDENDUM.md#2317-a-spinning-cube-cube), drawing something a second time in exclusive-or takes it away. The simplest way to move a shape would be to take it away completely, and then to draw it in its new place. But then there are moments when it is not there at all, and it flickers. `GAMERAM` works line by line: in each line of a shape, the old one is taken away and the new one drawn at once.
-
-Things that have not moved or changed are not drawn again.
-
-### On a Master
-
-In MODE 133 the screen is in shadow memory, at the same addresses as LISP's own memory. `GAMERAM` switches to it before drawing, and back again afterwards. On other computers it accepts MODE 5 only, and refuses if the screen is not where it expects it, rather than drawing into LISP's memory.
-
-## 1.7 All operations
-
-Every call is `(OSWORD 180 list)`, and every list begins with its length, the length of the answer (at least 4), the operation and 255. The status comes back at 1539: 0 if all is well, 1 for an unknown operation, 2 for a wrong number or mode, and still 255 if there is no `GAMERAM`.
-
-| Operation | What it does | What follows in the list |
-|---|---|---|
-| 0 | tells what it can do, in 7 bytes | |
-| 1 | begins: `GLIDE-ON` | |
-| 2 | takes a shape: `SHAPE` | its number, and 16 rows |
-| 3 | waits for the end of the last step, and begins the next: `GLIDE` | see below |
-| 4 | takes everything away, and stops: `GLIDE-OFF` | |
-| 5 | waits for the end of the last step: `GLIDE-WAIT` | |
-
-For operation 3 there are first three numbers for the whole step: how many things there are, during how many pictures they move, and 0. The last may also be a larger number of pictures, over which the movement is spread. `MUNCHG` uses 8 and 12: everything moves 8 times, spread over 12 pictures. Then there are eight numbers for each thing:
-
-| Number | Meaning |
-|---|---|
-| 1, 2 | `x` and `y` |
-| 3, 4 | `dx` and `dy` |
-| 5 | the shape, or 0 for none |
-| 6 | the shape for the middle half of the step, or 0 if it does not change |
-| 7 | the colour |
-| 8 | 0, or a shape of colour 2 that is rubbed out half way |
-
-`THING` makes the sixth and eighth number 0. The sixth is for things that move their legs or their mouth. The eighth is for things that eat: the shape is drawn in exclusive-or exactly where the thing is going, so it must be there already.
-
-The [guide to GAMES](../gameram/README.md) describes the same for those who want to write machine code.
-
-## 1.8 Points to remember
-
-- Load `GAMERAM` into sideways RAM that can be written to, in a different bank from LISP, and press CTRL-BREAK.
-- Choose the mode and clear the screen first, then use `GLIDE-ON`. The screen must not scroll while things are on it. Use `GLIDE-OFF` before changing the mode, and after an error or ESCAPE.
+- Load LISP and `GAMERAM` into different banks.
+- Use `GLIDE-ON` after choosing the mode and clearing the screen, and `GLIDE-OFF` before changing the mode, and after an error or ESCAPE.
 - `GLIDE` returns at once. Do the thinking while things move.
 - Give the things in the same order every time.
 - If movement is not even, use more pictures in a step, or make less garbage.
@@ -345,12 +479,12 @@ The [guide to GAMES](../gameram/README.md) describes the same for those who want
 4. With `MEET` and `RANDOM`, write a game in which you catch things that fall down, or avoid them.
 5. Write a version of `GLIDE` that uses the same list for every call. How much faster is it?
 
-## 1.9 The complete listing of GLIDE
+## 3.9 The complete listing of GLIDE
 
 ```lisp
 ; GLIDE - shapes that glide over the screen, for LISP 6.00
 ; Needs the program GAMERAM in sideways RAM.
-; See chapter 1 of the GAMERAM book.
+; See chapter 3 of the GAMERAM book.
 ;
 ; Load this in MODE 7.  Then type (MODE 5) on a Model B or with a
 ; second processor, or (MODE 133) on a Master, and:
@@ -496,7 +630,7 @@ The [guide to GAMES](../gameram/README.md) describes the same for those who want
       (GLIDE (LIST B) 8)))
 ```
 
-# Chapter 2: How MUNCHG works
+# Chapter 4: How MUNCHG works
 
 `MUNCH`, on the LISP disc, is a game in the style of Pac-Man, written in LISP. You steer a muncher through a maze, and eat all the dots while ghosts chase you. [Chapter 24 of the addendum](ADDENDUM.md#chapter-24-how-munch-works) takes it apart.
 
@@ -504,9 +638,9 @@ However cleverly `MUNCH` is written, LISP has to draw every picture itself, and 
 
 The maze, the ghosts and the score work as in `MUNCH`. This chapter is about what is different.
 
-## 2.1 Playing the game
+## 4.1 Playing the game
 
-With `GAMERAM` loaded as described in section 1.1, load the version of the game for your machine in MODE 7, with nothing else loaded, and play:
+With LISP and `GAMERAM` loaded as described in sections 1.1 and 3.1, load the version of the game for your machine in MODE 7, with nothing else loaded, and play:
 
 ```lisp
 (* 'EXEC! MUNCHG)
@@ -523,9 +657,9 @@ On a Master, use `(MODE 133)` instead of `(MODE 5)`. With a second processor, lo
 
 A step is from one place in the maze to the next, and the last column shows in how many pieces it is made. The more there are, the more smoothly things move. `MUNCH` makes only 2. Start LISP again after playing, as the files throw away some parts of LISP to make room.
 
-## 2.2 Shapes
+## 4.2 Shapes
 
-LISP talks to `GAMERAM` with `OSWORD` number 180. The first four numbers of every list are the length of the list, the length of the answer, the operation, and 255, which `GAMERAM` replaces by 0 if all is well. Operation 2 defines a shape, 8 pixels wide and 16 lines high. This is the muncher with its mouth shut, shape 1:
+The games call `OSWORD` directly. Each list is a block of section 1.2, and operation 2 defines a shape. This is the muncher with its mouth shut, shape 1:
 
 ```lisp
 (OSWORD 180 '(21 4 2 255 1
@@ -535,7 +669,7 @@ LISP talks to `GAMERAM` with `OSWORD` number 180. The first four numbers of ever
 
 These lines are in the file, and not in a function, so LISP can forget them.
 
-## 2.3 One list for a whole step
+## 4.3 One list for a whole step
 
 A step is sent with a single call. `STEP` holds the numbers for it: first those for the step as a whole, and then eight for each thing that moves.
 
@@ -568,7 +702,7 @@ As [section 24.5 of the addendum](ADDENDUM.md#245-memory-and-garbage) explains, 
 
 `S` is the part of the list for one thing, `P` the place it leaves, and `W` its direction, which now ends with `dx` and `dy`. A ghost remembers its own part of the list, so finding it takes no time either.
 
-## 2.4 Working while things move
+## 4.4 Working while things move
 
 ```lisp
 (DEFUN GO ()
@@ -579,17 +713,17 @@ As [section 24.5 of the addendum](ADDENDUM.md#245-memory-and-garbage) explains, 
 
 It also means that LISP is always one step ahead of the screen. `MUNCHG` and `MUNCHG2` therefore compare the place that a ghost is leaving, and not only the one it goes to, with that of the muncher.
 
-## 2.5 Dots and ghosts
+## 4.5 Dots and ghosts
 
-`GAMERAM` draws in exclusive-or, so ghosts can cross each other and the dots without damage. A dot shows in another colour as long as a ghost is over it. Section 1.6 explains how this works.
+`GAMERAM` draws in exclusive-or, so ghosts can cross each other and the dots without damage. A dot shows in another colour as long as a ghost is over it. Section 1.7 explains how this works.
 
-## 2.6 Two processors: MUNCHG2
+## 4.6 Two processors: MUNCHG2
 
 A second processor has about 34,000 bytes left with the game loaded, and works faster. `MUNCHG2` therefore has a fourth ghost, and so much memory that it can count with ordinary numbers and still never stop to collect garbage. With a second processor, the screen takes none of LISP's memory.
 
 It has both speed and smoothness. For every step it sends one list of 47 numbers to the BBC Micro, and no pictures at all. While `GAMERAM` moves the muncher and four ghosts there, the second processor works out the next step undisturbed. In `MUNCHG` one processor has to do both, so it is a little slower than `MUNCH`, although it moves in smaller pieces.
 
-## 2.7 Points to remember
+## 4.7 Points to remember
 
 - Let something else do what LISP is slow at, and give it a whole step's work in one call.
 - Keep one list for `OSWORD`, and change the numbers in it, instead of making a new list for every step.
@@ -599,15 +733,15 @@ It has both speed and smoothness. For every step it sends one list of 47 numbers
 
 1. Change the 8 pictures in a step of `MUNCHG2` to 16, with `dx` and `dy` half as large. Why is that not possible sideways?
 2. Give the ghosts of `MUNCHG` a second shape for the middle of a step, with their feet in another position.
-3. Write another game with `GAMERAM`. Section 1.8 has some suggestions.
+3. Write another game with `GAMERAM`. Section 3.8 has some suggestions.
 
-## 2.8 The complete listing of MUNCHG
+## 4.8 The complete listing of MUNCHG
 
 `MUNCHG2` is on the disc, in the same form, and much of it is the same. `*TYPE MUNCHG2` shows it.
 
 ```lisp
 ; MUNCHG - the maze game MUNCH with GAMERAM, for a BBC Micro without
-; a second processor.  See chapter 2 of the GAMERAM book.
+; a second processor.  See chapter 4 of the GAMERAM book.
 ;
 ; GAMERAM must be in sideways RAM.  Load this in MODE 7, with nothing
 ; else loaded, then:

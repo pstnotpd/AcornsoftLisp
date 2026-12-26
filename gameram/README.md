@@ -1,12 +1,12 @@
 # GAMES: gliding shapes for sideways RAM
 
-`GAMES` moves up to five shapes smoothly over a MODE 5 screen, while the program that started them does something else. It answers to OSWORD &B4 (180), so LISP 6.00 can call it with `OSWORD`, also in a second processor. It does not depend on LISP, or on any particular game.
+`GAMES` moves up to five shapes smoothly over a MODE 5 screen, while the program that started them does something else. It answers to OSWORD &B4 (180), so any language that can call `OSWORD` can use it, such as BASIC, assembler or LISP 6.00, also in a second processor. It does not depend on any language or game.
 
 **It is not a ROM image.** It must run from sideways RAM, because it keeps the shapes and its tables in its own bank and so takes no memory from the language. If its bank can't be written to, it ignores its OSWORD, and `*HELP` shows `GAMES 0.01 needs sideways RAM`.
 
 The disc image [GAMERAM.ssd](../doc/GAMERAM.ssd) has it as `R.GAMERAM`. On a Master, type `*SRLOAD R.GAMERAM 8000 5` and press CTRL-BREAK. On a Model B, use the loader that came with the sideways RAM board, and leave the bank writable.
 
-The book [Moving shapes with GAMERAM](../doc/GAMERAM.md) is an introduction for LISP, with the file `GLIDE`. Its chapter 2 shows how two versions of the game `MUNCH` use it. The LISP sources of these are in [lispsrc](lispsrc).
+The book [Moving shapes with GAMERAM](../doc/GAMERAM.md) is an introduction: setting it up, calling it from any language, an example in BASIC, and then its use from LISP. The BASIC program is in [basic](basic), and the LISP programs in [lispsrc](lispsrc).
 
 ## The parameter block
 
@@ -44,6 +44,20 @@ For Go, byte 4 is the number of things, byte 5 the number of pictures in the ste
 | 7 | 0, or a shape in colour 2 that it rubs out half way. That shape must be exactly where the thing is going |
 
 Go returns at once if the last step has ended, so there is time to work out the next one while things move. Things that are left out of the list stay where they are.
+
+## An example in BASIC
+
+This moves shape 1 across the screen, in MODE 5 and after operation 1, while BASIC goes on. `block` is an area of at least 15 bytes:
+
+```basic
+block?0=15:block?1=4:block?2=3:block?3=255
+block?4=1:block?5=128:block?6=0
+block?7=8:block?8=100:block?9=1:block?10=0
+block?11=1:block?12=0:block?13=2:block?14=0
+A%=180:X%=block:Y%=block DIV 256:CALL &FFF1
+```
+
+[BBALL](basic/BBALL.bas) is a complete program, with a ball that bounces about.
 
 ## An example in LISP
 

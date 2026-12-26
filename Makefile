@@ -13,21 +13,25 @@ BOOK=	ADVENT ANIMALS ARITH BENCH BIG CODEGEN CUBE EDIT FILTER GRAPH \
 	MUNCH MUNCH2 BOING BOING5
 MATHS=	MATHS REALS MFUNCS TRIG LINEFIT MSHAPES DODECA
 GAMES=	GLIDE MUNCHG MUNCHG2
+MBASIC=	BSOLVE BSPIN
+GBASIC=	BBALL
 
 SSD=	python3 make-ssd.py
 
 discs:	doc/LISP600BOOK.ssd doc/MATHRAM.ssd doc/GAMERAM.ssd
 
 # On the disc LETFINAL is LETFINL, as DFS names have at most 7 characters
-doc/LISP600BOOK.ssd:	lisp/build/LISP600 lisp/lispsrc/* make-ssd.py
+doc/LISP600BOOK.ssd:	lisp/build/LISP600 lisp/lispsrc/* make-ssd.py basic.py
 	$(SSD) $@ "LISP 6.00" R.LISP600=lisp/build/LISP600 '!INDEX=lisp/lispsrc/!INDEX,0' \
 	$(foreach f,$(BOOK),$(f)=lisp/lispsrc/$(f:LETFINL=LETFINAL),0)
 
-doc/MATHRAM.ssd:	mathram/build/MATHRAM mathram/lispsrc/* make-ssd.py
-	$(SSD) $@ MATHRAM R.MATHRAM=mathram/build/MATHRAM $(foreach f,$(MATHS),$(f)=mathram/lispsrc/$(f),0)
+doc/MATHRAM.ssd:	mathram/build/MATHRAM mathram/lispsrc/* mathram/basic/* make-ssd.py basic.py
+	$(SSD) $@ MATHRAM R.MATHRAM=mathram/build/MATHRAM $(foreach f,$(MBASIC),$(f)=mathram/basic/$(f).bas) \
+	$(foreach f,$(MATHS),$(f)=mathram/lispsrc/$(f),0)
 
-doc/GAMERAM.ssd:	gameram/build/GAMERAM gameram/lispsrc/* make-ssd.py
-	$(SSD) $@ GAMERAM R.GAMERAM=gameram/build/GAMERAM $(foreach f,$(GAMES),$(f)=gameram/lispsrc/$(f),0)
+doc/GAMERAM.ssd:	gameram/build/GAMERAM gameram/lispsrc/* gameram/basic/* make-ssd.py basic.py
+	$(SSD) $@ GAMERAM R.GAMERAM=gameram/build/GAMERAM $(foreach f,$(GBASIC),$(f)=gameram/basic/$(f).bas) \
+	$(foreach f,$(GAMES),$(f)=gameram/lispsrc/$(f),0)
 
 lisp/build/LISP600:	FORCE
 	$(MAKE) -C lisp

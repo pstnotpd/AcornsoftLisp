@@ -4,8 +4,12 @@ Usage: python3 make-ssd.py out.ssd TITLE [--boot N] NAME=path[,load[,exec]] ...
 
 Load and exec addresses are hex and default to FF8000 (the ROM area of the
 I/O processor). Names may carry a directory, e.g. R.LISP600; the default is $.
+A path ending in .bas is the text of a BASIC program, stored so that CHAIN runs
+it; its addresses default to 1900,8023.
 """
 import sys
+
+from basic import tokenise
 
 SECTOR = 256
 SECTORS = 800  # 80 tracks x 10 sectors
@@ -15,12 +19,16 @@ MAX_FILES = 31
 def parse_file(spec):
     name, _, rest = spec.partition("=")
     path, *addrs = rest.split(",")
+    data = open(path, "rb").read()
+    if path.endswith(".bas"):
+        data = tokenise(data.decode("ascii"))
+        addrs = addrs or ["1900", "8023"]
     load = int(addrs[0], 16) if addrs else 0xFF8000
     exe = int(addrs[1], 16) if len(addrs) > 1 else load
     directory, name = (name.split(".", 1) if "." in name[1:2] else ("$", name))
     if len(name) > 7 or not name:
         sys.exit(f"bad DFS file name: {name!r}")
-    return directory, name, open(path, "rb").read(), load, exe
+    return directory, name, data, load, exe
 
 
 def build(title, files, boot):
