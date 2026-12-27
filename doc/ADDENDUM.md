@@ -392,6 +392,147 @@ This is the complete listing:
       (CHARACTER (PLUS 48 (REMAINDER N 10)))))
 ```
 
+### Machine code in reserved memory
+
+Reserved memory is a good place for machine code. LISP never uses or moves it, so a routine stays where you put it, and `CALL` and `USR` can start it at any time. `CALL` passes one number in the accumulator and returns the accumulator. `USR` passes A, X, Y and the flags, and returns all four as a list.
+
+One call takes about 1.4 ms on a Model B, so it pays to let the machine code do a whole loop. The file `SIEVE` on the disc is an example. It finds prime numbers by crossing out multiples in a table of bytes, one byte for each number:
+
+```lisp
+(* 'EXEC! RESERVE)
+(* 'EXEC! SIEVE)
+(RESERVE 112 7)
+(PRIMES 2 60)
+```
+
+The answer is `(2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59)`. With a second processor, use `(RESERVE 192 7)` instead.
+
+`SIEVE` puts the bytes of the machine code in the first reserved page, and calls it with `USR`. The routine makes the table in the pages after that, and `PRIMES` reads the table with `PEEK`. `SLOW-SIEVE` makes the same table with LISP alone. These are the times for the numbers up to 2047:
+
+| | Model B | Second processor |
+|---|---|---|
+| `(SLOW-SIEVE 8)`, LISP alone | 23.4 s | 14.3 s |
+| `(SIEVE 8)`, with machine code | 0.32 s | 0.20 s |
+
+Most of the time of `SIEVE` goes into putting the code in memory. The call itself takes 0.07 s on a Model B.
+
+If you write a routine of your own:
+
+- **Memory.** Keep the code and its data in the reserved pages. Machine code normally works at one address only, but `SIEVE` has no `JMP` or `JSR` to itself, so it works anywhere.
+- **Zero page.** LISP doesn't use &28 to &2F, so a routine can, but don't expect values to stay there between calls.
+- **The end.** Finish with `RTS`, with the stack as it was and decimal mode off.
+- **Lists.** `CALL` and `USR` take only numbers. To give a routine a list of numbers, put them in reserved memory with `POKE`, as `PUT-CODE` does. `BYTES` reads a result back as a list.
+- **Addresses.** From &8000 on, an address is a negative number in LISP. `ADDRESS` in the listing works it out from the page.
+- **Saving.** `SAVE` doesn't save the reserved memory. `SIEVE` avoids that problem, because the code is also a LISP list. A longer routine can be kept in a file of its own, and loaded with `*LOAD` after `RESERVE`.
+- **Mistakes.** Nothing protects LISP from an error in machine code, so save your work before you try a new routine.
+
+This is the complete listing:
+
+```lisp
+; SIEVE - prime numbers with machine code, for LISP 6.00
+; See "Machine code in reserved memory" in the addendum.
+; Load RESERVE first, and type (RESERVE 112 7), or (RESERVE 192 7)
+; with a second processor.
+
+; The machine code, with its assembler instructions as comments.  It
+; works at any address, as it has only relative jumps.
+; A = first page of the table, X = number of pages.
+; It uses &28 to &2C in zero page.
+(SETQ SIEVE-CODE '(
+   133 43  ;       STA &2B     first page of the table
+   134 44  ;       STX &2C     number of pages
+   24      ;       CLC
+   101 44  ;       ADC &2C
+   133 44  ;       STA &2C     page after the table
+   165 43  ;       LDA &2B
+   133 41  ;       STA &29
+   169 0   ;       LDA #0
+   133 40  ;       STA &28     &28 points to the table
+   168     ;       TAY
+   145 40  ; clear STA (&28),Y fill the table with 0
+   200     ;       INY
+   208 251 ;       BNE clear
+   230 41  ;       INC &29
+   166 41  ;       LDX &29
+   228 44  ;       CPX &2C
+   208 243 ;       BNE clear
+   169 2   ;       LDA #2
+   133 42  ;       STA &2A     start with the number 2
+   165 43  ; next  LDA &2B
+   133 41  ;       STA &29
+   164 42  ;       LDY &2A
+   177 40  ;       LDA (&28),Y
+   208 21  ;       BNE skip    marked, so not a prime
+   152     ; mark  TYA         go on to the next multiple
+   24      ;       CLC
+   101 42  ;       ADC &2A
+   168     ;       TAY
+   144 8   ;       BCC same
+   230 41  ;       INC &29     it is in the next page
+   166 41  ;       LDX &29
+   228 44  ;       CPX &2C
+   240 6   ;       BEQ skip    end of the table
+   169 1   ; same  LDA #1
+   145 40  ;       STA (&28),Y mark the multiple
+   208 235 ;       BNE mark
+   230 42  ; skip  INC &2A     the next number, up to 255
+   208 221 ;       BNE next
+   96))    ;       RTS
+
+; Put the bytes of the list L in memory from address A on
+(DEFUN PUT-CODE (A L)
+   (LOOP
+      (WHILE L)
+      (POKE A (CAR L))
+      (SETQ A (ADD1 A))
+      (SETQ L (CDR L))))
+
+; The address where page P begins.  From page 128 on it is negative.
+(DEFUN ADDRESS (P)
+   (TIMES 256
+      (COND ((LESSP P 128) P) (T (DIFFERENCE P 256)))))
+
+; Make a table of N pages, just after the code.  The code goes into
+; the first reserved page.  Returns the address of the table.
+(DEFUN SIEVE (N (P))
+   (SETQ P (PEEK 1048))
+   (COND
+      ((OR (EQ P 240) (LESSP (PEEK 1049) (PLUS P N 1)))
+         (ERROR '(RESERVE MORE MEMORY FIRST))))
+   (PUT-CODE (ADDRESS P) SIEVE-CODE)
+   (USR (ADDRESS P) (ADD1 P) N 0 0)
+   (ADDRESS (ADD1 P)))
+
+; The primes from LO to HI, with HI below 2048
+(DEFUN PRIMES (LO HI (TABLE) (L))
+   (SETQ TABLE (SIEVE 8))
+   (LOOP
+      (UNTIL (LESSP HI LO) L)
+      (COND
+         ((ZEROP (PEEK (PLUS TABLE HI))) (SETQ L (CONS HI L))))
+      (SETQ HI (SUB1 HI))))
+
+; The same table made by LISP alone, to compare the speed
+(DEFUN SLOW-SIEVE (N (TABLE) (END) (K . 0) (M))
+   (SETQ TABLE (SIEVE N))
+   (SETQ END (TIMES 256 N))
+   (LOOP
+      (UNTIL (EQ K END))
+      (POKE (PLUS TABLE K) 0)
+      (SETQ K (ADD1 K)))
+   (SETQ K 2)
+   (LOOP
+      (UNTIL (EQ K 256) TABLE)
+      (COND
+         ((ZEROP (PEEK (PLUS TABLE K)))
+            (SETQ M (PLUS K K))
+            (LOOP
+               (WHILE (LESSP M END))
+               (POKE (PLUS TABLE M) 1)
+               (SETQ M (PLUS M K)))))
+      (SETQ K (ADD1 K))))
+```
+
 ### Don't change ARETOP itself
 
 The page that `PEEK` finds at 121 is called `ARETOP` in the source of LISP. `(POKE 121 80)` seems a shorter way, but it has two faults:

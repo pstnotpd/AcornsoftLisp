@@ -227,3 +227,5 @@ A limit to the heap
  The program RESERVE on the disc has functions that check the screen
  and the length of a file, and that restore the limit after BREAK.  It
  keeps the end of the reserved memory in $0419.
+ The program SIEVE is an example of machine code in the reserved
+ memory, called with USR.
