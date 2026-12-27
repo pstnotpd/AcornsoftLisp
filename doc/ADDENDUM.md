@@ -34,10 +34,11 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [24.5 Using it in a program: SHAPES](#245-using-it-in-a-program-shapes)
   - [24.6 Saving the machine code](#246-saving-the-machine-code)
   - [24.7 How much faster?](#247-how-much-faster)
-  - [24.8 When something goes wrong](#248-when-something-goes-wrong)
-  - [24.9 How the compiler works](#249-how-the-compiler-works)
-  - [24.10 Points to remember](#2410-points-to-remember)
-  - [24.11 The listings](#2411-the-listings)
+  - [24.8 Making the code better: OPTIMIZE](#248-making-the-code-better-optimize)
+  - [24.9 When something goes wrong](#249-when-something-goes-wrong)
+  - [24.10 How the compiler works](#2410-how-the-compiler-works)
+  - [24.11 Points to remember](#2411-points-to-remember)
+  - [24.12 The listings](#2412-the-listings)
 - [Chapter 25: How MUNCH works](#chapter-25-how-munch-works)
   - [25.1 Playing the game](#251-playing-the-game)
   - [25.2 The maze](#252-the-maze)
@@ -2415,13 +2416,16 @@ LISP normally looks at a function's definition again each time the function is c
 
 A compiled function keeps its name, and other functions call it as before. So a program can be written and tested in LISP first, and its slowest part compiled when it works.
 
-Three files on the disc belong to this chapter:
+Four files belong to this chapter:
 
 | File | What is in it |
 |---|---|
 | `COMPILE` | the compiler |
 | `CODE` | functions to compile again, to save machine code and to remove the compiler |
+| `OPTIMIZ` | `OPTIMIZE`, which makes the machine code shorter and faster |
 | `COMPDEM` | the examples `GCD`, `CROSS-OUT`, `COUNT` and `PERFECT`, and `TIMING` |
+
+They are on the disc `COMPILER.ssd`, together with LISP, `MACROS`, `SHAPES` and `BENCH`. `LISP600BOOK.ssd` has them too, except `OPTIMIZ`, as that disc is full.
 
 ## 24.1 Compiling a function
 
@@ -2483,6 +2487,7 @@ Compiling takes a while: a few seconds for `GCD`, and for the longer `CROSS-OUT`
 | `(SAVE-CODE 'file)` | `CODE` | saves the machine code |
 | `(LOAD-CODE 'file)` | `CODE` | loads it again |
 | `(FORGET-COMPILER)` | `CODE` | removes the compiler. The compiled functions stay |
+| `(OPTIMIZE)` | `OPTIMIZ` | makes the machine code of all compiled functions shorter and faster: see [section 24.8](#248-making-the-code-better-optimize) |
 
 The variable `COMPILED` is the list of compiled functions, and `CODE-AT` is the address where the next one will go.
 
@@ -2658,7 +2663,7 @@ The pictures take half the time. It is not more, because the rest of the work is
 (LOAD-CODE 'MCODE)
 ```
 
-The compiler isn't needed for this. Save on a disc of your own: DFS allows 31 files on a disc, and the one with these programs has 31 already. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
+The compiler isn't needed for this. Save on `COMPILER.ssd` or on a disc of your own: DFS allows 31 files on a disc, and `LISP600BOOK.ssd` has 31 already. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
 
 ## 24.7 How much faster?
 
@@ -2687,7 +2692,51 @@ To try it with a second processor, where the table can go at page 196:
 
 The number of primes is 309. On a Model B, first load `CODE` and use `FORGET-COMPILER`, and then `(POKE 1048 112)` and `(MODE 7)` to make room for the table at address 28672. If `MODE` answers "No room for MODE", the limit isn't in force yet, and the table would overwrite LISP.
 
-## 24.8 When something goes wrong
+## 24.8 Making the code better: OPTIMIZE
+
+The compiler works through a definition once, from front to back, and doesn't always find the shortest code. The file `OPTIMIZE` goes over the finished machine code and improves it. On the disc its name is `OPTIMIZ`, because DFS allows only 7 letters.
+
+`OPTIMIZE` doesn't need the compiler. That is important on a Model B, where the two don't fit in memory together. So first compile everything, then remove the compiler, and only then load `OPTIMIZE`:
+
+```lisp
+(COMPILE 'GCD)
+(COMPILE 'CROSS-OUT)
+(COMPILE 'COUNT)
+(* 'EXEC! CODE)
+(FORGET-COMPILER)
+(* 'EXEC! OPTIMIZ)
+(OPTIMIZE)
+```
+
+The answer is 58: the number of bytes saved. The functions of the example took 523 bytes, and now take 465. It takes about half a minute on a Model B. After that you can use `SAVE-CODE`, or compile more and call `OPTIMIZE` again. `RECOMPILE` makes new code, so use `OPTIMIZE` after it as well.
+
+### What it gains
+
+| | Compiled | After `OPTIMIZE` |
+|---|---|---|
+| `COUNT`, Model B | 0.12 s | 0.09 s |
+| `CROSS-OUT`, Model B | 0.33 s | 0.31 s |
+| `COUNT`, second processor | 0.07 s | 0.05 s |
+| `CROSS-OUT`, second processor | 0.22 s | 0.20 s |
+| `(FIB 15)`, Model B | 0.65 s | 0.65 s |
+
+Small loops that count gain most. `FIB` gains nothing, because its time goes into the calls, and those are done by the shared routines. `SMUL` of [section 24.5](#245-using-it-in-a-program-shapes) contains only sums, and there `OPTIMIZE` finds nothing to improve.
+
+### What it improves
+
+- **Counting:** `(SETQ K (ADD1 K))` and `(SETQ K (SUB1 K))` change the variable directly with `INC` or `DEC`. They look at the high byte only when that changes too. This is only possible if the value of the `SETQ` isn't used.
+- **Tests:** the compiler makes a branch that skips a jump. If the target is within about 127 bytes, one branch the other way round is enough.
+- **Jumps:** a jump to the next instruction goes, and a jump to another jump goes straight to where that one ends.
+- **Variables:** a variable that has just been stored isn't loaded again.
+- **Dead code:** instructions after a jump that nothing else jumps to are removed.
+
+### How OPTIMIZE works
+
+It goes through the machine code twice, and changes nothing yet. `O-FIND` looks for all addresses that something jumps to, the *labels*. `O-PLAN` then makes a list of what to copy and what to replace, and works out where each label will be. The new code is never longer than the old, so `O-WRITE` can write it over the old code, from front to back. At the end, the addresses in the definitions are changed as well.
+
+ESCAPE stops the first part, and then nothing has been changed. While the new code is written, ESCAPE does nothing. **Don't press BREAK** then: half of the code would be new and half old.
+
+## 24.9 When something goes wrong
 
 | Message | What to do |
 |---|---|
@@ -2696,13 +2745,15 @@ The number of primes is 309. On a Model B, first load `CODE` and use `FORGET-COM
 | `(CANNOT COMPILE …)` | the message shows the part that the compiler doesn't know: see [section 24.2](#242-what-can-be-compiled). If it is a call of another function, compile that one first |
 | `(name IS COMPILED ALREADY)` | nothing: the machine code is there. To compile it once more, use `RECOMPILE` |
 | `(name IS NOT COMPILED)` | `UNCOMPILE` was used for a function that is still in LISP |
+| `(NO MACHINE CODE)` | `OPTIMIZE` found no compiled functions in the reserved memory. After `LOAD`, use `LOAD-CODE` first |
+| `(CANNOT OPTIMIZE THIS)` | the machine code isn't as the compiler made it. Nothing has been changed. Use `LOAD-CODE` or `RECOMPILE`, and try again |
 | `(RESERVE MEMORY FIRST)` | reserve the same memory as when the code was saved, and use `LOAD-CODE` again |
 | "No room" | LISP's own memory is full. Use `(RECLAIM)`, and don't load more than you need: on a Model B, leave out `COMPDEM` |
 | "Non-numeric argument" | a compiled function was given something other than a number |
 
 ESCAPE stops a compiled function as it stops LISP.
 
-## 24.9 How the compiler works
+## 24.10 How the compiler works
 
 `COMPILE` goes through the definition, which is a list like any other, and stores the machine code in the reserved memory with `POKE` as it goes. Each function that it knows has a property with a piece of the compiler: `C-VALUE` for sums, `C-TEST` for tests and `C-FORM` for `COND`, `LOOP` and so on. `C-SAME` is for functions that are the same as another one: `(ADD1 X)` is `(PLUS X 1)`. To add a function, give it such a property.
 
@@ -2718,14 +2769,14 @@ ESCAPE stops a compiled function as it stops LISP.
 
 The shared routines are multiplication and division, the start of a function and the return to LISP, calls from one compiled function to another, and the errors. Their assembler source is in [`lisp/compile.a`](../lisp/compile.a).
 
-## 24.10 Points to remember
+## 24.11 Points to remember
 
 - Reserve the memory first, and then load `COMPILE`.
 - **Don't give the memory back** while there are compiled functions: LISP would overwrite their code.
 - **One at a time.** The code begins at the first reserved page. `SIEVE` uses that page too, so don't use the two together.
 - **Compiling again** doesn't free the old code. `RECOMPILE` does.
 - After changing a function or a macro, use `RECOMPILE`, so that everything that uses it is compiled again too.
-- **Names that begin with `C-` or `CODE-`** belong to the compiler.
+- **Names that begin with `C-`, `O-` or `CODE-`** belong to the compiler and `OPTIMIZE`.
 
 ### Suggestions for further work
 
@@ -2734,7 +2785,7 @@ The shared routines are multiplication and division, the start of a function and
 3. Teach the compiler a new function: give `TWICE` the property `C-SAME`, so that `(TWICE X)` becomes `(TIMES X 2)`. Look first at how `ADD1` does it.
 4. Compile a function for a program of your own. How much time does the program gain, and why isn't it more?
 
-## 24.11 The listings
+## 24.12 The listings
 
 This is the complete listing of `COMPILE`:
 
@@ -3422,6 +3473,307 @@ And this is `CODE`:
         COND LOOP UNTIL WHILE))
    (RECLAIM)
    (SETQ FORGET-COMPILER NIL))
+```
+
+`OPTIMIZE`:
+
+```lisp
+; OPTIMIZE - make compiled functions shorter and faster, for LISP 6.00
+; See chapter 24 of the addendum.
+; Use COMPILE first, then CODE and FORGET-COMPILER, and then load this.
+
+; Go through all compiled code, in two walks and one time of writing.
+; It returns the number of bytes that it has saved.
+; A      the address of the instruction that is looked at
+; N      the address where that instruction will go
+; FIRST  where the code of the functions begins
+; LABELS all addresses that something jumps to, in order, as (old . new)
+; P      the part of LABELS from A on, with one more in front
+; PLAN   what to write, the last thing first: a number is so many bytes
+;        to copy, and (K . L) is to write L instead of K bytes
+; DEAD   is this instruction after a jump, so that it is never done
+; MOVES  the places in the definitions with an address, and its label
+(DEFUN OPTIMIZE ((A) (N) (FIRST) (LABELS) (P) (PLAN) (DEAD) (MOVES))
+   (COND
+      ((NOT (AND (NUMBERP CODE-LIB)
+            (NOT (LESSP (CODE-PAGE CODE-LIB) (PEEK 121)))
+            (EQ (PEEK CODE-LIB) 133)))
+         (ERROR '(NO MACHINE CODE))))
+   (SETQ FIRST (PLUS CODE-LIB 486))
+   (SETQ LABELS (LIST NIL))
+   (O-WALK O-FIND)
+   (SETQ N FIRST)
+   (SETQ P LABELS)
+   (O-WALK O-PLAN)
+   (MAPC O-MOVES COMPILED)
+   (RECLAIM)
+   ; From here on ESCAPE would leave half of the code changed
+   (OSBYTE 229 1 0)
+   (O-WRITE (O-TURN PLAN))
+   (MAPC '(LAMBDA (M) (RPLACA (CAR M) (CDDR M))) MOVES)
+   (SETQ A (DIFFERENCE CODE-AT N))
+   (SETQ CODE-AT N)
+   ; Forget what was typed meanwhile, such as ESCAPE
+   (OSBYTE 21 0 0)
+   (OSBYTE 229 0 0)
+   A)
+
+; Call F for each instruction.  F gets its first byte, and returns how
+; many bytes it has done.
+(DEFUN O-WALK (F)
+   (SETQ A FIRST)
+   (LOOP
+      (UNTIL (EQ A CODE-AT))
+      (COND ((LESSP CODE-AT A) (ERROR '(CANNOT OPTIMIZE THIS))))
+      (SETQ A (PLUS A (F (PEEK A))))))
+
+; The address in the two bytes at X
+(DEFUN O-WORD (X (H))
+   (SETQ H (PEEK (ADD1 X)))
+   (COND ((GREATERP H 127) (SETQ H (DIFFERENCE H 256))))
+   (PLUS (TIMES 255 H) H (PEEK X)))
+
+; Is X in the functions, and not in the shared routines
+(DEFUN O-IN (X) (NOT (LESSP X FIRST)))
+
+; Is OP a JSR to byte K of the shared routines
+(DEFUN O-ROUTINE (OP K)
+   (AND (EQ OP 32) (EQ (O-WORD (ADD1 A)) (PLUS CODE-LIB K))))
+
+; The length of the instruction, with the data after a JSR
+(DEFUN O-LENGTH (OP)
+   (COND
+      ((O-ROUTINE OP 178)
+         (PLUS 4 (QUOTIENT (PEEK (PLUS A 3)) 2)))
+      ((O-ROUTINE OP 297) 7)
+      ((EQ OP 32) 3)
+      ((EQ OP 96) 1)
+      (T (SETQ OP (REMAINDER OP 16))
+         (COND
+            ((OR (EQ OP 8) (EQ OP 10)) 1)
+            ((GREATERP OP 11) 3)
+            (T 2)))))
+
+(DEFUN O-BRANCH (OP) (EQ (REMAINDER OP 32) 16))
+
+; Where the branch at A goes
+(DEFUN O-TARGET ((D))
+   (SETQ D (PEEK (ADD1 A)))
+   (PLUS A 2 (COND ((GREATERP D 127) (DIFFERENCE D 256)) (T D))))
+
+; Does the branch at A only skip a fixed instruction, or a JMP to a
+; shared routine?  Then it stays as it is.
+(DEFUN O-FIXED ((D))
+   (SETQ D (PEEK (ADD1 A)))
+   (OR (EQ D 2)
+      (AND (EQ D 3)
+         (NOT (AND (EQ (PEEK (PLUS A 2)) 76)
+               (O-IN (O-WORD (PLUS A 3))))))))
+
+; The label of address X.  If there is none yet, make one.
+(DEFUN O-LABEL (X (Q))
+   (SETQ Q LABELS)
+   (LOOP
+      (UNTIL (OR (NULL (CDR Q)) (LESSP X (CAADR Q)))
+         (RPLACD Q (CONS (CONS X NIL) (CDR Q)))
+         (CADR Q))
+      (UNTIL (EQ X (CAADR Q)) (CADR Q))
+      (SETQ Q (CDR Q))))
+
+; Is there a label from X to Y?  X is not before A.
+(DEFUN O-LABELED (X Y (Q))
+   (SETQ Q (CDR P))
+   (LOOP
+      (UNTIL (OR (NULL Q) (LESSP Y (CAAR Q))) NIL)
+      (UNTIL (NOT (LESSP (CAAR Q) X)) T)
+      (SETQ Q (CDR Q))))
+
+; Where a jump to L ends, if there is another jump at L
+(DEFUN O-GOAL (L (K . 9))
+   (LOOP
+      (UNTIL (OR (ZEROP K) (NOT (EQ (PEEK L) 76))
+            (NOT (O-IN (O-WORD (ADD1 L)))))
+         L)
+      (SETQ L (O-WORD (ADD1 L)))
+      (SETQ K (SUB1 K))))
+
+; The first walk: find the labels
+(DEFUN O-FIND (OP (L))
+   (COND
+      ((EQ OP 76)
+         (SETQ L (O-WORD (ADD1 A)))
+         (COND ((O-IN L) (O-LABEL (O-GOAL L)))))
+      ((O-BRANCH OP)
+         (COND ((NOT (O-FIXED)) (O-LABEL (O-TARGET)))))
+      ((O-ROUTINE OP 297) (O-LABEL (O-WORD (PLUS A 5))))
+      ((O-ROUTINE OP 178)
+         (O-LABEL A)
+         (O-LABEL (PLUS A (O-LENGTH OP)))))
+   (O-LENGTH OP))
+
+; The second walk: make the plan
+(DEFUN O-PLAN (OP (S))
+   (LOOP
+      (WHILE (AND (CDR P) (LESSP (CAADR P) A)))
+      (SETQ P (CDR P)))
+   (COND
+      ((O-LABELED A A) (RPLACD (CADR P) N) (SETQ DEAD NIL)))
+   (COND
+      ((AND DEAD (NOT (EQ OP 96))) (O-NEW NIL (O-LENGTH OP) 0))
+      ((EQ OP 76) (O-JUMP))
+      ((O-BRANCH OP) (O-TEST OP))
+      ((O-ROUTINE OP 297)
+         (PLUS (O-COPY 5)
+            (O-NEW (LIST (O-LABEL (O-WORD (PLUS A 5)))) 2 2)))
+      ((SETQ S (O-STEP A))
+         (O-NEW S 22 (COND ((EQ (CAR S) 230) 15) (T 17))))
+      ((AND (EQ OP 133) (O-AGAIN (PEEK (ADD1 A))))
+         (PLUS (O-COPY 4) (O-NEW NIL 4 0)))
+      (T (O-COPY (O-LENGTH OP)))))
+
+; Copy K bytes, or write the list L of M bytes instead of K.  In L, a
+; label is its address, and (T . label) is the distance to it.
+(DEFUN O-COPY (K)
+   (COND
+      ((AND PLAN (NUMBERP (CAR PLAN)))
+         (RPLACA PLAN (PLUS K (CAR PLAN))))
+      (T (SETQ PLAN (CONS K PLAN))))
+   (SETQ N (PLUS N K))
+   K)
+
+(DEFUN O-NEW (L K M)
+   (SETQ PLAN (CONS (CONS K L) PLAN))
+   (SETQ N (PLUS N M))
+   K)
+
+; JMP: not needed if it goes to the next instruction
+(DEFUN O-JUMP ((L))
+   (SETQ L (O-WORD (ADD1 A)))
+   (COND
+      ((NOT (O-IN L)) (SETQ DEAD T) (O-COPY 3))
+      ((EQ (SETQ L (O-GOAL L)) (PLUS A 3)) (O-NEW NIL 3 0))
+      (T (SETQ DEAD T) (O-NEW (LIST 76 (O-LABEL L)) 3 3))))
+
+; A branch.  If it skips a jump, one branch the other way round is
+; enough, but only for a distance of up to 127 bytes.
+(DEFUN O-TEST (OP (L))
+   (COND
+      ((O-FIXED)
+         (O-COPY (COND ((EQ (PEEK (PLUS A 2)) 76) 5) (T 2))))
+      ((OR (NOT (EQ (PEEK (ADD1 A)) 3))
+            (NOT (EQ (PEEK (PLUS A 2)) 76))
+            (O-LABELED (PLUS A 2) (PLUS A 2)))
+         (O-NEW (LIST OP (CONS T (O-LABEL (O-TARGET)))) 2 2))
+      ((EQ (SETQ L (O-GOAL (O-WORD (PLUS A 3)))) (PLUS A 5))
+         (O-NEW NIL 5 0))
+      ((AND (LESSP (DIFFERENCE L A) 130) (LESSP -127 (DIFFERENCE L A)))
+         (O-NEW
+            (LIST
+               (COND
+                  ((GREATERP (REMAINDER OP 64) 31) (DIFFERENCE OP 32))
+                  (T (PLUS OP 32)))
+               (CONS T (O-LABEL L)))
+            5 2))
+      (T (PLUS (O-COPY 2) (O-NEW (LIST 76 (O-LABEL L)) 3 3)))))
+
+; Are the bytes from X on those in the list L?
+(DEFUN O-SAME (X L)
+   (LOOP
+      (WHILE L T)
+      (UNTIL (NOT (EQ (PEEK X) (CAR L))) NIL)
+      (SETQ X (ADD1 X))
+      (SETQ L (CDR L))))
+
+; Does the code at X store a variable, and then load it again?
+; Not if the load is the beginning of something for O-STEP.
+(DEFUN O-AGAIN (Z)
+   (AND (O-SAME (PLUS A 2) ~(134 ,(ADD1 Z) 165 ,Z 166 ,(ADD1 Z)))
+      (NOT (O-LABELED (ADD1 A) (PLUS A 7)))
+      (NOT (O-STEP (PLUS A 4)))))
+
+; Is the code at X (SETQ Z (ADD1 Z)) or (SETQ Z (SUB1 Z)), and is the
+; value not used?  Then return better code: with INC or DEC, and a look
+; at the high byte only if that changes.
+(DEFUN O-STEP (X (Z) (H) (I) (V))
+   (COND
+      ((AND (EQ (PEEK X) 165)
+            (SETQ I (PEEK (PLUS X 4)))
+            (OR (EQ I 24) (EQ I 56))
+            (SETQ Z (PEEK (ADD1 X)))
+            (SETQ H (ADD1 Z))
+            (SETQ I (COND ((EQ I 24) 105) (T 233)))
+            (O-SAME (PLUS X 2) ~(166 ,H))
+            (O-SAME (PLUS X 5) ~(,I 1 168 138 ,I 0 80 3 76))
+            (O-SAME (PLUS X 16) ~(170 152 133 ,Z 134 ,H))
+            (NOT (O-LABELED (ADD1 X) (PLUS X 21)))
+            (O-UNUSED (PLUS X 22)))
+         (SETQ V (LIST 208 3 76 (PEEK (PLUS X 14)) (PEEK (PLUS X 15))))
+         (COND
+            ((EQ I 105) ~(230 ,Z 208 11 230 ,H 165 ,H 201 128 ,@V))
+            (T ~(165 ,Z 208 11 198 ,H 169 127 197 ,H ,@V 198 ,Z))))))
+
+; Does the code from X on load A and X before it uses them?  It looks
+; past the test for ESCAPE and along jumps.
+(DEFUN O-UNUSED (X (OP) (K . 9))
+   (LOOP
+      (SETQ OP (PEEK X))
+      (SETQ K (SUB1 K))
+      (UNTIL (ZEROP K) NIL)
+      (UNTIL (OR (EQ OP 165) (EQ OP 169))
+         (OR (EQ (PEEK (PLUS X 2)) 166) (EQ (PEEK (PLUS X 2)) 162)))
+      (UNTIL (NOT (OR (EQ OP 76) (O-SAME X '(36 255 16 3 76)))) NIL)
+      (SETQ X
+         (COND ((EQ OP 76) (O-WORD (ADD1 X))) (T (PLUS X 7))))))
+
+; The addresses in the definition of function F, and in its ENTRY
+(DEFUN O-MOVES (F (C))
+   (SETQ C (GET F 'CODE))
+   (COND
+      (C (LOOP (WHILE (CDR C)) (SETQ C (CDR C)))
+         (SETQ C (CAR C))
+         (COND ((EQ (CAR C) 'NOT) (SETQ C (CADR (CADR C)))))
+         (O-ADDRESS (CDR C))
+         (O-ADDRESS (GET F 'ENTRY)))))
+
+(DEFUN O-ADDRESS (C (L))
+   (SETQ L (O-LABEL (CAR C)))
+   (COND ((NULL (CDR L)) (ERROR '(CANNOT OPTIMIZE THIS))))
+   (SETQ MOVES (CONS (CONS C L) MOVES)))
+
+; Turn a list round, without making a new one
+(DEFUN O-TURN (L (R) (X))
+   (LOOP
+      (WHILE L R)
+      (SETQ X (CDR L))
+      (RPLACD L R)
+      (SETQ R L)
+      (SETQ L X)))
+
+; Write the new code over the old code.  It is never longer, so TO is
+; never past FROM.
+(DEFUN O-WRITE (L (TO) (FROM) (I))
+   (SETQ TO FIRST)
+   (SETQ FROM FIRST)
+   (LOOP
+      (WHILE L)
+      (SETQ I (CAR L))
+      (COND
+         ((NOT (NUMBERP I))
+            (MAPC O-EMIT (CDR I))
+            (SETQ FROM (PLUS FROM (CAR I))))
+         ((EQ TO FROM) (SETQ FROM (SETQ TO (PLUS TO I))))
+         (T (LOOP
+               (UNTIL (ZEROP I))
+               (O-EMIT (PEEK FROM))
+               (SETQ FROM (ADD1 FROM))
+               (SETQ I (SUB1 I)))))
+      (SETQ L (CDR L))))
+
+(DEFUN O-EMIT (X)
+   (COND
+      ((ATOM X) (POKE TO X) (SETQ TO (ADD1 TO)))
+      ((EQ (CAR X) T) (O-EMIT (DIFFERENCE (CDDR X) (ADD1 TO))))
+      (T (O-EMIT (CDR X)) (O-EMIT (CODE-PAGE (CDR X))))))
 ```
 
 # Chapter 25: How MUNCH works

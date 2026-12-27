@@ -21,10 +21,11 @@ Files related to Acornsoft Lisp
     - `MUNCH`, a maze game in the style of Pac-Man, and `MUNCH2`, a version for a second processor;
     - `BOING` and `BOING5`, the bouncing ball of the Amiga;
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements).
+  - [doc/COMPILER.ssd](doc/COMPILER.ssd) has what belongs to the compiler: LISP itself, `COMPILE`, `CODE`, `COMPDEM` and `OPTIMIZ`, and the programs `MACROS`, `SHAPES` and `BENCH` to try it with. It has room for programs and machine code of your own.
   - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, the BASIC examples `BSOLVE` and `BSPIN`, the assembler examples `AROOT`, `AMEAN`, `AMATRIX`, `ASINE` and `ACUBE`, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
   - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, the BASIC example `BBALL`, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
 
-    See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first disc.
+    See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first two discs.
 
 The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0). It is the manual for Acornsoft LISP. The guides refer to its chapters and appendices.
 
@@ -102,6 +103,7 @@ Then try:
 | `SIEVE` | addendum, [Machine code in reserved memory](doc/ADDENDUM.md#machine-code-in-reserved-memory) | load `RESERVE` too, then `(RESERVE 112 7)`, `(PRIMES 2 60)` |
 | `COMPILE` | addendum 24 | before loading it, `(POKE 1048 120)` and `(MODE 7)`, or 192 instead of 120 with a second processor. Load `COMPDEM` too, then `(COMPILE 'GCD)`, `(GCD 1071 462)` |
 | `CODE` | addendum 24.6 | with `COMPILE`: `(FORGET-COMPILER)`, `(SAVE-CODE 'MCODE)` |
+| `OPTIMIZ` | addendum 24.8 | only on `COMPILER.ssd`. After `(FORGET-COMPILER)`: `(OPTIMIZE)` makes the compiled functions shorter and faster |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
 | `MUNCH` | addendum 25 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
 | `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
@@ -120,7 +122,7 @@ These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM
 
 The book's programs are annotated: read them in [lisp/lispsrc](lisp/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `CODE`, `MUNCH` and `BOING`. [doc/MATHRAM.md](doc/MATHRAM.md) and [doc/GAMERAM.md](doc/GAMERAM.md) describe the programs on the other two discs.
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `CODE`, `OPTIMIZ`, `MUNCH` and `BOING`. [doc/MATHRAM.md](doc/MATHRAM.md) and [doc/GAMERAM.md](doc/GAMERAM.md) describe the programs on the other two discs.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 

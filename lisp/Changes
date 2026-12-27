@@ -233,3 +233,6 @@ A limit to the heap
  memory into machine code, in the reserved memory.  It uses the
  instructions after BACALL in CALL (lisp07.a), so these must stay.
  CODE saves and loads that machine code, and removes the compiler.
+ OPTIMIZE goes over the finished machine code and makes it shorter.  It
+ knows the instructions that COMPILE and compile.a make, so a change
+ there may need one in OPTIMIZE too.
