@@ -11,7 +11,7 @@ Files related to Acornsoft Lisp
   - [gameram/basic](gameram/basic): an example in BASIC, `BBALL`.
   - [gameram/lispsrc](gameram/lispsrc): the LISP programs that need it: `GLIDE`, `MUNCHG` and `MUNCHG2`.
 - [doc](doc): the guides, and a disc for each part.
-  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-how-munch-works) on how the game `MUNCH` works, and a [chapter 25](doc/ADDENDUM.md#chapter-25-how-boing-works) on how the bouncing ball of `BOING` works.
+  - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-the-compiler) on the compiler, a [chapter 25](doc/ADDENDUM.md#chapter-25-how-munch-works) on how the game `MUNCH` works, and a [chapter 26](doc/ADDENDUM.md#chapter-26-how-boing-works) on how the bouncing ball of `BOING` works.
   - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up and calling it from any language, examples in BASIC and assembler, and then its use from LISP: floating point, matrices, sines and logarithms, and turning shapes.
   - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up and calling it from any language, an example in BASIC, and then its use from LISP, and how the game `MUNCHG` works.
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image that needs nothing but LISP. It contains:
@@ -100,12 +100,12 @@ Then try:
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
 | `RESERVE` | addendum, [Reserving memory](doc/ADDENDUM.md#reserving-memory) | `(RESERVE 80 7)` keeps LISP below &5000, `(UNRESERVE 7)` gives the memory back |
 | `SIEVE` | addendum, [Machine code in reserved memory](doc/ADDENDUM.md#machine-code-in-reserved-memory) | load `RESERVE` too, then `(RESERVE 112 7)`, `(PRIMES 2 60)` |
-| `COMPILE` | addendum, [A small compiler](doc/ADDENDUM.md#a-small-compiler) | before loading it, `(POKE 1048 120)` and `(MODE 7)`, or 192 instead of 120 with a second processor. Load `COMPDEM` too, then `(COMPILE 'GCD)`, `(GCD 1071 462)` |
-| `CODE` | addendum, [Saving the machine code](doc/ADDENDUM.md#saving-the-machine-code) | with `COMPILE`: `(FORGET-COMPILER)`, `(SAVE-CODE 'MCODE)` |
+| `COMPILE` | addendum 24 | before loading it, `(POKE 1048 120)` and `(MODE 7)`, or 192 instead of 120 with a second processor. Load `COMPDEM` too, then `(COMPILE 'GCD)`, `(GCD 1071 462)` |
+| `CODE` | addendum 24.6 | with `COMPILE`: `(FORGET-COMPILER)`, `(SAVE-CODE 'MCODE)` |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
-| `MUNCH` | addendum 24 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
-| `MUNCH2` | addendum 24 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
-| `BOING`, `BOING5` | addendum 25 | the turning, bouncing ball of the Amiga. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it |
+| `MUNCH` | addendum 25 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
+| `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
+| `BOING`, `BOING5` | addendum 26 | the turning, bouncing ball of the Amiga. On a Master, `(MODE 130)`, or with a second processor `(MODE 2)`, with `BOING`; on a Model B, `(MODE 5)` with `BOING5`. Then `(BOING)`. The ball takes 10 to 35 seconds to draw, and the space bar stops it |
 
 These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM.ssd` and `GAMERAM.ssd`. The BASIC examples on those discs need no LISP: start them with `CHAIN`, for example `CHAIN "BSOLVE"`. Those with an A in front are in assembler. The two books explain them. The LISP programs are:
 

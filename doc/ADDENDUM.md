@@ -2,7 +2,7 @@
 
 This is an addendum to *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0), the manual for Acornsoft LISP. Wherever this addendum, or a comment in one of its programs, says "the book", it means that one.
 
-Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, which explains how the game `MUNCH` works, and a chapter 25, about the bouncing ball of `BOING`. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
+Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, about the compiler, a chapter 25, which explains how the game `MUNCH` works, and a chapter 26, about the bouncing ball of `BOING`. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
 
 The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in the folder [`lisp/lispsrc`](../lisp/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
 
@@ -17,7 +17,6 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [Screen modes](#screen-modes)
   - [Memory](#memory)
   - [Reserving memory](#reserving-memory)
-  - [A small compiler](#a-small-compiler)
   - [Speed and corrections](#speed-and-corrections)
 - [Chapter 23, continued: Sample LISP applications](#chapter-23-continued-sample-lisp-applications)
   - [23.13 New control structures with macros](#2313-new-control-structures-with-macros)
@@ -27,24 +26,36 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [23.17 A spinning cube: CUBE](#2317-a-spinning-cube-cube)
   - [23.18 Random numbers: RANDOM](#2318-random-numbers-random)
   - [23.19 Faster programs with macros: INLINE](#2319-faster-programs-with-macros-inline)
-- [Chapter 24: How MUNCH works](#chapter-24-how-munch-works)
-  - [24.1 Playing the game](#241-playing-the-game)
-  - [24.2 The maze](#242-the-maze)
-  - [24.3 One step of the game](#243-one-step-of-the-game)
-  - [24.4 The ghosts](#244-the-ghosts)
-  - [24.5 Memory and garbage](#245-memory-and-garbage)
-  - [24.6 A second processor: MUNCH2](#246-a-second-processor-munch2)
-  - [24.7 Points to remember](#247-points-to-remember)
-  - [24.8 The listings](#248-the-listings)
-- [Chapter 25: How BOING works](#chapter-25-how-boing-works)
-  - [25.1 Running it](#251-running-it)
-  - [25.2 Drawing the ball](#252-drawing-the-ball)
-  - [25.3 Moving the screen](#253-moving-the-screen)
-  - [25.4 Turning the ball](#254-turning-the-ball)
-  - [25.5 Everything at the right moment](#255-everything-at-the-right-moment)
-  - [25.6 The version for a Model B](#256-the-version-for-a-model-b)
+- [Chapter 24: The compiler](#chapter-24-the-compiler)
+  - [24.1 Compiling a function](#241-compiling-a-function)
+  - [24.2 What can be compiled](#242-what-can-be-compiled)
+  - [24.3 Functions that call each other](#243-functions-that-call-each-other)
+  - [24.4 Compiling macros](#244-compiling-macros)
+  - [24.5 Using it in a program: SHAPES](#245-using-it-in-a-program-shapes)
+  - [24.6 Saving the machine code](#246-saving-the-machine-code)
+  - [24.7 How much faster?](#247-how-much-faster)
+  - [24.8 When something goes wrong](#248-when-something-goes-wrong)
+  - [24.9 How the compiler works](#249-how-the-compiler-works)
+  - [24.10 Points to remember](#2410-points-to-remember)
+  - [24.11 The listings](#2411-the-listings)
+- [Chapter 25: How MUNCH works](#chapter-25-how-munch-works)
+  - [25.1 Playing the game](#251-playing-the-game)
+  - [25.2 The maze](#252-the-maze)
+  - [25.3 One step of the game](#253-one-step-of-the-game)
+  - [25.4 The ghosts](#254-the-ghosts)
+  - [25.5 Memory and garbage](#255-memory-and-garbage)
+  - [25.6 A second processor: MUNCH2](#256-a-second-processor-munch2)
   - [25.7 Points to remember](#257-points-to-remember)
-  - [25.8 The complete listing of BOING](#258-the-complete-listing-of-boing)
+  - [25.8 The listings](#258-the-listings)
+- [Chapter 26: How BOING works](#chapter-26-how-boing-works)
+  - [26.1 Running it](#261-running-it)
+  - [26.2 Drawing the ball](#262-drawing-the-ball)
+  - [26.3 Moving the screen](#263-moving-the-screen)
+  - [26.4 Turning the ball](#264-turning-the-ball)
+  - [26.5 Everything at the right moment](#265-everything-at-the-right-moment)
+  - [26.6 The version for a Model B](#266-the-version-for-a-model-b)
+  - [26.7 Points to remember](#267-points-to-remember)
+  - [26.8 The complete listing of BOING](#268-the-complete-listing-of-boing)
 - [Appendix D: The OBLIST of LISP 6.00](#appendix-d-the-oblist-of-lisp-600)
   - [Kinds of entry](#kinds-of-entry)
   - [D.1 Names built into LISP](#d1-names-built-into-lisp)
@@ -64,7 +75,7 @@ The book describes the LISP of 1983. This part describes how the ROM of LISP 6.0
 | [The editor](#the-editor) | `EDIT` is loaded from the disc when it is needed |
 | [Screen modes](#screen-modes) | shadow modes on a Master leave more memory for LISP |
 | [Reserving memory](#reserving-memory) | LISP can leave a part of the memory free for something else |
-| [A small compiler](#a-small-compiler) | `COMPILE` turns functions with whole numbers into machine code |
+| [The compiler](#chapter-24-the-compiler) | `COMPILE` turns functions with whole numbers into machine code |
 | [Speed and corrections](#speed-and-corrections) | programs run faster, and some old faults are gone |
 
 `*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. The [README](../README.md#running-lisp-600) explains how to load and start LISP. [Appendix D](#appendix-d-the-oblist-of-lisp-600) describes every built-in name, and [Changes](../lisp/Changes) explains how the changes were made.
@@ -550,893 +561,6 @@ The page that `PEEK` finds at 121 is called `ARETOP` in the source of LISP. `(PO
 - **For a ROM that uses a fixed address higher up,** or that is loaded without a BREAK, set the limit from LISP before the ROM is first called.
 - **The ROM can't ask LISP whether the limit is still there** after BREAK. If LISP is started afresh, it must be set again before the ROM uses its workspace.
 - **With a second processor** LISP's memory is there, while ROMs work in the BBC Micro. They can't get in each other's way, and there is nothing to reserve. The limit does work, for machine code in the second processor itself. LISP's memory there ends at &D600, and pages 192 to 213 are the best ones to reserve.
-
-## A small compiler
-
-The file `COMPILE` on the disc holds a compiler, written in LISP. It turns a function that works with whole numbers and memory into machine code, in [reserved memory](#reserving-memory). The function keeps its name, and other functions call it as before.
-
-### Compiling a function
-
-First reserve memory for the code, and then load the compiler. This is for a computer without a second processor:
-
-```lisp
-(POKE 1048 120)
-(MODE 7)
-(* 'EXEC! COMPILE)
-(* 'EXEC! COMPDEM)
-(COMPILE 'GCD)
-(GCD 1071 462)
-```
-
-The answer is 21. With a second processor, use 192 instead of 120. The file `COMPDEM` contains `GCD` and the other examples of this section:
-
-```lisp
-(DEFUN GCD (A B)
-   (LOOP
-      (UNTIL (EQ A B) A)
-      (COND
-         ((LESSP A B) (SETQ B (DIFFERENCE B A)))
-         (T (SETQ A (DIFFERENCE A B))))))
-```
-
-After `COMPILE`, the value of `GCD` is `(LAMBDA (A B) (CALL 31206 0 A B))`. The first 486 bytes of the reserved memory are for routines that all compiled functions share. `COMPILE` puts them there while it loads, and that is why the memory must be reserved first. If you forget it, or change the limit later, the compiler asks you to load `COMPILE` again.
-
-The file `CODE` has more functions, for what has been compiled:
-
-| Call | What it does |
-|---|---|
-| `(COMPILE 'name)` | compiles the function. If it can't, it stops with an error, and the function stays as it was. This one is in the file `COMPILE` |
-| `(UNCOMPILE 'name)` | brings the LISP definition back |
-| `(RECOMPILE)` | compiles all functions in `COMPILED` again, with their present definitions |
-| `(SAVE-CODE 'file)` | saves the machine code: see [Saving the machine code](#saving-the-machine-code) |
-| `(LOAD-CODE 'file)` | loads it again |
-| `(FORGET-COMPILER)` | removes the compiler. The compiled functions stay |
-
-The variable `COMPILED` is the list of compiled functions, and `CODE-AT` is the address where the next one will go.
-
-The compiler takes about 16,000 bytes of LISP's memory. On a Model B that leaves room for a few functions at a time. When they are compiled, load `CODE` and use `FORGET-COMPILER` to get the memory back. Compiling takes a while: `CROSS-OUT` below takes 12 seconds on a Model B, and 7 with a second processor.
-
-### How much faster?
-
-`CROSS-OUT` makes a table of prime numbers, and `COUNT` counts them. These are the times for the numbers below 2048. `PERFECT` is explained under [Macros](#macros-1).
-
-| | LISP | Compiled |
-|---|---|---|
-| `CROSS-OUT`, Model B | 23.0 s | 0.33 s |
-| `COUNT`, Model B | 9.0 s | 0.12 s |
-| `CROSS-OUT`, second processor | 15.0 s | 0.21 s |
-| `COUNT`, second processor | 6.6 s | 0.07 s |
-| `(PERFECT 496)`, second processor | 10.9 s | 0.08 s |
-| `(FIB 15)`, Model B | 9.9 s | 0.66 s |
-| `(FIB 15)`, second processor | 5.3 s | 0.42 s |
-
-The first two become about 70 to 90 times faster. `PERFECT` gains more, about 130 times, because it uses macros, and LISP expands those again each time round. `FIB` is in the file `BENCH`. It calls itself 1,972 times and does little else, so it becomes about 12 to 15 times faster: see [Functions that call each other](#functions-that-call-each-other). A function that does only one small sum gains nothing if LISP calls it, because calling machine code takes about as long as the sum in LISP.
-
-To try it with a second processor, where the table can go at page 196:
-
-```lisp
-(COMPILE 'CROSS-OUT)
-(COMPILE 'COUNT)
-(TIMING CROSS-OUT -15360 2048)
-(COUNT -15360 2048)
-```
-
-The number of primes is 309. On a Model B, first load `CODE` and use `FORGET-COMPILER`, and then `(POKE 1048 112)` and `(MODE 7)` to make room for the table at address 28672. If `MODE` answers "No room for MODE", the limit isn't in force yet, and the table would overwrite LISP.
-
-### What can be compiled
-
-- Whole numbers, the parameters of the function, and its local variables.
-- `PLUS`, `DIFFERENCE`, `TIMES`, `QUOTIENT`, `REMAINDER`, `MINUS`, `ADD1`, `SUB1`, `PEEK`, `POKE` and `SETQ`.
-- `COND`, `LOOP`, `UNTIL`, `WHILE` and `PROGN`.
-- A call of a `LAMBDA`, such as `((LAMBDA (X) (TIMES X X)) (PLUS A 1))`.
-- Macros, if they expand to these things.
-- Calls of compiled functions, and of the function itself.
-- As a test: `EQ`, `ZEROP`, `ONEP`, `LESSP`, `GREATERP`, `MINUSP`, `NOT`, `NULL`, `AND`, `OR`, `T` and `NIL`.
-
-Anything else gives an error such as `(CANNOT COMPILE (LIST A))`. That includes lists, printing, variables from outside the function, and calls of functions that aren't compiled.
-
-The value of the function must be a number, or else always `T` or `NIL`. It can't be a number at one time and `NIL` at another. A `COND` whose value must be a number needs a `T` clause at the end.
-
-`UNTIL` and `WHILE` must stand directly in the `LOOP`, or be the last expression of a `COND` clause, a `PROGN` or a `LAMBDA`. LISP allows them in other places, but then it first does the rest of the expression before it leaves the loop. The compiler refuses that.
-
-### Macros
-
-The compiler expands a macro first, and then compiles the expansion. `PERFECT` in `COMPDEM` uses `FOR` and `WHEN` from the file `MACROS`:
-
-```lisp
-(DEFUN PERFECT (N (S . 0))
-   (FOR (I 1 (QUOTIENT N 2))
-      (WHEN (ZEROP (REMAINDER N I)) (SETQ S (PLUS S I))))
-   (EQ S N))
-```
-
-Load `MACROS` as well. On a Model B there is no room for all three files, so leave out `COMPDEM` and type in `PERFECT`. Then:
-
-```lisp
-(COMPILE 'PERFECT)
-(PERFECT 496)
-```
-
-The answer is T, as 496 is the sum of its divisors. The machine code doesn't need the macros any more. If you change a macro, compile the functions that use it again, with `RECOMPILE`.
-
-`FOR` as the last expression of a function can't be compiled, because its value isn't a number. Put a number after it.
-
-### Functions that call each other
-
-A compiled function can call other compiled functions. The machine code then calls the other machine code directly, without LISP in between. Compile the function that is called first:
-
-```lisp
-(DEFUN DIVIDES (I N) (ZEROP (REMAINDER N I)))
-(DEFUN PRIME (N (I . 2))
-   (LOOP
-      (UNTIL (GREATERP (TIMES I I) N) (GREATERP N 1))
-      (UNTIL (DIVIDES I N) NIL)
-      (SETQ I (ADD1 I))))
-(COMPILE 'DIVIDES)
-(COMPILE 'PRIME)
-(PRIME 97)
-```
-
-The answer is T. If you compile `PRIME` first, the error is `(CANNOT COMPILE (DIVIDES I N))`.
-
-A function can also call itself:
-
-```lisp
-(DEFUN FIB (N)
-   (COND
-      ((LESSP N 2) N)
-      (T (PLUS (FIB (SUB1 N)) (FIB (DIFFERENCE N 2))))))
-(COMPILE 'FIB)
-(FIB 15)
-```
-
-The answer is 610. Two functions that call each other in turn can't be compiled, as neither can be the first.
-
-- **A changed function:** the machine code of `PRIME` goes on calling the old `DIVIDES`, also after a new `DEFUN` or `COMPILE`. After a change, use `RECOMPILE`. It works out the right order itself.
-- **Deep calls:** each call keeps its variables in the free memory between LISP's lists and its stack. There is always room for some 50 calls inside each other. For more, first use `(RECLAIM)`. If there isn't enough memory, the error is "No room".
-
-### Saving the machine code
-
-`SAVE` saves LISP's memory, with the new definitions, but not the machine code itself. `SAVE-CODE` saves that in a second file:
-
-```lisp
-(* 'EXEC! CODE)
-(FORGET-COMPILER)
-(SAVE-CODE 'MCODE)
-(SAVE 'PROGRAM)
-```
-
-`FORGET-COMPILER` makes the file smaller, and on a Model B it makes the room that `SAVE-CODE` needs. With a second processor you can leave it out, if you want to compile more later. To go on in a new session, first reserve the same memory (with the same number, so 192 with a second processor), and then load both files:
-
-```lisp
-(POKE 1048 120)
-(MODE 7)
-(LOAD 'PROGRAM)
-(LOAD-CODE 'MCODE)
-```
-
-The compiler isn't needed for this. Use a disc of your own: DFS allows 31 files on a disc, and the one with these programs has 31 already. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
-
-### Differences from LISP
-
-- Arguments must be numbers. `(GCD 'A 2)` gives error 21, "Non-numeric argument", even if LISP itself would not mind.
-- A local variable such as `(M)` starts as 0, not as `NIL`, and can't be given a value in a call from LISP. `(K . 0)` can.
-- There is room for 24 variables. The variables of a `LAMBDA`, and so also those of `FOR`, count while it runs.
-
-Arithmetic overflow, division by zero and ESCAPE give the same errors as in LISP.
-
-### Things to watch
-
-- **Don't give the memory back** while there are compiled functions: LISP would overwrite their code.
-- **One at a time.** The code begins at the first reserved page. `SIEVE` uses that page too, so don't use the two together.
-- **Compiling again** doesn't free the old code. `RECOMPILE` does.
-- **Names that begin with `C-` or `CODE-`** belong to the compiler.
-
-### How it works
-
-`COMPILE` goes through the definition, which is a list like any other, and stores the machine code in the reserved memory with `POKE` as it goes. Each function that it knows has a property with a piece of the compiler: `C-VALUE` for sums, `C-TEST` for tests and `C-FORM` for `COND`, `LOOP` and so on. `C-SAME` is for functions that are the same as another one: `(ADD1 X)` is `(PLUS X 1)`. To add a function, give it such a property.
-
-- A number is in A (the low byte) and X (the high byte). Each variable has two bytes in zero page, from &3E on.
-- `C-BOTH` and `C-TWO` work out two values, and keep the first on the stack if the second one is an expression.
-- `C-EXPAND` expands macros, and `C-LAMBDA` makes new variables.
-- `C-CALL` compiles a call of machine code. The arguments go on the 6502's stack. A shared routine then puts the caller's variables away, as well as the rest of the 6502's stack, puts the arguments in zero page, and calls the function. Afterwards it puts all back. So the 6502's own small stack is never full.
-- `C-JUMP` compiles a test as a jump. `AND` and `OR` become several jumps.
-- A label is a list with an address in it, which `C-PUT` fills in. The address isn't always known when a jump is compiled, so `FIX` lists the places where it must still come, and `C-FINISH` fills them in.
-- `C-BYTES` adds fixed instructions. They are written as letters, to save memory: `IF` is 8 and 5, so &85.
-
-`CALL` normally returns one byte. The code returns 16 bits by going back to a slightly later place in `CALL`. That works only in this version of LISP, so `COMPILE` looks at `VERSION` when it loads.
-
-The shared routines are multiplication and division, the start of a function and the return to LISP, calls from one compiled function to another, and the errors. Their assembler source is in [`lisp/compile.a`](../lisp/compile.a).
-
-### The listings
-
-This is the complete listing of `COMPILE`:
-
-```lisp
-; COMPILE - from LISP functions to machine code, for LISP 6.00
-; See "A small compiler" in the addendum.
-; Reserve memory for the machine code first, with RESERVE or with
-; POKE 1048 and MODE.
-
-; Compiled functions that call others begin with this.  They need free
-; memory, between the end of the lists and LISP's stack.
-(DEFUN CODE-ROOM ()
-   (COND ((LESSP (PEEK 127) (PLUS 4 (PEEK 1070))) (RECLAIM))))
-
-; The high byte of N.  POKE takes the low byte itself.
-(DEFUN CODE-PAGE (N)
-   (COND
-      ((MINUSP N)
-         (DIFFERENCE 255 (QUOTIENT (DIFFERENCE -1 N) 256)))
-      (T (QUOTIENT N 256))))
-
-; Is there memory for machine code up to address A?
-(DEFUN CODE-CHECK (A)
-   (COND
-      ((NOT (LESSP (CODE-PAGE A) (CADDR (OSBYTE 132))))
-         (ERROR '(NO ROOM FOR THE CODE)))))
-
-; The address where page P begins.  TIMES can't give -32768, for page
-; 128, but PLUS can.
-(DEFUN C-ADDRESS (P)
-   (COND ((NOT (LESSP P 128)) (SETQ P (DIFFERENCE P 256))))
-   (PLUS (TIMES 255 P) P))
-
-; Instructions and labels.  A label is a list with its address, which
-; C-PUT fills in.  In the list for C-EMIT, a number is a byte, and a
-; label is its address, two bytes.  The bytes go to memory at once, and
-; FIX is a list of the places where the address must still come.
-(DEFUN C-EMIT (L)
-   (LOOP
-      (WHILE L)
-      (C-BYTE (CAR L))
-      (SETQ L (CDR L))))
-
-(DEFUN C-BYTE (N)
-   (COND
-      ((NOT (ATOM N))
-         (SETQ FIX (CONS (CONS HERE N) FIX))
-         (C-BYTE 0)
-         (C-BYTE 0))
-      ((EQ HERE LIMIT) (ERROR '(NO ROOM FOR THE CODE)))
-      (T (POKE HERE N)
-         (SETQ HERE (ADD1 HERE)))))
-
-; The same with letters, which take less memory.  Two letters are a
-; byte in hexadecimal, with A for 0, B for 1 and so on to P for 15.
-; 1105 is 16 times the code of A, plus the code of A.
-(DEFUN C-BYTES N
-   (MAPC
-      '(LAMBDA (L)
-         (SETQ L (EXPLODE L))
-         (LOOP
-            (WHILE L)
-            (C-BYTE
-               (DIFFERENCE
-                  (PLUS (TIMES 16 (ORDINAL (CAR L))) (ORDINAL (CADR L)))
-                  1105))
-            (SETQ L (CDDR L))))
-      N))
-
-; JMP (I = 76) or JSR (32) to byte N of the shared routines
-(DEFUN C-SHARED (I N)
-   (SETQ N (PLUS CODE-LIB N))
-   (C-EMIT (LIST I N (CODE-PAGE N))))
-
-; Fill in the addresses, and return the address after the code
-(DEFUN C-FINISH ()
-   (LOOP
-      (WHILE FIX HERE)
-      (POKE (CAAR FIX) (CADAR FIX))
-      (POKE (ADD1 (CAAR FIX)) (CODE-PAGE (CADAR FIX)))
-      (SETQ FIX (CDR FIX))))
-
-; Is the memory for the code reserved, and are the shared routines
-; there?  They begin with 133 40, at the first reserved page.  Byte 121
-; is the page where the memory of LISP ends now.
-(DEFUN C-READY ()
-   (AND (NUMBERP CODE-LIB)
-      (EQ (CODE-PAGE CODE-LIB) (PEEK 1048))
-      (NOT (LESSP (PEEK 1048) (PEEK 121)))
-      (EQ (PEEK CODE-LIB) 133)
-      (EQ (PEEK (ADD1 CODE-LIB)) 40)))
-
-; Now put the routines that all functions share in the reserved memory,
-; if they aren't there: TIMES, QUOTIENT and REMAINDER at 0, "Arithmetic
-; overflow" at 80, the start of a function at 178, "Escape" at
-; 288, and calls of other machine code at 297.  The return to
-; LISP works only with the CALL of LISP 6.00.
-((LAMBDA ((HERE) (LIMIT) (FIX) (P))
-   (SETQ P (PEEK 1048))
-   (COND
-      ((C-READY) 'READY)
-      ((NOT (EQ VERSION 6)) '(THIS IS NOT LISP 6.00))
-      ((OR (EQ P 240) (LESSP P (PEEK 121)))
-         '(RESERVE MEMORY AND LOAD COMPILE AGAIN))
-      (T (SETQ HERE (C-ADDRESS P))
-         (CODE-CHECK (C-ADDRESS (ADD1 P)))
-         (SETQ CODE-LIB HERE)
-         (C-BYTES
-            IFCIIGCJIECPIKEFCLIFCOKCACLFCJBAANDIKJAAPFCIJFCIKJAAPFCJJFCJ
-            MKMKBAOLKJAAIFCMIFCNJINAFDCECJDACBEGCJGGCIJAAPBIKFCMGFCKIFCM
-            KFCNGFCLIFCNLAAMKFCIAFCJPABMAGCKCGCLJANPAABCEBHCGJHEGIGNGFHE
-            GJGDCAGPHGGFHCGGGMGPHHAAKGCNDAOGKFCMCECOBAANEJPPBIGJABKIIKEJ
-            PPGJAAKKJIGAKFCIAFCJPAMMKABAAGCKCGCLCGCMCGCNDIKFCMOFCIKKKFCN
-            OFCJJAAGIGCMIFCNOGCKIINAODEGCPJAAGKGCLKFCKLALPKGCNKFCMGAGIIF
-            COGIIFCPKAABLBCOKKPACIMILBCOPABJIECMKILJAAAAIFCKLJABAAIFCLKA
-            ACLBCKEIMILBCKKECMNAABEIJFDNGIMKJFDNMKBANGJIDIGFCOIFCOJAACOG
-            CPLKIGHAKFHOIFGOKFHPIFGPKJAKIFDD)
-         (C-SHARED 32 275)
-         (C-BYTES
-            IFHCIGHDGIBIGJAGKIGIGJAAEIJIEIGAGMCOAAAAAAEOGPCAHCGPGPGNAAAA
-            AEEFHDGDGBHAGFAACEPPDAPDKFGOMNCNAEKFGPONCOAEJANNPANLGIIFCMGI
-            IFCNKAAELBCMJJCLAAIIMAADLAPGLBCMIFCJIILBCMIFCIMGGPKAAAKCAAOE
-            CIPAAILFDOIIJBGOOINAPEKGCJPAAGGIJFDNMKNAPKLKIGCJOEHAPAAHGIII
-            JBGOOINAPFIKDIOFCJIIJBGOKFCIIIJBGOKFCMIIJBGOKFCNIIJBGOJIBIGF
-            GOIFGOJAACOGGP)
-         (C-SHARED 32 275)
-         (C-BYTES
-            IFCIIGCJKAADLBGOJJCKAAIIBAPIKAADKGCNPAAHMILBGOEIMKNAPJKGCMPA
-            AIMILBGOJFDNMKNAPIJIDIGFGOIFGOJAACOGGPKFCLBIGJAEKIKFCKGJAAEI
-            JIEIKFCIKGCJGA)
-         (SETQ CODE-AT (C-FINISH))
-         'READY))))
-
-; The names of the compiled functions
-(COND ((ATOM COMPILED) (SETQ COMPILED NIL)))
-
-; Compile the function with this name.  Its definition becomes a
-; CALL of the machine code; the old one is kept as SOURCE.
-(DEFUN COMPILE (C-NAME (C-NEW))
-   (COND
-      ((C-DONE C-NAME)
-         (ERROR (LIST C-NAME 'IS 'COMPILED 'ALREADY))))
-   (SETQ C-NEW (C-FUNCTION (EVAL C-NAME) (C-LABEL)))
-   (PUT C-NAME 'SOURCE (EVAL C-NAME))
-   (SET C-NAME (PUT C-NAME 'CODE C-NEW))
-   (SETQ COMPILED (CONS C-NAME (C-WITHOUT C-NAME COMPILED)))
-   C-NAME)
-
-; Is the value of N what COMPILE made of it?
-(DEFUN C-DONE (N)
-   (AND (GET N 'CODE) (EQ (GET N 'CODE) (EVAL N))))
-
-(DEFUN C-WITHOUT (N L)
-   (COND
-      ((NULL L) NIL)
-      ((EQ N (CAR L)) (CDR L))
-      (T (CONS (CAR L) (C-WITHOUT N (CDR L))))))
-
-; Compile the definition F, and return the new definition.
-; After JSR start come the length of the variables, and for each
-; variable, the last one first, where the pointer to its value is, or 0.
-; HERE  the address of the next instruction
-; LIMIT the address where the memory for the code ends
-; FIX   the addresses to fill in
-; VARS  the zero page address of each variable, the last one first
-; SLOT  the next free address in zero page
-; PASS  the variables that are passed to the machine code.  CALL puts
-;       the pointers to them at 62 and up, and the variables take the
-;       same place
-; LEND  the label at the end of the LOOP, LVAL: is its value needed
-; KIND  is the value of the function a NUMBER, or a TEST: T or NIL
-; ENTRY the label where other machine code calls the function.  As the
-;       property ENTRY it is (address KIND . CALLS)
-; CALLS the compiled functions that it calls
-; ROOM  does it call any function, or itself
-(DEFUN C-FUNCTION (F ENTRY (HERE) (LIMIT) (FIX) (VARS) (SLOT . 62)
-      (PASS) (LEND) (LVAL) (KIND) (CALLS) (ROOM) (P) (A) (N . 60))
-   (COND
-      ((OR (ATOM F) (NOT (EQ (CAR F) 'LAMBDA))) (C-NO F)))
-   (C-START)
-   (SETQ P (CADR F))
-   (LOOP
-      (UNTIL (ATOM P) (COND (P (C-NO P))))
-      (SETQ A
-         (CONS
-            (COND
-               ((C-PASSED (CAR P))
-                  (SETQ PASS (CONS (C-NAME-OF (CAR P)) PASS))
-                  (SETQ N (PLUS N 2)))
-               (T 0))
-            A))
-      (SETQ VARS (CONS (C-NEW-SLOT (CAR P)) VARS))
-      (SETQ P (CDR P)))
-   (C-SHARED 32 178)
-   (C-EMIT (CONS (DIFFERENCE SLOT 62) A))
-   (C-PUT ENTRY)
-   (C-BODY (CDDR F) 'TOP)
-   (C-EMIT '(96))
-   (SETQ P CODE-AT)
-   (SETQ CODE-AT (C-FINISH))
-   (COND ((NULL KIND) (SETQ KIND 'NUMBER)))
-   (RPLACD ENTRY (CONS KIND CALLS))
-   (PUT C-NAME 'ENTRY ENTRY)
-   (SETQ P ~(CALL ,P 0 ,@(C-TURN PASS)))
-   (COND ((EQ KIND 'TEST) (SETQ P ~(NOT (ZEROP ,P)))))
-   ~(LAMBDA ,(CADR F) ,@(COND (ROOM '((CODE-ROOM)))) ,P))
-
-; The name and the address of a new variable
-(DEFUN C-NEW-SLOT (P)
-   (COND ((GREATERP SLOT 108) (C-NO '(SO MANY VARIABLES))))
-   (SETQ SLOT (PLUS SLOT 2))
-   (CONS (C-NAME-OF P) (DIFFERENCE SLOT 2)))
-
-(DEFUN C-STORE (A) (C-EMIT ~(133 ,A 134 ,(ADD1 A))))
-
-; The value is a number (NUMBER), or T or NIL (TEST): not both
-(DEFUN C-KIND (K)
-   (COND
-      ((NULL KIND) (SETQ KIND K))
-      ((NOT (EQ K KIND)) (C-NO '(NUMBERS TOGETHER WITH T OR NIL)))))
-
-(DEFUN C-START ()
-   (COND
-      ((C-READY)
-         (CODE-CHECK CODE-AT)
-         (SETQ HERE CODE-AT)
-         (SETQ LIMIT (C-ADDRESS (CADDR (OSBYTE 132)))))
-      (T (ERROR '(RESERVE MEMORY AND LOAD COMPILE AGAIN)))))
-
-; ((LAMBDA (A B ...) body) x y ...): new variables for the body
-(DEFUN C-LAMBDA (X V (P) (A) (NEW) (OLD))
-   (SETQ P (CADAR X))
-   (SETQ A (CDR X))
-   (SETQ NEW VARS)
-   (SETQ OLD SLOT)
-   (COND ((AND P (ATOM P)) (C-NO P)))
-   (LOOP
-      (WHILE P)
-      (C-VALUE (COND (A (CAR A)) (T (C-DEFAULT (CAR P)))))
-      (SETQ NEW (CONS (C-NEW-SLOT (CAR P)) NEW))
-      (C-STORE (CDAR NEW))
-      (SETQ P (CDR P))
-      (COND (A (SETQ A (CDR A)))))
-   (C-SCOPE (CDDAR X) V NEW)
-   (SETQ SLOT OLD))
-
-(DEFUN C-SCOPE (L V VARS) (C-BODY L V))
-
-; (X) is a local variable, X and (X . 0) are arguments
-(DEFUN C-PASSED (P)
-   (COND
-      ((OR (ATOM P) (NUMBERP (CDR P))) T)
-      ((CDR P) (C-NO P))))
-
-; The value of a variable that isn't given in the call
-(DEFUN C-DEFAULT (P)
-   (COND
-      ((ATOM P) (C-NO '(TOO FEW ARGUMENTS)))
-      ((C-PASSED P) (CDR P))
-      (T 0)))
-
-(DEFUN C-NAME-OF (P) (COND ((ATOM P) P) (T (CAR P))))
-
-(DEFUN C-NO (X) (ERROR (LIST 'CANNOT 'COMPILE X)))
-
-(DEFUN C-LABEL () (LIST NIL))
-
-(DEFUN C-PUT (L) (RPLACA L HERE))
-
-(DEFUN C-JMP (L) (C-EMIT (LIST 76 L)))
-
-; Skip a jump to L with the branch I if S is T, or with the opposite
-; branch if S is NIL
-(DEFUN C-BRANCH (I L S)
-   (C-EMIT (LIST (COND (S I) (T (PLUS I 32))) 3))
-   (C-JMP L))
-
-; Turn the list L round, without making a new one
-(DEFUN C-TURN (L (R) (N))
-   (LOOP
-      (WHILE L R)
-      (SETQ N (CDR L))
-      (RPLACD L R)
-      (SETQ R L)
-      (SETQ L N)))
-
-; The property K of the function that the expression X calls
-(DEFUN C-HANDLER (X K)
-   (COND
-      ((OR (ATOM X) (NOT (ATOM (CAR X)))) NIL)
-      (T (GET (CAR X) K))))
-
-; If X calls a macro, do what the macro says, until it is no macro.
-; C-SAME does the same for functions such as ADD1.
-(DEFUN C-EXPAND (X (D))
-   (LOOP
-      (UNTIL (OR (ATOM X) (NOT (ATOM (CAR X)))) X)
-      (SETQ D (GET (CAR X) 'C-SAME))
-      (COND (D (SETQ X (LIST (CAR D) (CADR X) (CDR D)))))
-      (SETQ D (EVAL (CAR X)))
-      (UNTIL (OR (ATOM D) (NOT (EQ (CAR D) 'MACRO))) X)
-      (SETQ D (CONS 'LAMBDA (CDR D)))
-      (SETQ X
-         (COND
-            ((ATOM (CADR D)) (EVAL (CONS D (CDR X))))
-            (T (APPLY D (CDR X)))))))
-
-; COND and so on, or a call of a LAMBDA.  V: is the value needed
-(DEFUN C-STRUCTURE (X V)
-   (COND
-      ((C-HANDLER X 'C-FORM) ((C-HANDLER X 'C-FORM) X V))
-      ((AND (NOT (ATOM (CAR X))) (EQ (CAAR X) 'LAMBDA))
-         (C-LAMBDA X V))
-      (T (C-NO X))))
-
-; Is X a call of a compiled function, or of the function itself
-(DEFUN C-CALLED (X)
-   (AND (NOT (ATOM X)) (ATOM (CAR X))
-      (OR (EQ (CAR X) C-NAME) (C-DONE (CAR X)))))
-
-; Such a call.  K is the value that is needed: NUMBER, TEST, TOP if it
-; is the value of the function itself, or NIL if it isn't needed.
-; The arguments go on the stack.
-(DEFUN C-CALL (X K (E) (P) (A) (N . 0))
-   (SETQ E ENTRY)
-   (SETQ P (CADR F))
-   (COND
-      ((NOT (EQ (CAR X) C-NAME))
-         (SETQ E (GET (CAR X) 'ENTRY))
-         (SETQ P (CADR (EVAL (CAR X))))
-         (SETQ CALLS (CONS (CAR X) (C-WITHOUT (CAR X) CALLS)))
-         (COND
-            ((EQ K 'TOP) (C-KIND (CADR E)))
-            ((AND K (NOT (EQ K (CADR E)))) (C-NO X))))
-      ((AND K (NOT (EQ K 'TOP))) (C-KIND K)))
-   (SETQ ROOM T)
-   (SETQ A (CDR X))
-   (LOOP
-      (WHILE P)
-      (C-VALUE (COND (A (CAR A)) (T (C-DEFAULT (CAR P)))))
-      (C-BYTES EIIKEI)
-      (SETQ N (PLUS N 2))
-      (SETQ P (CDR P))
-      (COND (A (SETQ A (CDR A)))))
-   (C-SHARED 32 297)
-   (C-EMIT (LIST (DIFFERENCE SLOT 62) N E)))
-
-; Work out X, and leave the number in A (low) and X (high)
-(DEFUN C-VALUE (X)
-   (SETQ X (C-EXPAND X))
-   (COND
-      ((NUMBERP X) (C-EMIT ~(169 ,X 162 ,(CODE-PAGE X))))
-      ((ATOM X)
-         (SETQ X (C-VARIABLE X))
-         (C-EMIT ~(165 ,X 166 ,(ADD1 X))))
-      ((C-HANDLER X 'C-VALUE) ((C-HANDLER X 'C-VALUE) X))
-      ((C-CALLED X) (C-CALL X 'NUMBER))
-      (T (C-STRUCTURE X T))))
-
-; Work out X, but its value isn't needed
-(DEFUN C-EFFECT (X (L))
-   (SETQ X (C-EXPAND X))
-   (COND
-      ((ATOM X) NIL)
-      ((C-HANDLER X 'C-VALUE) (C-VALUE X))
-      ((C-HANDLER X 'C-TEST)
-         (SETQ L (C-LABEL))
-         (C-JUMP X L T)
-         (C-PUT L))
-      ((C-CALLED X) (C-CALL X NIL))
-      (T (C-STRUCTURE X NIL))))
-
-; Jump to the label L if the test X gives S, which is T or NIL
-(DEFUN C-JUMP (X L S)
-   (SETQ X (C-EXPAND X))
-   (COND
-      ((OR (NULL X) (EQ X T)) (COND ((EQ X S) (C-JMP L))))
-      ((C-HANDLER X 'C-TEST) ((C-HANDLER X 'C-TEST) X L S))
-      ((C-CALLED X)
-         (C-CALL X 'TEST)
-         (C-EMIT '(201 0))
-         (C-BRANCH 208 L (NOT S)))
-      (T (C-NO X))))
-
-; The expressions in the list L.  V: is the value of the last needed.
-; V is TOP for the value of the function itself, which can also be T
-; or NIL.
-(DEFUN C-BODY (L V)
-   (COND ((AND V (NULL L)) (C-NO '(NO NUMBER AS VALUE))))
-   (LOOP
-      (WHILE L)
-      (COND
-         ((CDR L) (C-ALONE (CAR L)))
-         ((NULL V) (C-EFFECT (CAR L)))
-         ((EQ V 'TOP) (C-TOP (C-EXPAND (CAR L))))
-         (T (C-VALUE (CAR L))))
-      (SETQ L (CDR L))))
-
-; The value of the function: the machine code gives 1 for T, 0 for NIL
-(DEFUN C-TOP (X)
-   (COND
-      ((OR (NULL X) (EQ X T) (C-HANDLER X 'C-TEST))
-         (C-KIND 'TEST)
-         (C-VALUE ~(COND (,X 1) (T 0))))
-      ((OR (ATOM X) (C-HANDLER X 'C-VALUE))
-         (C-KIND 'NUMBER)
-         (C-VALUE X))
-      ((C-CALLED X) (C-CALL X 'TOP))
-      (T (C-STRUCTURE X 'TOP))))
-
-; In LISP, a loop goes on to the end of the expression with UNTIL,
-; and stops then.  The machine code stops at once, so UNTIL can only
-; be the last thing to do there: anywhere else there is no LEND.
-(DEFUN C-ALONE (X (LEND)) (C-EFFECT X))
-
-(DEFUN C-VARIABLE (X)
-   (COND
-      ((OR (NULL X) (NULL (ASSOC X VARS))) (C-NO X))
-      (T (CDR (ASSOC X VARS)))))
-
-; Two values.  C-BOTH leaves the first in &2A and &2B, and the
-; second in A and X.  C-TWO leaves the first in A and X, and
-; returns the operand for the second: an address, or a list with
-; a number.
-(DEFUN C-BOTH (A B)
-   (C-VALUE A)
-   (COND
-      ((ATOM B) (C-BYTES IFCKIGCL) (C-VALUE B))
-      (T (C-BYTES EIIKEI)
-         (C-VALUE B)
-         (C-BYTES IFCIGIIFCLGIIFCKKFCI))))
-
-(DEFUN C-TWO (A B)
-   (COND
-      ((ATOM B)
-         (C-VALUE A)
-         (COND ((NUMBERP B) (LIST B)) (T (C-VARIABLE B))))
-      (T (C-BOTH A B)
-         (C-BYTES IFCIIGCJKFCKKGCL)
-         40)))
-
-; One instruction with the low (H = 0) or high (H = 1) byte of the
-; operand Z.  I is the instruction for a number.
-(DEFUN C-OP (I Z H)
-   (C-EMIT
-      (COND
-         ((ATOM Z)
-            (LIST
-               (PLUS I (COND ((EQ I 224) 4) (T -4)))
-               (PLUS Z H)))
-         (T (LIST I
-               (COND ((ZEROP H) (CAR Z)) (T (CODE-PAGE (CAR Z)))))))))
-
-; Add (I = 105) or subtract (I = 233)
-(DEFUN C-SUM (A B I)
-   (SETQ B (C-TWO A B))
-   (C-EMIT (LIST (COND ((EQ I 105) 24) (T 56))))
-   (C-OP I B 0)
-   (C-BYTES KIIK)
-   (C-OP I B 1)
-   (C-EMIT '(80 3))
-   (C-SHARED 76 80)
-   (C-BYTES KKJI))
-
-; TIMES (K = 0), QUOTIENT (1) and REMAINDER (2)
-(DEFUN C-MULTIPLY (A B K)
-   (C-BOTH A B)
-   (C-EMIT (LIST 160 K))
-   (C-SHARED 32 0))
-
-; The second argument of PLUS and TIMES: if there are more, then
-; (PLUS A B C) is (PLUS A (PLUS B C)).  N is there if there is none.
-(DEFUN C-REST (X N)
-   (COND
-      ((NULL (CDDR X)) N)
-      ((CDR (CDDR X)) (CONS (CAR X) (CDDR X)))
-      (T (CADDR X))))
-
-(PUT 'PLUS 'C-VALUE '(LAMBDA (X)
-   (C-SUM (CADR X) (C-REST X 0) 105)))
-
-(PUT 'DIFFERENCE 'C-VALUE '(LAMBDA (X)
-   (C-SUM (CADR X) (CADDR X) 233)))
-
-(PUT 'TIMES 'C-VALUE '(LAMBDA (X)
-   (C-MULTIPLY (CADR X) (C-REST X 1) 0)))
-
-(PUT 'QUOTIENT 'C-VALUE '(LAMBDA (X)
-   (C-MULTIPLY (CADR X) (CADDR X) 1)))
-
-(PUT 'REMAINDER 'C-VALUE '(LAMBDA (X)
-   (C-MULTIPLY (CADR X) (CADDR X) 2)))
-
-(PUT 'MINUS 'C-VALUE '(LAMBDA (X)
-   (C-VALUE (CADR X))
-   (C-BYTES EJPPBIGJABKIIKEJPPGJAAKKJI)))
-
-(PUT 'PEEK 'C-VALUE '(LAMBDA (X)
-   (C-VALUE (CADR X))
-   (C-BYTES IFCKIGCLKAAALBCKKCAA)))
-
-(PUT 'POKE 'C-VALUE '(LAMBDA (X)
-   (C-BOTH (CADR X) (CADDR X))
-   (C-BYTES KAAAJBCK)))
-
-; Functions that are the same as another one with this number
-(PUT 'ADD1 'C-SAME '(PLUS . 1))
-(PUT 'SUB1 'C-SAME '(DIFFERENCE . 1))
-(PUT 'ZEROP 'C-SAME '(EQ . 0))
-(PUT 'ONEP 'C-SAME '(EQ . 1))
-(PUT 'MINUSP 'C-SAME '(LESSP . 0))
-(PUT 'NULL 'C-SAME '(NOT))
-
-; The tests
-(PUT 'EQ 'C-TEST '(LAMBDA (X L S)
-   (SETQ X (C-TWO (CADR X) (CADDR X)))
-   (C-OP 201 X 0)
-   (C-BYTES NAAC)
-   (C-OP 224 X 1)
-   (C-BRANCH 208 L S)))
-
-; Is A and X less than the operand B?
-(DEFUN C-LESS (B L S)
-   (C-OP 201 B 0)
-   (C-BYTES IK)
-   (C-OP 233 B 1)
-   (C-EMIT '(80 2 73 128))
-   (C-BRANCH 16 L S))
-
-(PUT 'LESSP 'C-TEST '(LAMBDA (X L S)
-   (C-LESS (C-TWO (CADR X) (CADDR X)) L S)))
-
-(PUT 'GREATERP 'C-TEST '(LAMBDA (X L S)
-   (C-BOTH (CADR X) (CADDR X))
-   (C-LESS 42 L S)))
-
-(PUT 'NOT 'C-TEST '(LAMBDA (X L S) (C-JUMP (CADR X) L (NOT S))))
-
-; AND stops at the first NIL, OR at the first T.  K is that value.
-(DEFUN C-ALL (X L S K (SKIP))
-   (SETQ SKIP (COND ((EQ S K) L) (T (C-LABEL))))
-   (LOOP
-      (SETQ X (CDR X))
-      (WHILE X)
-      (C-JUMP (CAR X) SKIP K))
-   (COND ((NOT (EQ S K)) (C-JMP L) (C-PUT SKIP))))
-
-(PUT 'AND 'C-TEST '(LAMBDA (X L S) (C-ALL X L S NIL)))
-
-(PUT 'OR 'C-TEST '(LAMBDA (X L S) (C-ALL X L S T)))
-
-; Forms: V says if the value is needed
-(PUT 'SETQ 'C-FORM '(LAMBDA (X V)
-   (COND ((EQ V 'TOP) (C-KIND 'NUMBER)))
-   (C-VALUE (CADDR X))
-   (C-STORE (C-VARIABLE (CADR X)))))
-
-(PUT 'PROGN 'C-FORM '(LAMBDA (X V) (C-BODY (CDR X) V)))
-
-(PUT 'COND 'C-FORM '(LAMBDA (X V (END) (NEXT) (C))
-   (SETQ END (C-LABEL))
-   (LOOP
-      (SETQ X (CDR X))
-      (UNTIL (NULL X)
-         (COND
-            ((EQ V 'TOP) (C-TOP NIL))
-            (V (C-NO '(COND WITHOUT T AT THE END)))))
-      (SETQ C (CAR X))
-      (UNTIL (EQ (CAR C) T) (C-BODY (CDR C) V))
-      (SETQ NEXT (C-LABEL))
-      (C-JUMP (CAR C) NEXT NIL)
-      (C-BODY (CDR C) V)
-      (C-JMP END)
-      (C-PUT NEXT))
-   (C-PUT END)))
-
-; Each time round, a loop looks if ESCAPE was pressed
-(PUT 'LOOP 'C-FORM '(LAMBDA (X LVAL (LEND) (TOP))
-   (SETQ LEND (C-LABEL))
-   (SETQ TOP (C-LABEL))
-   (C-PUT TOP)
-   (MAPC C-EFFECT (CDR X))
-   (C-BYTES CEPPBAAD)
-   (C-SHARED 76 288)
-   (C-JMP TOP)
-   (C-PUT LEND)))
-
-; Leave the loop if the test in X gives S.  Without anything after
-; the test, the value is the value of the test.
-(DEFUN C-LEAVE (X S V (NEXT))
-   (COND
-      ((OR V (NULL LEND)) (C-NO X))
-      ((OR (CDDR X) LVAL)
-         (SETQ NEXT (C-LABEL))
-         (C-JUMP (CADR X) NEXT (NOT S))
-         (C-BODY (COND ((CDDR X) (CDDR X)) (T (LIST S))) LVAL)
-         (C-JMP LEND)
-         (C-PUT NEXT))
-      (T (C-JUMP (CADR X) LEND S))))
-
-(PUT 'UNTIL 'C-FORM '(LAMBDA (X V) (C-LEAVE X T V)))
-
-(PUT 'WHILE 'C-FORM '(LAMBDA (X V) (C-LEAVE X NIL V)))
-```
-
-And this is `CODE`:
-
-```lisp
-; CODE - for functions that COMPILE has compiled, for LISP 6.00
-; See "A small compiler" in the addendum.
-
-; Go back to the LISP definition
-(DEFUN UNCOMPILE (C-NAME)
-   (COND
-      ((NOT (C-DONE C-NAME))
-         (ERROR (LIST C-NAME 'IS 'NOT 'COMPILED))))
-   (REMPROP C-NAME 'CODE)
-   (SETQ COMPILED (C-WITHOUT C-NAME COMPILED))
-   (SET C-NAME (GET C-NAME 'SOURCE))
-   C-NAME)
-
-; Compile all functions in COMPILED again, from the start of the
-; reserved memory.  A function comes after the ones that it calls.
-(DEFUN RECOMPILE ((C-LIST))
-   (C-START)
-   (SETQ C-LIST COMPILED)
-   (MAPC
-      '(LAMBDA (N) (COND ((C-DONE N) (UNCOMPILE N))))
-      C-LIST)
-   (SETQ COMPILED C-LIST)
-   (SETQ CODE-AT (PLUS CODE-LIB 486))
-   (MAPC C-AGAIN C-LIST)
-   COMPILED)
-
-(DEFUN C-AGAIN (N (E))
-   (COND
-      ((NOT (C-DONE N))
-         (SETQ E (GET N 'ENTRY))
-         (REMPROP N 'ENTRY)
-         (COND (E (MAPC C-AGAIN (CDDR E))))
-         (COMPILE N))))
-
-; Save all machine code in file N, with *SAVE and whole pages
-(DEFUN SAVE-CODE (N)
-   (* (IMPLODE
-      ~(S A V E ,BLANK ,@(EXPLODE N)
-         ,BLANK ,@(CODE-HEX (CODE-PAGE CODE-LIB))
-         ,BLANK ,@(CODE-HEX (ADD1 (CODE-PAGE CODE-AT))))))
-   N)
-
-; The address of page N, as four hexadecimal digits
-(DEFUN CODE-HEX (N)
-   (LIST (CODE-DIGIT (QUOTIENT N 16)) (CODE-DIGIT (REMAINDER N 16))
-      (CODE-DIGIT 0) (CODE-DIGIT 0)))
-
-(DEFUN CODE-DIGIT (N)
-   (CHARACTER (PLUS N (COND ((LESSP N 10) 48) (T 55)))))
-
-; Load it again, after LOAD of the LISP memory that belongs to it
-(DEFUN LOAD-CODE (N)
-   (COND
-      ((LESSP (CODE-PAGE CODE-LIB) (PEEK 121))
-         (ERROR '(RESERVE MEMORY FIRST))))
-   (CODE-CHECK CODE-AT)
-   (* (IMPLODE ~(L O A D ,BLANK ,@(EXPLODE N))))
-   N)
-
-; Remove the compiler, to get its memory back.  The compiled
-; functions go on working.
-(DEFUN FORGET-COMPILER ()
-   (MAPC '(LAMBDA (N) (SET N NIL))
-      '(C-ADDRESS C-EMIT C-BYTE C-BYTES C-SHARED C-FINISH C-READY COMPILE
-        C-DONE C-WITHOUT C-FUNCTION C-NEW-SLOT C-STORE C-KIND C-START
-        C-LAMBDA C-SCOPE C-PASSED C-DEFAULT C-NAME-OF C-NO C-LABEL C-PUT
-        C-JMP C-BRANCH C-TURN C-HANDLER C-EXPAND C-STRUCTURE C-CALLED
-        C-CALL C-VALUE C-EFFECT C-JUMP C-BODY C-TOP C-ALONE C-VARIABLE
-        C-BOTH C-TWO C-OP C-SUM C-MULTIPLY C-REST C-LESS C-ALL C-LEAVE
-        C-AGAIN RECOMPILE UNCOMPILE))
-   (MAPC
-      '(LAMBDA (N)
-         (MAPC '(LAMBDA (K) (REMPROP N K))
-            '(C-VALUE C-TEST C-FORM C-SAME)))
-      '(PLUS DIFFERENCE TIMES QUOTIENT REMAINDER MINUS PEEK POKE ADD1 SUB1
-        ZEROP ONEP MINUSP NULL EQ LESSP GREATERP NOT AND OR SETQ PROGN
-        COND LOOP UNTIL WHILE))
-   (RECLAIM)
-   (SETQ FORGET-COMPILER NIL))
-```
 
 ## Speed and corrections
 
@@ -3285,13 +2409,1028 @@ Leave out `MACROP` and `EXPANSION` if `UTILS` is loaded, as `TRACE` needs them.
       REPLACE-ITEM IS-SMALLER))
 ```
 
-# Chapter 24: How MUNCH works
+# Chapter 24: The compiler
+
+LISP normally looks at a function's definition again each time the function is called. That is flexible, but slow. A compiler does this work once, and leaves behind instructions for the 6502 itself. The file `COMPILE` holds such a compiler, written in LISP. It isn't for whole programs, but for the few small functions that do most of the calculating. These can become from ten to a hundred times faster.
+
+A compiled function keeps its name, and other functions call it as before. So a program can be written and tested in LISP first, and its slowest part compiled when it works.
+
+Three files on the disc belong to this chapter:
+
+| File | What is in it |
+|---|---|
+| `COMPILE` | the compiler |
+| `CODE` | functions to compile again, to save machine code and to remove the compiler |
+| `COMPDEM` | the examples `GCD`, `CROSS-OUT`, `COUNT` and `PERFECT`, and `TIMING` |
+
+## 24.1 Compiling a function
+
+Work in this order:
+
+1. Reserve memory for the machine code.
+2. Load the compiler.
+3. Load or type in the function, and try it.
+4. Compile it.
+
+### Reserving the memory
+
+The machine code goes into memory that LISP leaves alone. The section [Reserving memory](#reserving-memory) explains how that works. For the compiler, these are good choices:
+
+| Computer | Type | Room for code |
+|---|---|---|
+| Model B | `(POKE 1048 120)` and `(MODE 7)` | 1,024 bytes |
+| Master | `(POKE 1048 120)` and `(MODE 135)`, or another mode from 128 on | 2,048 bytes |
+| With a second processor | `(POKE 1048 192)` and `(MODE 7)`, or any other mode | about 5,600 bytes |
+
+The first 486 bytes are for routines that all compiled functions share. `COMPILE` puts them there while it loads, and that is why **the memory must be reserved before you load `COMPILE`**.
+
+### A first example
+
+This is for a computer without a second processor. With one, use 192 instead of 120:
+
+```lisp
+(POKE 1048 120)
+(MODE 7)
+(* 'EXEC! COMPILE)
+(* 'EXEC! COMPDEM)
+(GCD 1071 462)
+(COMPILE 'GCD)
+(GCD 1071 462)
+```
+
+The answer is 21 both times. `GCD` works out the greatest common divisor of two numbers:
+
+```lisp
+(DEFUN GCD (A B)
+   (LOOP
+      (UNTIL (EQ A B) A)
+      (COND
+         ((LESSP A B) (SETQ B (DIFFERENCE B A)))
+         (T (SETQ A (DIFFERENCE A B))))))
+```
+
+After `COMPILE`, type `GCD` to see what has happened to it. Its value is now `(LAMBDA (A B) (CALL 31206 0 A B))`, or another address with a second processor. LISP still sees an ordinary function, but all it does is to call the machine code.
+
+Compiling takes a while: a few seconds for `GCD`, and for the longer `CROSS-OUT` 12 seconds on a Model B and 7 with a second processor.
+
+### The functions
+
+| Call | File | What it does |
+|---|---|---|
+| `(COMPILE 'name)` | `COMPILE` | compiles the function. If it can't, it stops with an error, and the function stays as it was |
+| `(UNCOMPILE 'name)` | `CODE` | brings the LISP definition back |
+| `(RECOMPILE)` | `CODE` | compiles all compiled functions again, with their present definitions |
+| `(SAVE-CODE 'file)` | `CODE` | saves the machine code |
+| `(LOAD-CODE 'file)` | `CODE` | loads it again |
+| `(FORGET-COMPILER)` | `CODE` | removes the compiler. The compiled functions stay |
+
+The variable `COMPILED` is the list of compiled functions, and `CODE-AT` is the address where the next one will go.
+
+## 24.2 What can be compiled
+
+- Whole numbers, the parameters of the function, and its local variables.
+- `PLUS`, `DIFFERENCE`, `TIMES`, `QUOTIENT`, `REMAINDER`, `MINUS`, `ADD1`, `SUB1`, `PEEK`, `POKE` and `SETQ`.
+- `COND`, `LOOP`, `UNTIL`, `WHILE` and `PROGN`.
+- A call of a `LAMBDA`, such as `((LAMBDA (X) (TIMES X X)) (PLUS A 1))`.
+- Macros, if they expand to these things.
+- Calls of compiled functions, and of the function itself.
+- As a test: `EQ`, `ZEROP`, `ONEP`, `LESSP`, `GREATERP`, `MINUSP`, `NOT`, `NULL`, `AND`, `OR`, `T` and `NIL`.
+
+Anything else gives an error such as `(CANNOT COMPILE (LIST A))`. That includes lists, printing, variables from outside the function, and calls of functions that aren't compiled.
+
+The value of the function must be a number, or else always `T` or `NIL`. It can't be a number at one time and `NIL` at another. A `COND` whose value must be a number needs a `T` clause at the end.
+
+`UNTIL` and `WHILE` must stand directly in the `LOOP`, or be the last expression of a `COND` clause, a `PROGN` or a `LAMBDA`. LISP allows them in other places, but then it first does the rest of the expression before it leaves the loop. The compiler refuses that.
+
+### Differences from LISP
+
+- Arguments must be numbers. `(GCD 'A 2)` gives error 21, "Non-numeric argument", even if LISP itself would not mind.
+- A local variable such as `(M)` starts as 0, not as `NIL`, and can't be given a value in a call from LISP. `(K . 0)` can.
+- There is room for 24 variables. The variables of a `LAMBDA`, and so also those of `FOR`, count while it runs.
+
+Arithmetic overflow, division by zero and ESCAPE give the same errors as in LISP.
+
+### Which functions to choose
+
+A function gains most if it does much work each time it is called: a loop, or a function that calls itself. A function that does only one small sum gains nothing if LISP calls it, because calling machine code takes about as long as the sum in LISP. Compile the function with the loop around it instead, if you can.
+
+Functions that work with lists or print something can't be compiled. It often helps to split them: put the sums in a function of their own, and leave the rest in LISP.
+
+## 24.3 Functions that call each other
+
+A compiled function can call other compiled functions. The machine code then calls the other machine code directly, without LISP in between. Compile the function that is called first:
+
+```lisp
+(DEFUN DIVIDES (I N) (ZEROP (REMAINDER N I)))
+(DEFUN PRIME (N (I . 2))
+   (LOOP
+      (UNTIL (GREATERP (TIMES I I) N) (GREATERP N 1))
+      (UNTIL (DIVIDES I N) NIL)
+      (SETQ I (ADD1 I))))
+(COMPILE 'DIVIDES)
+(COMPILE 'PRIME)
+(PRIME 97)
+```
+
+The answer is T. If you compile `PRIME` first, the error is `(CANNOT COMPILE (DIVIDES I N))`.
+
+A function can also call itself:
+
+```lisp
+(DEFUN FIB (N)
+   (COND
+      ((LESSP N 2) N)
+      (T (PLUS (FIB (SUB1 N)) (FIB (DIFFERENCE N 2))))))
+(COMPILE 'FIB)
+(FIB 15)
+```
+
+The answer is 610. Two functions that call each other in turn can't be compiled, as neither can be the first.
+
+- **A changed function:** the machine code of `PRIME` goes on calling the old `DIVIDES`, also after a new `DEFUN` or `COMPILE`. After a change, use `RECOMPILE`. It works out the right order itself.
+- **Deep calls:** each call keeps its variables in the free memory between LISP's lists and its stack. There is always room for some 50 calls inside each other. For more, first use `(RECLAIM)`. If there isn't enough memory, the error is "No room".
+
+## 24.4 Compiling macros
+
+The compiler expands a macro first, and then compiles the expansion. `PERFECT` in `COMPDEM` uses `FOR` and `WHEN` from the file `MACROS`:
+
+```lisp
+(DEFUN PERFECT (N (S . 0))
+   (FOR (I 1 (QUOTIENT N 2))
+      (WHEN (ZEROP (REMAINDER N I)) (SETQ S (PLUS S I))))
+   (EQ S N))
+```
+
+Load `MACROS` as well. On a Model B there is no room for all three files, so leave out `COMPDEM` and type in `PERFECT`. Then:
+
+```lisp
+(COMPILE 'PERFECT)
+(PERFECT 496)
+```
+
+The answer is T, as 496 is the sum of its divisors. The machine code doesn't need the macros any more. If you change a macro, compile the functions that use it again, with `RECOMPILE`.
+
+`FOR` as the last expression of a function can't be compiled, because its value isn't a number. Put a number after it.
+
+## 24.5 Using it in a program: SHAPES
+
+The program `SHAPES` of [section 23.16](#2316-drawing-with-whole-numbers-shapes) calls `SMUL` four times for each point that it turns. `SMUL` contains only sums, so it can be compiled as it is.
+
+### With a second processor
+
+There is room for the compiler and the program together:
+
+```lisp
+(POKE 1048 192)
+(MODE 4)
+(* 'EXEC! COMPILE)
+(* 'EXEC! SHAPES)
+(COMPILE 'SMUL)
+(ROSETTE ARROW 45)
+```
+
+### On a Master without a second processor
+
+The compiler takes about 16,000 bytes of LISP's memory, and does not fit together with `SHAPES`. So compile `SMUL` first, remove the compiler, and only then load the program. Reserve the memory and load the compiler:
+
+```lisp
+(POKE 1048 120)
+(MODE 129)
+(* 'EXEC! COMPILE)
+```
+
+Type in the one function that is needed, and compile it:
+
+```lisp
+(DEFUN SMUL (X S (XH) (SH))
+   (SETQ XH (QUOTIENT X 100))
+   (SETQ SH (QUOTIENT S 100))
+   (PLUS
+      (TIMES XH SH)
+      (QUOTIENT (TIMES XH (DIFFERENCE S (TIMES SH 100))) 100)
+      (QUOTIENT (TIMES (DIFFERENCE X (TIMES XH 100)) SH) 100)))
+(COMPILE 'SMUL)
+(SETQ FAST SMUL)
+```
+
+`FAST` keeps the compiled definition, because `SHAPES` contains the LISP version of `SMUL` and puts that back when it loads. Then:
+
+```lisp
+(* 'EXEC! CODE)
+(FORGET-COMPILER)
+(* 'EXEC! SHAPES)
+(SETQ SMUL FAST)
+(ROSETTE ARROW 45)
+```
+
+This works in the same way for other programs. On a Model B without a second processor it is only for programs that stay in MODE 7: in the other modes, the screen lies over the machine code.
+
+### What it gains
+
+| | LISP | `SMUL` compiled |
+|---|---|---|
+| `(ROSETTE ARROW 45)`, Master | 6.4 s | 3.3 s |
+| `(ROSETTE SQUARE 45)`, Master | 4.3 s | 2.3 s |
+| `(POLY-CIRCLE 640 512 400)`, Master | 1.2 s | 1.0 s |
+| `(ROSETTE ARROW 45)`, Model B with second processor | 3.8 s | 1.9 s |
+| `(ROSETTE SQUARE 45)`, Model B with second processor | 2.6 s | 1.3 s |
+| `(POLY-CIRCLE 640 512 400)`, Model B with second processor | 0.7 s | 0.6 s |
+
+The pictures take half the time. It is not more, because the rest of the work is done with lists and `VDU`, which stay in LISP.
+
+## 24.6 Saving the machine code
+
+`SAVE` saves LISP's memory, with the new definitions, but not the machine code itself. `SAVE-CODE` saves that in a second file:
+
+```lisp
+(* 'EXEC! CODE)
+(FORGET-COMPILER)
+(SAVE-CODE 'MCODE)
+(SAVE 'PROGRAM)
+```
+
+`FORGET-COMPILER` makes the file smaller, and on a Model B it makes the room that `SAVE-CODE` needs. With a second processor you can leave it out, if you want to compile more later. To go on in a new session, first reserve the same memory (with the same number, so 192 with a second processor), and then load both files:
+
+```lisp
+(POKE 1048 120)
+(MODE 7)
+(LOAD 'PROGRAM)
+(LOAD-CODE 'MCODE)
+```
+
+The compiler isn't needed for this. Save on a disc of your own: DFS allows 31 files on a disc, and the one with these programs has 31 already. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
+
+## 24.7 How much faster?
+
+`CROSS-OUT` makes a table of prime numbers, and `COUNT` counts them. These are the times for the numbers below 2048. `PERFECT` is explained in [section 24.4](#244-compiling-macros), and `FIB` in [section 24.3](#243-functions-that-call-each-other).
+
+| | LISP | Compiled |
+|---|---|---|
+| `CROSS-OUT`, Model B | 23.0 s | 0.33 s |
+| `COUNT`, Model B | 9.0 s | 0.12 s |
+| `CROSS-OUT`, second processor | 15.0 s | 0.21 s |
+| `COUNT`, second processor | 6.6 s | 0.07 s |
+| `(PERFECT 496)`, second processor | 10.9 s | 0.08 s |
+| `(FIB 15)`, Model B | 9.9 s | 0.66 s |
+| `(FIB 15)`, second processor | 5.3 s | 0.42 s |
+
+The first two become about 70 to 90 times faster. `PERFECT` gains more, about 130 times, because it uses macros, and LISP expands those again each time round. `FIB` is in the file `BENCH`. It calls itself 1,972 times and does little else, so it becomes about 12 to 15 times faster.
+
+To try it with a second processor, where the table can go at page 196:
+
+```lisp
+(COMPILE 'CROSS-OUT)
+(COMPILE 'COUNT)
+(TIMING CROSS-OUT -15360 2048)
+(COUNT -15360 2048)
+```
+
+The number of primes is 309. On a Model B, first load `CODE` and use `FORGET-COMPILER`, and then `(POKE 1048 112)` and `(MODE 7)` to make room for the table at address 28672. If `MODE` answers "No room for MODE", the limit isn't in force yet, and the table would overwrite LISP.
+
+## 24.8 When something goes wrong
+
+| Message | What to do |
+|---|---|
+| `(RESERVE MEMORY AND LOAD COMPILE AGAIN)` | no memory was reserved when `COMPILE` was loaded, or the limit has changed since. Reserve it, and load `COMPILE` again |
+| `(NO ROOM FOR THE CODE)` | the reserved memory is full. If you have compiled functions more than once, `RECOMPILE` frees the old code |
+| `(CANNOT COMPILE …)` | the message shows the part that the compiler doesn't know: see [section 24.2](#242-what-can-be-compiled). If it is a call of another function, compile that one first |
+| `(name IS COMPILED ALREADY)` | nothing: the machine code is there. To compile it once more, use `RECOMPILE` |
+| `(name IS NOT COMPILED)` | `UNCOMPILE` was used for a function that is still in LISP |
+| `(RESERVE MEMORY FIRST)` | reserve the same memory as when the code was saved, and use `LOAD-CODE` again |
+| "No room" | LISP's own memory is full. Use `(RECLAIM)`, and don't load more than you need: on a Model B, leave out `COMPDEM` |
+| "Non-numeric argument" | a compiled function was given something other than a number |
+
+ESCAPE stops a compiled function as it stops LISP.
+
+## 24.9 How the compiler works
+
+`COMPILE` goes through the definition, which is a list like any other, and stores the machine code in the reserved memory with `POKE` as it goes. Each function that it knows has a property with a piece of the compiler: `C-VALUE` for sums, `C-TEST` for tests and `C-FORM` for `COND`, `LOOP` and so on. `C-SAME` is for functions that are the same as another one: `(ADD1 X)` is `(PLUS X 1)`. To add a function, give it such a property.
+
+- A number is in A (the low byte) and X (the high byte). Each variable has two bytes in zero page, from &3E on.
+- `C-BOTH` and `C-TWO` work out two values, and keep the first on the stack if the second one is an expression.
+- `C-EXPAND` expands macros, and `C-LAMBDA` makes new variables.
+- `C-CALL` compiles a call of machine code. The arguments go on the 6502's stack. A shared routine then puts the caller's variables away, as well as the rest of the 6502's stack, puts the arguments in zero page, and calls the function. Afterwards it puts all back. So the 6502's own small stack is never full.
+- `C-JUMP` compiles a test as a jump. `AND` and `OR` become several jumps.
+- A label is a list with an address in it, which `C-PUT` fills in. The address isn't always known when a jump is compiled, so `FIX` lists the places where it must still come, and `C-FINISH` fills them in.
+- `C-BYTES` adds fixed instructions. They are written as letters, to save memory: `IF` is 8 and 5, so &85.
+
+`CALL` normally returns one byte. The code returns 16 bits by going back to a slightly later place in `CALL`. That works only in this version of LISP, so `COMPILE` looks at `VERSION` when it loads.
+
+The shared routines are multiplication and division, the start of a function and the return to LISP, calls from one compiled function to another, and the errors. Their assembler source is in [`lisp/compile.a`](../lisp/compile.a).
+
+## 24.10 Points to remember
+
+- Reserve the memory first, and then load `COMPILE`.
+- **Don't give the memory back** while there are compiled functions: LISP would overwrite their code.
+- **One at a time.** The code begins at the first reserved page. `SIEVE` uses that page too, so don't use the two together.
+- **Compiling again** doesn't free the old code. `RECOMPILE` does.
+- After changing a function or a macro, use `RECOMPILE`, so that everything that uses it is compiled again too.
+- **Names that begin with `C-` or `CODE-`** belong to the compiler.
+
+### Suggestions for further work
+
+1. Write a function that raises a number to a power, first with a loop and then by calling itself. Compile both. Which one is faster?
+2. `CROSS-OUT` leaves a table in memory. Write a function that finds the largest prime below N in that table, and compile it.
+3. Teach the compiler a new function: give `TWICE` the property `C-SAME`, so that `(TWICE X)` becomes `(TIMES X 2)`. Look first at how `ADD1` does it.
+4. Compile a function for a program of your own. How much time does the program gain, and why isn't it more?
+
+## 24.11 The listings
+
+This is the complete listing of `COMPILE`:
+
+```lisp
+; COMPILE - from LISP functions to machine code, for LISP 6.00
+; See chapter 24 of the addendum.
+; Reserve memory for the machine code first, with RESERVE or with
+; POKE 1048 and MODE.
+
+; Compiled functions that call others begin with this.  They need free
+; memory, between the end of the lists and LISP's stack.
+(DEFUN CODE-ROOM ()
+   (COND ((LESSP (PEEK 127) (PLUS 4 (PEEK 1070))) (RECLAIM))))
+
+; The high byte of N.  POKE takes the low byte itself.
+(DEFUN CODE-PAGE (N)
+   (COND
+      ((MINUSP N)
+         (DIFFERENCE 255 (QUOTIENT (DIFFERENCE -1 N) 256)))
+      (T (QUOTIENT N 256))))
+
+; Is there memory for machine code up to address A?
+(DEFUN CODE-CHECK (A)
+   (COND
+      ((NOT (LESSP (CODE-PAGE A) (CADDR (OSBYTE 132))))
+         (ERROR '(NO ROOM FOR THE CODE)))))
+
+; The address where page P begins.  TIMES can't give -32768, for page
+; 128, but PLUS can.
+(DEFUN C-ADDRESS (P)
+   (COND ((NOT (LESSP P 128)) (SETQ P (DIFFERENCE P 256))))
+   (PLUS (TIMES 255 P) P))
+
+; Instructions and labels.  A label is a list with its address, which
+; C-PUT fills in.  In the list for C-EMIT, a number is a byte, and a
+; label is its address, two bytes.  The bytes go to memory at once, and
+; FIX is a list of the places where the address must still come.
+(DEFUN C-EMIT (L)
+   (LOOP
+      (WHILE L)
+      (C-BYTE (CAR L))
+      (SETQ L (CDR L))))
+
+(DEFUN C-BYTE (N)
+   (COND
+      ((NOT (ATOM N))
+         (SETQ FIX (CONS (CONS HERE N) FIX))
+         (C-BYTE 0)
+         (C-BYTE 0))
+      ((EQ HERE LIMIT) (ERROR '(NO ROOM FOR THE CODE)))
+      (T (POKE HERE N)
+         (SETQ HERE (ADD1 HERE)))))
+
+; The same with letters, which take less memory.  Two letters are a
+; byte in hexadecimal, with A for 0, B for 1 and so on to P for 15.
+; 1105 is 16 times the code of A, plus the code of A.
+(DEFUN C-BYTES N
+   (MAPC
+      '(LAMBDA (L)
+         (SETQ L (EXPLODE L))
+         (LOOP
+            (WHILE L)
+            (C-BYTE
+               (DIFFERENCE
+                  (PLUS (TIMES 16 (ORDINAL (CAR L))) (ORDINAL (CADR L)))
+                  1105))
+            (SETQ L (CDDR L))))
+      N))
+
+; JMP (I = 76) or JSR (32) to byte N of the shared routines
+(DEFUN C-SHARED (I N)
+   (SETQ N (PLUS CODE-LIB N))
+   (C-EMIT (LIST I N (CODE-PAGE N))))
+
+; Fill in the addresses, and return the address after the code
+(DEFUN C-FINISH ()
+   (LOOP
+      (WHILE FIX HERE)
+      (POKE (CAAR FIX) (CADAR FIX))
+      (POKE (ADD1 (CAAR FIX)) (CODE-PAGE (CADAR FIX)))
+      (SETQ FIX (CDR FIX))))
+
+; Is the memory for the code reserved, and are the shared routines
+; there?  They begin with 133 40, at the first reserved page.  Byte 121
+; is the page where the memory of LISP ends now.
+(DEFUN C-READY ()
+   (AND (NUMBERP CODE-LIB)
+      (EQ (CODE-PAGE CODE-LIB) (PEEK 1048))
+      (NOT (LESSP (PEEK 1048) (PEEK 121)))
+      (EQ (PEEK CODE-LIB) 133)
+      (EQ (PEEK (ADD1 CODE-LIB)) 40)))
+
+; Now put the routines that all functions share in the reserved memory,
+; if they aren't there: TIMES, QUOTIENT and REMAINDER at 0, "Arithmetic
+; overflow" at 80, the start of a function at 178, "Escape" at
+; 288, and calls of other machine code at 297.  The return to
+; LISP works only with the CALL of LISP 6.00.
+((LAMBDA ((HERE) (LIMIT) (FIX) (P))
+   (SETQ P (PEEK 1048))
+   (COND
+      ((C-READY) 'READY)
+      ((NOT (EQ VERSION 6)) '(THIS IS NOT LISP 6.00))
+      ((OR (EQ P 240) (LESSP P (PEEK 121)))
+         '(RESERVE MEMORY AND LOAD COMPILE AGAIN))
+      (T (SETQ HERE (C-ADDRESS P))
+         (CODE-CHECK (C-ADDRESS (ADD1 P)))
+         (SETQ CODE-LIB HERE)
+         (C-BYTES
+            IFCIIGCJIECPIKEFCLIFCOKCACLFCJBAANDIKJAAPFCIJFCIKJAAPFCJJFCJ
+            MKMKBAOLKJAAIFCMIFCNJINAFDCECJDACBEGCJGGCIJAAPBIKFCMGFCKIFCM
+            KFCNGFCLIFCNLAAMKFCIAFCJPABMAGCKCGCLJANPAABCEBHCGJHEGIGNGFHE
+            GJGDCAGPHGGFHCGGGMGPHHAAKGCNDAOGKFCMCECOBAANEJPPBIGJABKIIKEJ
+            PPGJAAKKJIGAKFCIAFCJPAMMKABAAGCKCGCLCGCMCGCNDIKFCMOFCIKKKFCN
+            OFCJJAAGIGCMIFCNOGCKIINAODEGCPJAAGKGCLKFCKLALPKGCNKFCMGAGIIF
+            COGIIFCPKAABLBCOKKPACIMILBCOPABJIECMKILJAAAAIFCKLJABAAIFCLKA
+            ACLBCKEIMILBCKKECMNAABEIJFDNGIMKJFDNMKBANGJIDIGFCOIFCOJAACOG
+            CPLKIGHAKFHOIFGOKFHPIFGPKJAKIFDD)
+         (C-SHARED 32 275)
+         (C-BYTES
+            IFHCIGHDGIBIGJAGKIGIGJAAEIJIEIGAGMCOAAAAAAEOGPCAHCGPGPGNAAAA
+            AEEFHDGDGBHAGFAACEPPDAPDKFGOMNCNAEKFGPONCOAEJANNPANLGIIFCMGI
+            IFCNKAAELBCMJJCLAAIIMAADLAPGLBCMIFCJIILBCMIFCIMGGPKAAAKCAAOE
+            CIPAAILFDOIIJBGOOINAPEKGCJPAAGGIJFDNMKNAPKLKIGCJOEHAPAAHGIII
+            JBGOOINAPFIKDIOFCJIIJBGOKFCIIIJBGOKFCMIIJBGOKFCNIIJBGOJIBIGF
+            GOIFGOJAACOGGP)
+         (C-SHARED 32 275)
+         (C-BYTES
+            IFCIIGCJKAADLBGOJJCKAAIIBAPIKAADKGCNPAAHMILBGOEIMKNAPJKGCMPA
+            AIMILBGOJFDNMKNAPIJIDIGFGOIFGOJAACOGGPKFCLBIGJAEKIKFCKGJAAEI
+            JIEIKFCIKGCJGA)
+         (SETQ CODE-AT (C-FINISH))
+         'READY))))
+
+; The names of the compiled functions
+(COND ((ATOM COMPILED) (SETQ COMPILED NIL)))
+
+; Compile the function with this name.  Its definition becomes a
+; CALL of the machine code; the old one is kept as SOURCE.
+(DEFUN COMPILE (C-NAME (C-NEW))
+   (COND
+      ((C-DONE C-NAME)
+         (ERROR (LIST C-NAME 'IS 'COMPILED 'ALREADY))))
+   (SETQ C-NEW (C-FUNCTION (EVAL C-NAME) (C-LABEL)))
+   (PUT C-NAME 'SOURCE (EVAL C-NAME))
+   (SET C-NAME (PUT C-NAME 'CODE C-NEW))
+   (SETQ COMPILED (CONS C-NAME (C-WITHOUT C-NAME COMPILED)))
+   C-NAME)
+
+; Is the value of N what COMPILE made of it?
+(DEFUN C-DONE (N)
+   (AND (GET N 'CODE) (EQ (GET N 'CODE) (EVAL N))))
+
+(DEFUN C-WITHOUT (N L)
+   (COND
+      ((NULL L) NIL)
+      ((EQ N (CAR L)) (CDR L))
+      (T (CONS (CAR L) (C-WITHOUT N (CDR L))))))
+
+; Compile the definition F, and return the new definition.
+; After JSR start come the length of the variables, and for each
+; variable, the last one first, where the pointer to its value is, or 0.
+; HERE  the address of the next instruction
+; LIMIT the address where the memory for the code ends
+; FIX   the addresses to fill in
+; VARS  the zero page address of each variable, the last one first
+; SLOT  the next free address in zero page
+; PASS  the variables that are passed to the machine code.  CALL puts
+;       the pointers to them at 62 and up, and the variables take the
+;       same place
+; LEND  the label at the end of the LOOP, LVAL: is its value needed
+; KIND  is the value of the function a NUMBER, or a TEST: T or NIL
+; ENTRY the label where other machine code calls the function.  As the
+;       property ENTRY it is (address KIND . CALLS)
+; CALLS the compiled functions that it calls
+; ROOM  does it call any function, or itself
+(DEFUN C-FUNCTION (F ENTRY (HERE) (LIMIT) (FIX) (VARS) (SLOT . 62)
+      (PASS) (LEND) (LVAL) (KIND) (CALLS) (ROOM) (P) (A) (N . 60))
+   (COND
+      ((OR (ATOM F) (NOT (EQ (CAR F) 'LAMBDA))) (C-NO F)))
+   (C-START)
+   (SETQ P (CADR F))
+   (LOOP
+      (UNTIL (ATOM P) (COND (P (C-NO P))))
+      (SETQ A
+         (CONS
+            (COND
+               ((C-PASSED (CAR P))
+                  (SETQ PASS (CONS (C-NAME-OF (CAR P)) PASS))
+                  (SETQ N (PLUS N 2)))
+               (T 0))
+            A))
+      (SETQ VARS (CONS (C-NEW-SLOT (CAR P)) VARS))
+      (SETQ P (CDR P)))
+   (C-SHARED 32 178)
+   (C-EMIT (CONS (DIFFERENCE SLOT 62) A))
+   (C-PUT ENTRY)
+   (C-BODY (CDDR F) 'TOP)
+   (C-EMIT '(96))
+   (SETQ P CODE-AT)
+   (SETQ CODE-AT (C-FINISH))
+   (COND ((NULL KIND) (SETQ KIND 'NUMBER)))
+   (RPLACD ENTRY (CONS KIND CALLS))
+   (PUT C-NAME 'ENTRY ENTRY)
+   (SETQ P ~(CALL ,P 0 ,@(C-TURN PASS)))
+   (COND ((EQ KIND 'TEST) (SETQ P ~(NOT (ZEROP ,P)))))
+   ~(LAMBDA ,(CADR F) ,@(COND (ROOM '((CODE-ROOM)))) ,P))
+
+; The name and the address of a new variable
+(DEFUN C-NEW-SLOT (P)
+   (COND ((GREATERP SLOT 108) (C-NO '(SO MANY VARIABLES))))
+   (SETQ SLOT (PLUS SLOT 2))
+   (CONS (C-NAME-OF P) (DIFFERENCE SLOT 2)))
+
+(DEFUN C-STORE (A) (C-EMIT ~(133 ,A 134 ,(ADD1 A))))
+
+; The value is a number (NUMBER), or T or NIL (TEST): not both
+(DEFUN C-KIND (K)
+   (COND
+      ((NULL KIND) (SETQ KIND K))
+      ((NOT (EQ K KIND)) (C-NO '(NUMBERS TOGETHER WITH T OR NIL)))))
+
+(DEFUN C-START ()
+   (COND
+      ((C-READY)
+         (CODE-CHECK CODE-AT)
+         (SETQ HERE CODE-AT)
+         (SETQ LIMIT (C-ADDRESS (CADDR (OSBYTE 132)))))
+      (T (ERROR '(RESERVE MEMORY AND LOAD COMPILE AGAIN)))))
+
+; ((LAMBDA (A B ...) body) x y ...): new variables for the body
+(DEFUN C-LAMBDA (X V (P) (A) (NEW) (OLD))
+   (SETQ P (CADAR X))
+   (SETQ A (CDR X))
+   (SETQ NEW VARS)
+   (SETQ OLD SLOT)
+   (COND ((AND P (ATOM P)) (C-NO P)))
+   (LOOP
+      (WHILE P)
+      (C-VALUE (COND (A (CAR A)) (T (C-DEFAULT (CAR P)))))
+      (SETQ NEW (CONS (C-NEW-SLOT (CAR P)) NEW))
+      (C-STORE (CDAR NEW))
+      (SETQ P (CDR P))
+      (COND (A (SETQ A (CDR A)))))
+   (C-SCOPE (CDDAR X) V NEW)
+   (SETQ SLOT OLD))
+
+(DEFUN C-SCOPE (L V VARS) (C-BODY L V))
+
+; (X) is a local variable, X and (X . 0) are arguments
+(DEFUN C-PASSED (P)
+   (COND
+      ((OR (ATOM P) (NUMBERP (CDR P))) T)
+      ((CDR P) (C-NO P))))
+
+; The value of a variable that isn't given in the call
+(DEFUN C-DEFAULT (P)
+   (COND
+      ((ATOM P) (C-NO '(TOO FEW ARGUMENTS)))
+      ((C-PASSED P) (CDR P))
+      (T 0)))
+
+(DEFUN C-NAME-OF (P) (COND ((ATOM P) P) (T (CAR P))))
+
+(DEFUN C-NO (X) (ERROR (LIST 'CANNOT 'COMPILE X)))
+
+(DEFUN C-LABEL () (LIST NIL))
+
+(DEFUN C-PUT (L) (RPLACA L HERE))
+
+(DEFUN C-JMP (L) (C-EMIT (LIST 76 L)))
+
+; Skip a jump to L with the branch I if S is T, or with the opposite
+; branch if S is NIL
+(DEFUN C-BRANCH (I L S)
+   (C-EMIT (LIST (COND (S I) (T (PLUS I 32))) 3))
+   (C-JMP L))
+
+; Turn the list L round, without making a new one
+(DEFUN C-TURN (L (R) (N))
+   (LOOP
+      (WHILE L R)
+      (SETQ N (CDR L))
+      (RPLACD L R)
+      (SETQ R L)
+      (SETQ L N)))
+
+; The property K of the function that the expression X calls
+(DEFUN C-HANDLER (X K)
+   (COND
+      ((OR (ATOM X) (NOT (ATOM (CAR X)))) NIL)
+      (T (GET (CAR X) K))))
+
+; If X calls a macro, do what the macro says, until it is no macro.
+; C-SAME does the same for functions such as ADD1.
+(DEFUN C-EXPAND (X (D))
+   (LOOP
+      (UNTIL (OR (ATOM X) (NOT (ATOM (CAR X)))) X)
+      (SETQ D (GET (CAR X) 'C-SAME))
+      (COND (D (SETQ X (LIST (CAR D) (CADR X) (CDR D)))))
+      (SETQ D (EVAL (CAR X)))
+      (UNTIL (OR (ATOM D) (NOT (EQ (CAR D) 'MACRO))) X)
+      (SETQ D (CONS 'LAMBDA (CDR D)))
+      (SETQ X
+         (COND
+            ((ATOM (CADR D)) (EVAL (CONS D (CDR X))))
+            (T (APPLY D (CDR X)))))))
+
+; COND and so on, or a call of a LAMBDA.  V: is the value needed
+(DEFUN C-STRUCTURE (X V)
+   (COND
+      ((C-HANDLER X 'C-FORM) ((C-HANDLER X 'C-FORM) X V))
+      ((AND (NOT (ATOM (CAR X))) (EQ (CAAR X) 'LAMBDA))
+         (C-LAMBDA X V))
+      (T (C-NO X))))
+
+; Is X a call of a compiled function, or of the function itself
+(DEFUN C-CALLED (X)
+   (AND (NOT (ATOM X)) (ATOM (CAR X))
+      (OR (EQ (CAR X) C-NAME) (C-DONE (CAR X)))))
+
+; Such a call.  K is the value that is needed: NUMBER, TEST, TOP if it
+; is the value of the function itself, or NIL if it isn't needed.
+; The arguments go on the stack.
+(DEFUN C-CALL (X K (E) (P) (A) (N . 0))
+   (SETQ E ENTRY)
+   (SETQ P (CADR F))
+   (COND
+      ((NOT (EQ (CAR X) C-NAME))
+         (SETQ E (GET (CAR X) 'ENTRY))
+         (SETQ P (CADR (EVAL (CAR X))))
+         (SETQ CALLS (CONS (CAR X) (C-WITHOUT (CAR X) CALLS)))
+         (COND
+            ((EQ K 'TOP) (C-KIND (CADR E)))
+            ((AND K (NOT (EQ K (CADR E)))) (C-NO X))))
+      ((AND K (NOT (EQ K 'TOP))) (C-KIND K)))
+   (SETQ ROOM T)
+   (SETQ A (CDR X))
+   (LOOP
+      (WHILE P)
+      (C-VALUE (COND (A (CAR A)) (T (C-DEFAULT (CAR P)))))
+      (C-BYTES EIIKEI)
+      (SETQ N (PLUS N 2))
+      (SETQ P (CDR P))
+      (COND (A (SETQ A (CDR A)))))
+   (C-SHARED 32 297)
+   (C-EMIT (LIST (DIFFERENCE SLOT 62) N E)))
+
+; Work out X, and leave the number in A (low) and X (high)
+(DEFUN C-VALUE (X)
+   (SETQ X (C-EXPAND X))
+   (COND
+      ((NUMBERP X) (C-EMIT ~(169 ,X 162 ,(CODE-PAGE X))))
+      ((ATOM X)
+         (SETQ X (C-VARIABLE X))
+         (C-EMIT ~(165 ,X 166 ,(ADD1 X))))
+      ((C-HANDLER X 'C-VALUE) ((C-HANDLER X 'C-VALUE) X))
+      ((C-CALLED X) (C-CALL X 'NUMBER))
+      (T (C-STRUCTURE X T))))
+
+; Work out X, but its value isn't needed
+(DEFUN C-EFFECT (X (L))
+   (SETQ X (C-EXPAND X))
+   (COND
+      ((ATOM X) NIL)
+      ((C-HANDLER X 'C-VALUE) (C-VALUE X))
+      ((C-HANDLER X 'C-TEST)
+         (SETQ L (C-LABEL))
+         (C-JUMP X L T)
+         (C-PUT L))
+      ((C-CALLED X) (C-CALL X NIL))
+      (T (C-STRUCTURE X NIL))))
+
+; Jump to the label L if the test X gives S, which is T or NIL
+(DEFUN C-JUMP (X L S)
+   (SETQ X (C-EXPAND X))
+   (COND
+      ((OR (NULL X) (EQ X T)) (COND ((EQ X S) (C-JMP L))))
+      ((C-HANDLER X 'C-TEST) ((C-HANDLER X 'C-TEST) X L S))
+      ((C-CALLED X)
+         (C-CALL X 'TEST)
+         (C-EMIT '(201 0))
+         (C-BRANCH 208 L (NOT S)))
+      (T (C-NO X))))
+
+; The expressions in the list L.  V: is the value of the last needed.
+; V is TOP for the value of the function itself, which can also be T
+; or NIL.
+(DEFUN C-BODY (L V)
+   (COND ((AND V (NULL L)) (C-NO '(NO NUMBER AS VALUE))))
+   (LOOP
+      (WHILE L)
+      (COND
+         ((CDR L) (C-ALONE (CAR L)))
+         ((NULL V) (C-EFFECT (CAR L)))
+         ((EQ V 'TOP) (C-TOP (C-EXPAND (CAR L))))
+         (T (C-VALUE (CAR L))))
+      (SETQ L (CDR L))))
+
+; The value of the function: the machine code gives 1 for T, 0 for NIL
+(DEFUN C-TOP (X)
+   (COND
+      ((OR (NULL X) (EQ X T) (C-HANDLER X 'C-TEST))
+         (C-KIND 'TEST)
+         (C-VALUE ~(COND (,X 1) (T 0))))
+      ((OR (ATOM X) (C-HANDLER X 'C-VALUE))
+         (C-KIND 'NUMBER)
+         (C-VALUE X))
+      ((C-CALLED X) (C-CALL X 'TOP))
+      (T (C-STRUCTURE X 'TOP))))
+
+; In LISP, a loop goes on to the end of the expression with UNTIL,
+; and stops then.  The machine code stops at once, so UNTIL can only
+; be the last thing to do there: anywhere else there is no LEND.
+(DEFUN C-ALONE (X (LEND)) (C-EFFECT X))
+
+(DEFUN C-VARIABLE (X)
+   (COND
+      ((OR (NULL X) (NULL (ASSOC X VARS))) (C-NO X))
+      (T (CDR (ASSOC X VARS)))))
+
+; Two values.  C-BOTH leaves the first in &2A and &2B, and the
+; second in A and X.  C-TWO leaves the first in A and X, and
+; returns the operand for the second: an address, or a list with
+; a number.
+(DEFUN C-BOTH (A B)
+   (C-VALUE A)
+   (COND
+      ((ATOM B) (C-BYTES IFCKIGCL) (C-VALUE B))
+      (T (C-BYTES EIIKEI)
+         (C-VALUE B)
+         (C-BYTES IFCIGIIFCLGIIFCKKFCI))))
+
+(DEFUN C-TWO (A B)
+   (COND
+      ((ATOM B)
+         (C-VALUE A)
+         (COND ((NUMBERP B) (LIST B)) (T (C-VARIABLE B))))
+      (T (C-BOTH A B)
+         (C-BYTES IFCIIGCJKFCKKGCL)
+         40)))
+
+; One instruction with the low (H = 0) or high (H = 1) byte of the
+; operand Z.  I is the instruction for a number.
+(DEFUN C-OP (I Z H)
+   (C-EMIT
+      (COND
+         ((ATOM Z)
+            (LIST
+               (PLUS I (COND ((EQ I 224) 4) (T -4)))
+               (PLUS Z H)))
+         (T (LIST I
+               (COND ((ZEROP H) (CAR Z)) (T (CODE-PAGE (CAR Z)))))))))
+
+; Add (I = 105) or subtract (I = 233)
+(DEFUN C-SUM (A B I)
+   (SETQ B (C-TWO A B))
+   (C-EMIT (LIST (COND ((EQ I 105) 24) (T 56))))
+   (C-OP I B 0)
+   (C-BYTES KIIK)
+   (C-OP I B 1)
+   (C-EMIT '(80 3))
+   (C-SHARED 76 80)
+   (C-BYTES KKJI))
+
+; TIMES (K = 0), QUOTIENT (1) and REMAINDER (2)
+(DEFUN C-MULTIPLY (A B K)
+   (C-BOTH A B)
+   (C-EMIT (LIST 160 K))
+   (C-SHARED 32 0))
+
+; The second argument of PLUS and TIMES: if there are more, then
+; (PLUS A B C) is (PLUS A (PLUS B C)).  N is there if there is none.
+(DEFUN C-REST (X N)
+   (COND
+      ((NULL (CDDR X)) N)
+      ((CDR (CDDR X)) (CONS (CAR X) (CDDR X)))
+      (T (CADDR X))))
+
+(PUT 'PLUS 'C-VALUE '(LAMBDA (X)
+   (C-SUM (CADR X) (C-REST X 0) 105)))
+
+(PUT 'DIFFERENCE 'C-VALUE '(LAMBDA (X)
+   (C-SUM (CADR X) (CADDR X) 233)))
+
+(PUT 'TIMES 'C-VALUE '(LAMBDA (X)
+   (C-MULTIPLY (CADR X) (C-REST X 1) 0)))
+
+(PUT 'QUOTIENT 'C-VALUE '(LAMBDA (X)
+   (C-MULTIPLY (CADR X) (CADDR X) 1)))
+
+(PUT 'REMAINDER 'C-VALUE '(LAMBDA (X)
+   (C-MULTIPLY (CADR X) (CADDR X) 2)))
+
+(PUT 'MINUS 'C-VALUE '(LAMBDA (X)
+   (C-VALUE (CADR X))
+   (C-BYTES EJPPBIGJABKIIKEJPPGJAAKKJI)))
+
+(PUT 'PEEK 'C-VALUE '(LAMBDA (X)
+   (C-VALUE (CADR X))
+   (C-BYTES IFCKIGCLKAAALBCKKCAA)))
+
+(PUT 'POKE 'C-VALUE '(LAMBDA (X)
+   (C-BOTH (CADR X) (CADDR X))
+   (C-BYTES KAAAJBCK)))
+
+; Functions that are the same as another one with this number
+(PUT 'ADD1 'C-SAME '(PLUS . 1))
+(PUT 'SUB1 'C-SAME '(DIFFERENCE . 1))
+(PUT 'ZEROP 'C-SAME '(EQ . 0))
+(PUT 'ONEP 'C-SAME '(EQ . 1))
+(PUT 'MINUSP 'C-SAME '(LESSP . 0))
+(PUT 'NULL 'C-SAME '(NOT))
+
+; The tests
+(PUT 'EQ 'C-TEST '(LAMBDA (X L S)
+   (SETQ X (C-TWO (CADR X) (CADDR X)))
+   (C-OP 201 X 0)
+   (C-BYTES NAAC)
+   (C-OP 224 X 1)
+   (C-BRANCH 208 L S)))
+
+; Is A and X less than the operand B?
+(DEFUN C-LESS (B L S)
+   (C-OP 201 B 0)
+   (C-BYTES IK)
+   (C-OP 233 B 1)
+   (C-EMIT '(80 2 73 128))
+   (C-BRANCH 16 L S))
+
+(PUT 'LESSP 'C-TEST '(LAMBDA (X L S)
+   (C-LESS (C-TWO (CADR X) (CADDR X)) L S)))
+
+(PUT 'GREATERP 'C-TEST '(LAMBDA (X L S)
+   (C-BOTH (CADR X) (CADDR X))
+   (C-LESS 42 L S)))
+
+(PUT 'NOT 'C-TEST '(LAMBDA (X L S) (C-JUMP (CADR X) L (NOT S))))
+
+; AND stops at the first NIL, OR at the first T.  K is that value.
+(DEFUN C-ALL (X L S K (SKIP))
+   (SETQ SKIP (COND ((EQ S K) L) (T (C-LABEL))))
+   (LOOP
+      (SETQ X (CDR X))
+      (WHILE X)
+      (C-JUMP (CAR X) SKIP K))
+   (COND ((NOT (EQ S K)) (C-JMP L) (C-PUT SKIP))))
+
+(PUT 'AND 'C-TEST '(LAMBDA (X L S) (C-ALL X L S NIL)))
+
+(PUT 'OR 'C-TEST '(LAMBDA (X L S) (C-ALL X L S T)))
+
+; Forms: V says if the value is needed
+(PUT 'SETQ 'C-FORM '(LAMBDA (X V)
+   (COND ((EQ V 'TOP) (C-KIND 'NUMBER)))
+   (C-VALUE (CADDR X))
+   (C-STORE (C-VARIABLE (CADR X)))))
+
+(PUT 'PROGN 'C-FORM '(LAMBDA (X V) (C-BODY (CDR X) V)))
+
+(PUT 'COND 'C-FORM '(LAMBDA (X V (END) (NEXT) (C))
+   (SETQ END (C-LABEL))
+   (LOOP
+      (SETQ X (CDR X))
+      (UNTIL (NULL X)
+         (COND
+            ((EQ V 'TOP) (C-TOP NIL))
+            (V (C-NO '(COND WITHOUT T AT THE END)))))
+      (SETQ C (CAR X))
+      (UNTIL (EQ (CAR C) T) (C-BODY (CDR C) V))
+      (SETQ NEXT (C-LABEL))
+      (C-JUMP (CAR C) NEXT NIL)
+      (C-BODY (CDR C) V)
+      (C-JMP END)
+      (C-PUT NEXT))
+   (C-PUT END)))
+
+; Each time round, a loop looks if ESCAPE was pressed
+(PUT 'LOOP 'C-FORM '(LAMBDA (X LVAL (LEND) (TOP))
+   (SETQ LEND (C-LABEL))
+   (SETQ TOP (C-LABEL))
+   (C-PUT TOP)
+   (MAPC C-EFFECT (CDR X))
+   (C-BYTES CEPPBAAD)
+   (C-SHARED 76 288)
+   (C-JMP TOP)
+   (C-PUT LEND)))
+
+; Leave the loop if the test in X gives S.  Without anything after
+; the test, the value is the value of the test.
+(DEFUN C-LEAVE (X S V (NEXT))
+   (COND
+      ((OR V (NULL LEND)) (C-NO X))
+      ((OR (CDDR X) LVAL)
+         (SETQ NEXT (C-LABEL))
+         (C-JUMP (CADR X) NEXT (NOT S))
+         (C-BODY (COND ((CDDR X) (CDDR X)) (T (LIST S))) LVAL)
+         (C-JMP LEND)
+         (C-PUT NEXT))
+      (T (C-JUMP (CADR X) LEND S))))
+
+(PUT 'UNTIL 'C-FORM '(LAMBDA (X V) (C-LEAVE X T V)))
+
+(PUT 'WHILE 'C-FORM '(LAMBDA (X V) (C-LEAVE X NIL V)))
+```
+
+And this is `CODE`:
+
+```lisp
+; CODE - for functions that COMPILE has compiled, for LISP 6.00
+; See chapter 24 of the addendum.
+
+; Go back to the LISP definition
+(DEFUN UNCOMPILE (C-NAME)
+   (COND
+      ((NOT (C-DONE C-NAME))
+         (ERROR (LIST C-NAME 'IS 'NOT 'COMPILED))))
+   (REMPROP C-NAME 'CODE)
+   (SETQ COMPILED (C-WITHOUT C-NAME COMPILED))
+   (SET C-NAME (GET C-NAME 'SOURCE))
+   C-NAME)
+
+; Compile all functions in COMPILED again, from the start of the
+; reserved memory.  A function comes after the ones that it calls.
+(DEFUN RECOMPILE ((C-LIST))
+   (C-START)
+   (SETQ C-LIST COMPILED)
+   (MAPC
+      '(LAMBDA (N) (COND ((C-DONE N) (UNCOMPILE N))))
+      C-LIST)
+   (SETQ COMPILED C-LIST)
+   (SETQ CODE-AT (PLUS CODE-LIB 486))
+   (MAPC C-AGAIN C-LIST)
+   COMPILED)
+
+(DEFUN C-AGAIN (N (E))
+   (COND
+      ((NOT (C-DONE N))
+         (SETQ E (GET N 'ENTRY))
+         (REMPROP N 'ENTRY)
+         (COND (E (MAPC C-AGAIN (CDDR E))))
+         (COMPILE N))))
+
+; Save all machine code in file N, with *SAVE and whole pages
+(DEFUN SAVE-CODE (N)
+   (* (IMPLODE
+      ~(S A V E ,BLANK ,@(EXPLODE N)
+         ,BLANK ,@(CODE-HEX (CODE-PAGE CODE-LIB))
+         ,BLANK ,@(CODE-HEX (ADD1 (CODE-PAGE CODE-AT))))))
+   N)
+
+; The address of page N, as four hexadecimal digits
+(DEFUN CODE-HEX (N)
+   (LIST (CODE-DIGIT (QUOTIENT N 16)) (CODE-DIGIT (REMAINDER N 16))
+      (CODE-DIGIT 0) (CODE-DIGIT 0)))
+
+(DEFUN CODE-DIGIT (N)
+   (CHARACTER (PLUS N (COND ((LESSP N 10) 48) (T 55)))))
+
+; Load it again, after LOAD of the LISP memory that belongs to it
+(DEFUN LOAD-CODE (N)
+   (COND
+      ((LESSP (CODE-PAGE CODE-LIB) (PEEK 121))
+         (ERROR '(RESERVE MEMORY FIRST))))
+   (CODE-CHECK CODE-AT)
+   (* (IMPLODE ~(L O A D ,BLANK ,@(EXPLODE N))))
+   N)
+
+; Remove the compiler, to get its memory back.  The compiled
+; functions go on working.
+(DEFUN FORGET-COMPILER ()
+   (MAPC '(LAMBDA (N) (SET N NIL))
+      '(C-ADDRESS C-EMIT C-BYTE C-BYTES C-SHARED C-FINISH C-READY COMPILE
+        C-DONE C-WITHOUT C-FUNCTION C-NEW-SLOT C-STORE C-KIND C-START
+        C-LAMBDA C-SCOPE C-PASSED C-DEFAULT C-NAME-OF C-NO C-LABEL C-PUT
+        C-JMP C-BRANCH C-TURN C-HANDLER C-EXPAND C-STRUCTURE C-CALLED
+        C-CALL C-VALUE C-EFFECT C-JUMP C-BODY C-TOP C-ALONE C-VARIABLE
+        C-BOTH C-TWO C-OP C-SUM C-MULTIPLY C-REST C-LESS C-ALL C-LEAVE
+        C-AGAIN RECOMPILE UNCOMPILE))
+   (MAPC
+      '(LAMBDA (N)
+         (MAPC '(LAMBDA (K) (REMPROP N K))
+            '(C-VALUE C-TEST C-FORM C-SAME)))
+      '(PLUS DIFFERENCE TIMES QUOTIENT REMAINDER MINUS PEEK POKE ADD1 SUB1
+        ZEROP ONEP MINUSP NULL EQ LESSP GREATERP NOT AND OR SETQ PROGN
+        COND LOOP UNTIL WHILE))
+   (RECLAIM)
+   (SETQ FORGET-COMPILER NIL))
+```
+
+# Chapter 25: How MUNCH works
 
 `MUNCH` is a game in the style of Pac-Man, written in LISP. You steer a muncher through a maze, and eat all the dots while ghosts chase you. The large dots frighten the ghosts for a while, and then you can catch them.
 
-A game like this has to do a lot in a short time, and on a Model B it has little memory to do it in. This chapter takes the program apart to show how lists help with both. Section 24.1 is about playing it. Sections 24.2 to 24.5 explain how it works, section 24.6 is about the version for a second processor, and section 24.8 has the complete listing.
+A game like this has to do a lot in a short time, and on a Model B it has little memory to do it in. This chapter takes the program apart to show how lists help with both. Section 25.1 is about playing it. Sections 25.2 to 25.5 explain how it works, section 25.6 is about the version for a second processor, and section 25.8 has the complete listing.
 
-## 24.1 Playing the game
+## 25.1 Playing the game
 
 Load `MUNCH` in MODE 7, with nothing else loaded, which takes more than a minute:
 
@@ -3312,7 +3451,7 @@ There are two versions, both on the disc `LISP600BOOK.ssd`:
 
 A step is from one place in the maze to the next, and the last column shows in how many pieces it is made. The more there are, the more smoothly things move.
 
-## 24.2 The maze
+## 25.2 The maze
 
 ### A maze made of links
 
@@ -3373,7 +3512,7 @@ A tile is a list `(colour top bottom)`. Its picture is two characters, one above
 
 `DRAW-MAZE` first fills the screen with wall, and then `FILL` puts a tile in every place of a list, and draws it. As the lists contain no walls, those are left standing. There is one copy of each tile, and all places with a dot contain that same list. To find out what is in a place, a single `EQ` is therefore enough.
 
-## 24.3 One step of the game
+## 25.3 One step of the game
 
 ### Who does what
 
@@ -3462,7 +3601,7 @@ Between the pictures the program has to wait, or everything would move at the sp
 
 It adds a silent note of 5 or 10 hundredths of a second to the queue. When the queue is full, `SOUND` waits until there is room. If LISP is late with one step, there are still some notes in the queue, and it can catch up with the next.
 
-## 24.4 The ghosts
+## 25.4 The ghosts
 
 A ghost is a list `(place way side-first)`: where it is, how it got there, and whether it prefers to go sideways or up and down.
 
@@ -3512,7 +3651,7 @@ If the ghosts are frightened, this one goes back to `HOME`, by changing the firs
 
 `MUNCH` draws a new maze only if `LEFT-OVER` is NIL. After a lost life, the dots that were eaten are still gone, because they are gone from the maze itself.
 
-## 24.5 Memory and garbage
+## 25.5 Memory and garbage
 
 ### Fitting it into memory
 
@@ -3543,13 +3682,13 @@ When those bytes are used up the garbage has to be collected. That takes 0.8 sec
   ```
 
 - **Chance.** `LUCK` is a ring too, with the functions `CAR`, `CADR`, `CADDR` and `NULL` in it. `((CAR LUCK) GHOSTS)` is one of the three ghosts, or NIL. The ring also goes one place further whenever a key is pressed, so the player cannot foresee which it will be.
-- **Time.** A loop that waits until `(TIME)` is large enough makes a new number each time round. `TICK`, in section 24.3, waits without looking at the clock.
+- **Time.** A loop that waits until `(TIME)` is large enough makes a new number each time round. `TICK`, in section 25.3, waits without looking at the clock.
 
 `MAPC` is not as innocent as it looks: it makes a list of the values of the function, even if nobody wants it. The game uses `LOOP` instead.
 
 There are still a few numbers in what happens between lives. `PLAY` therefore calls `RECLAIM` when `READY!` is shown, where a short pause seems natural. In tests of a minute on a Model B, the garbage was collected at those moments only.
 
-## 24.6 A second processor: MUNCH2
+## 25.6 A second processor: MUNCH2
 
 A second processor has about 34,000 bytes left with the game loaded, and works faster. `MUNCH2`, the version for it, therefore has a fourth ghost, and draws everything four times in each step instead of twice. It has so much memory that it can count with ordinary numbers and still never stop to collect garbage. Play it in `(MODE 5)`, also on a Master: with a second processor, the screen takes none of LISP's memory.
 
@@ -3557,7 +3696,7 @@ It needs more characters than the 32 from 224 on. `(OSBYTE 20 3)` at the start o
 
 More pictures also take more time, because each of them is sent to the BBC Micro one character at a time. `MUNCH2` makes about four steps a second in quarters, where `MUNCH` makes six in halves on the same machine.
 
-## 24.7 Points to remember
+## 25.7 Points to remember
 
 - Store what a program asks for most. Here that is the neighbours of a place, and not its position.
 - A list can contain itself, by way of `RPLACA` and `RPLACD`. Never print such a list. This includes the messages after an error, which show the arguments of each function: the game switches ESCAPE off with `(OSBYTE 229 1)`, and looks for the key itself.
@@ -3573,14 +3712,14 @@ More pictures also take more time, because each of them is sent to the BBC Micro
 4. On a Master or a second processor there is room for more. Add a fourth ghost, or a fruit that appears now and then.
 5. Give each ghost a character of its own. One could aim for a place some steps in front of the muncher, using `GOING`.
 
-## 24.8 The listings
+## 25.8 The listings
 
 `MUNCH2` is too long to repeat here, as much of it is the same as in `MUNCH`. It is annotated: read it in [`lisp/lispsrc`](../lisp/lispsrc), or with `*TYPE MUNCH2` on the disc. This is `MUNCH`:
 
 ```lisp
 ; MUNCH - a maze game in the style of Pac-Man, for LISP 6.00
 ; Written in LISP only: it needs no other program.
-; See chapter 24 of the addendum.
+; See chapter 25 of the addendum.
 ;
 ; Load this in MODE 7, with nothing else loaded, then:
 ;   (MODE 5)     on a Model B, or with a second processor
@@ -4098,18 +4237,18 @@ More pictures also take more time, because each of them is sent to the BBC Micro
 (RECLAIM)
 ```
 
-# Chapter 25: How BOING works
+# Chapter 26: How BOING works
 
 `BOING` is a copy of the famous bouncing ball that showed what the Commodore Amiga could do. A large ball with red and white squares turns round while it bounces across a grid of lines, with a shadow behind it. It looks like far too much work for LISP on a BBC Microcomputer, and it would be, if the ball had to be drawn again for every picture.
 
 The secret is that it is drawn only once. The Amiga did not redraw it either. The rest is done by two tricks:
 
-- the ball **moves** because the video chip shows the screen from another place in memory (section 25.3);
-- the ball **turns** because its stripes change colour (section 25.4).
+- the ball **moves** because the video chip shows the screen from another place in memory (section 26.3);
+- the ball **turns** because its stripes change colour (section 26.4).
 
-Both need only a few bytes to be sent for each step, and `VDU` can send them. The program therefore needs nothing but LISP. This chapter explains how to run it, how it was made, and which problems had to be solved. Unless it says otherwise, it is about the version `BOING`. The simpler version for a Model B is described in section 25.6.
+Both need only a few bytes to be sent for each step, and `VDU` can send them. The program therefore needs nothing but LISP. This chapter explains how to run it, how it was made, and which problems had to be solved. Unless it says otherwise, it is about the version `BOING`. The simpler version for a Model B is described in section 26.6.
 
-## 25.1 Running it
+## 26.1 Running it
 
 Both versions are on the disc `LISP600BOOK.ssd`. After `*LISP`, in MODE 7:
 
@@ -4121,7 +4260,7 @@ Both versions are on the disc `LISP600BOOK.ssd`. After `*LISP`, in MODE 7:
 
 First you see the picture being drawn, which takes about 35 seconds on a Master, 20 with a second processor, and 10 for the smaller version on a Model B. Then the ball begins to bounce. The space bar or ESCAPE stops it.
 
-## 25.2 Drawing the ball
+## 26.2 Drawing the ball
 
 ### Stripes
 
@@ -4199,7 +4338,7 @@ The shadow is a filled circle, but the lines must remain visible in it, in blue.
 
 The ball is drawn last, over a part of the shadow.
 
-## 25.3 Moving the screen
+## 26.3 Moving the screen
 
 ### An experiment
 
@@ -4266,7 +4405,7 @@ This is why the upright lines have two colours. One of them is always magenta an
 
 There is one more catch. When the screen moves to the side, the columns that leave it at the right come back at the left, one row lower. With a line in every row this cannot be seen. With one in every second row, there would be a break in each line.
 
-## 25.4 Turning the ball
+## 26.4 Turning the ball
 
 ### Changing colours
 
@@ -4284,7 +4423,7 @@ On the way back the same happens in the other direction. As the colours depend o
 
 ### Colours in an identifier
 
-For each step, six colours must change: two of the ball, two of the lines, and two of the lines in the shadow. That is six `VDU 19` commands of 6 bytes each. But `VDU` accepts no more than 28 numbers, and two calls of `VDU` would not come quickly enough after each other, as section 25.5 will show.
+For each step, six colours must change: two of the ball, two of the lines, and two of the lines in the shadow. That is six `VDU 19` commands of 6 bytes each. But `VDU` accepts no more than 28 numbers, and two calls of `VDU` would not come quickly enough after each other, as section 26.5 will show.
 
 There is another way to send bytes to the screen. `PRINC` prints an identifier, and the characters of an identifier may be anything, including those that are commands for the screen. Try this in MODE 5:
 
@@ -4307,7 +4446,7 @@ Two details need care:
 - **13 must not be used.** LISP prints a character 13 as the start of a new line, which is two characters. Colour 13 is therefore written as 29. In MODE 2 the computer looks only at the last four bits of the number, and those are the same.
 - **`CHARACTER` is slow.** It must look through the names that LISP knows, which takes about a twentieth of a second on a Model B. `MAKE-CHARACTERS` therefore makes the thirty characters that are needed once, in a list.
 
-## 25.5 Everything at the right moment
+## 26.5 Everything at the right moment
 
 ### The loop
 
@@ -4359,7 +4498,7 @@ A ring has a disadvantage: LISP cannot print it, as there is no end to it. And t
 
 `MESSOFF` switches off the messages about errors, and `ERRORSET` makes sure that the program continues after an error. The rest puts the screen back in order, for ESCAPE as well as for the space bar. ESCAPE may even come when the first part of a `VDU 19` command has been sent, and the last byte has not. The extra 0 at the beginning completes that command, and otherwise does nothing.
 
-## 25.6 The version for a Model B
+## 26.6 The version for a Model B
 
 A Model B without a second processor has no room for LISP and a MODE 2 screen of 20K together. `BOING5` uses MODE 5, which takes 10K, but has only four colours. This is what has changed:
 
@@ -4370,7 +4509,7 @@ A Model B without a second processor has no room for LISP and a MODE 2 screen of
 
 The colour changes are only 12 bytes, and are always in time.
 
-## 25.7 Points to remember
+## 26.7 Points to remember
 
 - To move a large object, move the screen. To animate it, change the colours. Both cost the same, however large it is.
 - Work out beforehand what can be worked out beforehand. A loop that only walks through a ring is fast, and makes no garbage.
@@ -4387,7 +4526,7 @@ The colour changes are only 12 bytes, and are always in time.
 5. In MODE 2 there are seven real colours besides black. Give the ball squares of four colours instead of two.
 6. Draw something other than a ball. What must it look like, to be able to turn in this way?
 
-## 25.8 The complete listing of BOING
+## 26.8 The complete listing of BOING
 
 `BOING5` is on the disc, in the same form. It has the same functions, without those for the grid, the shadow and the list of characters.
 
@@ -4395,7 +4534,7 @@ The colour changes are only 12 bytes, and are always in time.
 ; BOING - the bouncing ball of the Amiga, for LISP 6.00
 ; Written in LISP alone, for a Master or a second processor.
 ; BOING5 is for a Model B.
-; See chapter 25 of the addendum.
+; See chapter 26 of the addendum.
 ;
 ; Load this in MODE 7, and then type:
 ;   (MODE 130)   on a Master, or

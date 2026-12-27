@@ -632,7 +632,7 @@ These also help:
 
 # Chapter 4: How MUNCHG works
 
-`MUNCH`, on the LISP disc, is a game in the style of Pac-Man, written in LISP. You steer a muncher through a maze, and eat all the dots while ghosts chase you. [Chapter 24 of the addendum](ADDENDUM.md#chapter-24-how-munch-works) takes it apart.
+`MUNCH`, on the LISP disc, is a game in the style of Pac-Man, written in LISP. You steer a muncher through a maze, and eat all the dots while ghosts chase you. [Chapter 25 of the addendum](ADDENDUM.md#chapter-25-how-munch-works) takes it apart.
 
 However cleverly `MUNCH` is written, LISP has to draw every picture itself, and while it draws it cannot think. `MUNCHG` and `MUNCHG2` are versions of the game that leave the drawing to `GAMERAM`. LISP tells it where things are and which way they go, and then works out the next step while they glide there. Sideways, things now move by one pixel at a time, and up or down by two lines.
 
@@ -688,7 +688,7 @@ x  y  dx  dy  shape  middle  colour  eaten
 
 `x` and `y` are where it is, in pixels, and `dx` and `dy` are added to them in each picture. `middle` is the shape for the middle half of the step, which opens and shuts the muncher's mouth. `eaten` is a shape that disappears when it is half way, and that is how a dot is eaten.
 
-As [section 24.5 of the addendum](ADDENDUM.md#245-memory-and-garbage) explains, new lists and numbers would bring the garbage collector into the game. The same list is therefore used all the time, and `RPLACA` changes the numbers in it. As the numbers themselves come from the lists that describe the places and directions, nothing new is made at all:
+As [section 25.5 of the addendum](ADDENDUM.md#255-memory-and-garbage) explains, new lists and numbers would bring the garbage collector into the game. The same list is therefore used all the time, and `RPLACA` changes the numbers in it. As the numbers themselves come from the lists that describe the places and directions, nothing new is made at all:
 
 ```lisp
 (DEFUN PUT (S P W)
