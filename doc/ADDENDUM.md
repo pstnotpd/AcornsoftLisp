@@ -2452,7 +2452,7 @@ The machine code goes into memory that LISP leaves alone. The section [Reserving
 | Master | `(POKE 1048 120)` and `(MODE 135)`, or another mode from 128 on | 2,048 bytes |
 | With a second processor | `(POKE 1048 192)` and `(MODE 7)`, or any other mode | about 5,600 bytes |
 
-The first 486 bytes are for routines that all compiled functions share. `COMPILE` puts them there while it loads, and that is why **the memory must be reserved before you load `COMPILE`**.
+The first 486 bytes are for routines that all compiled functions share, [the library](#the-library). `COMPILE` puts them there while it loads, and that is why **the memory must be reserved before you load `COMPILE`**.
 
 ### A first example
 
@@ -2779,7 +2779,35 @@ ESCAPE stops a compiled function as it stops LISP.
 
 `CALL` normally returns one byte. The code returns 16 bits by going back to a slightly later place in `CALL`. That works only in this version of LISP, so `COMPILE` looks at `VERSION` when it loads.
 
-The shared routines are multiplication and division, the start of a function and the return to LISP, calls from one compiled function to another, and the errors. Their assembler source is in [`lisp/compile.a`](../lisp/compile.a).
+### The library
+
+The first 486 bytes of the reserved memory are a small library of machine code that all compiled functions use. The variable `CODE-LIB` holds its address. These are its parts, counted in bytes from there:
+
+| Byte | What is there |
+|---|---|
+| 0 | `TIMES`, `QUOTIENT` and `REMAINDER` |
+| 80 | the error "Arithmetic overflow" |
+| 178 | the start of a compiled function: it gets the arguments, and at the end returns the value to LISP |
+| 288 | the error "Escape" |
+| 297 | a call from one compiled function to another |
+
+When the compiler meets `TIMES`, it only writes a call of the library. If the memory is reserved from page 120, `(TIMES A B)` becomes:
+
+```
+LDA &3E : LDX &3F     A
+STA &2A : STX &2B     goes where the library expects it
+LDA &40 : LDX &41     B
+LDY #0                0 for TIMES, 1 for QUOTIENT, 2 for REMAINDER
+JSR &7800             the library
+```
+
+`PLUS`, `DIFFERENCE`, tests, `PEEK` and `POKE` take only a few instructions, so these go straight into the function itself. LISP's own `TIMES` isn't used at all. That one makes a new number in LISP's memory for each answer, and the library doesn't.
+
+- **How it gets there:** in the source of `COMPILE`, look for the expression that begins with `((LAMBDA`. It is a function without a name, which is called as soon as LISP has read it, and then forgotten. It writes the library to the reserved memory while the file loads. The rows of letters in it are the machine code.
+- **Fixed addresses:** the compiled functions contain the address of the library. So they work only in the place where they were compiled, and that is why you must reserve the same page again before `LOAD-CODE`. `SAVE-CODE` saves the library and the functions together.
+- **Without the compiler:** the functions need only the library. That is why `FORGET-COMPILER` can remove all the rest.
+
+The assembler source of the library is in [`lisp/compile.a`](../lisp/compile.a).
 
 ## 24.11 Points to remember
 
