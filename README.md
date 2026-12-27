@@ -14,18 +14,19 @@ Files related to Acornsoft Lisp
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-the-compiler) on the compiler, a [chapter 25](doc/ADDENDUM.md#chapter-25-how-munch-works) on how the game `MUNCH` works, and a [chapter 26](doc/ADDENDUM.md#chapter-26-how-boing-works) on how the bouncing ball of `BOING` works.
   - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up and calling it from any language, examples in BASIC and assembler, and then its use from LISP: floating point, matrices, sines and logarithms, and turning shapes.
   - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up and calling it from any language, an example in BASIC, and then its use from LISP, and how the game `MUNCHG` works.
-  - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image that needs nothing but LISP. It contains:
+  - [doc/LISP600BOOK.dsd](doc/LISP600BOOK.dsd) is a double-sided DFS disc image that needs nothing but LISP. Side 1, which is drive 0, contains:
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `CODE` and `COMPDEM`;
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE` and `SIEVE`;
     - `MUNCH`, a maze game in the style of Pac-Man, and `MUNCH2`, a version for a second processor;
     - `BOING` and `BOING5`, the bouncing ball of the Amiga;
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements).
-  - [doc/COMPILER.ssd](doc/COMPILER.ssd) has what belongs to the compiler: LISP itself, `COMPILE`, `CODE`, `COMPDEM` and `OPTIMIZ`, and the programs `MACROS`, `SHAPES` and `BENCH` to try it with. It has room for programs and machine code of your own.
+
+    Side 2, which is drive 2, has the compiler: `COMPILE`, `CODE`, `OPTIMIZ` and `COMPDEM`. It has room for programs and machine code of your own. `(* 'DRIVE! 2)` goes to side 2 and `(* 'DRIVE! 0)` back to side 1.
   - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, the BASIC examples `BSOLVE` and `BSPIN`, the assembler examples `AROOT`, `AMEAN`, `AMATRIX`, `ASINE` and `ACUBE`, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
   - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, the BASIC example `BBALL`, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
 
-    See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first two discs.
+    See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first disc.
 
 The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell (Acornsoft, 1983; ISBN 0 907876 08 0). It is the manual for Acornsoft LISP. The guides refer to its chapters and appendices.
 
@@ -41,7 +42,7 @@ LISP 6.00 is a 16K language ROM, kept on the disc image as the file `R.LISP600`.
 
 **On a BBC Master 128,** or an emulator set up as one:
 
-1. Put `doc/LISP600BOOK.ssd` in drive 0.
+1. Put `doc/LISP600BOOK.dsd` in drive 0.
 2. Type `*SRLOAD R.LISP600 8000 4` to load the ROM into sideways RAM bank 4. Any of the banks 4 to 7 will do.
 3. Press CTRL-BREAK, so that the machine finds the new ROM. `*ROMS` should now list `LISP 06`.
 4. Type `*LISP` to start LISP. It shows the prompt `Evaluate :`.
@@ -101,9 +102,9 @@ Then try:
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
 | `RESERVE` | addendum, [Reserving memory](doc/ADDENDUM.md#reserving-memory) | `(RESERVE 80 7)` keeps LISP below &5000, `(UNRESERVE 7)` gives the memory back |
 | `SIEVE` | addendum, [Machine code in reserved memory](doc/ADDENDUM.md#machine-code-in-reserved-memory) | load `RESERVE` too, then `(RESERVE 112 7)`, `(PRIMES 2 60)` |
-| `COMPILE` | addendum 24 | before loading it, `(POKE 1048 120)` and `(MODE 7)`, or 192 instead of 120 with a second processor. Load `COMPDEM` too, then `(COMPILE 'GCD)`, `(GCD 1071 462)` |
-| `CODE` | addendum 24.6 | with `COMPILE`: `(FORGET-COMPILER)`, `(SAVE-CODE 'MCODE)` |
-| `OPTIMIZ` | addendum 24.8 | only on `COMPILER.ssd`. After `(FORGET-COMPILER)`: `(OPTIMIZE)` makes the compiled functions shorter and faster |
+| `COMPILE` | addendum 24 | on side 2: first `(* 'DRIVE! 2)`. Before loading it, also `(POKE 1048 120)` and `(MODE 7)`, or 192 instead of 120 with a second processor. Load `COMPDEM` too, then `(COMPILE 'GCD)`, `(GCD 1071 462)` |
+| `CODE` | addendum 24.6 | on side 2, with `COMPILE`: `(FORGET-COMPILER)`, `(SAVE-CODE 'MCODE)` |
+| `OPTIMIZ` | addendum 24.8 | on side 2. After `(FORGET-COMPILER)`: `(OPTIMIZE)` makes the compiled functions shorter and faster |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
 | `MUNCH` | addendum 25 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
 | `MUNCH2` | addendum 25 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |

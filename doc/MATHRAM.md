@@ -1038,7 +1038,7 @@ LISP 6.00 can call `OSWORD` as well, and `MATHRAM` gives it what it lacks or doe
 
 ## 3.1 The LISP files
 
-LISP 6.00 is on the disc [`LISP600BOOK.ssd`](LISP600BOOK.ssd). It goes into another bank than `MATHRAM`. On a Master, for example, type
+LISP 6.00 is on the disc [`LISP600BOOK.dsd`](LISP600BOOK.dsd). It goes into another bank than `MATHRAM`. On a Master, for example, type
 
 ```
 *SRLOAD R.LISP600 8000 4

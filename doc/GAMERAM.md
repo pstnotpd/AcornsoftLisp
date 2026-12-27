@@ -250,7 +250,7 @@ LISP 6.00 can call `OSWORD` as well. The file `GLIDE` has functions that make th
 
 ## 3.1 Setting it up
 
-LISP 6.00 is on the disc [`LISP600BOOK.ssd`](LISP600BOOK.ssd). It goes into another bank than `GAMERAM`. On a Master, for example, type
+LISP 6.00 is on the disc [`LISP600BOOK.dsd`](LISP600BOOK.dsd). It goes into another bank than `GAMERAM`. On a Master, for example, type
 
 ```
 *SRLOAD R.LISP600 8000 4

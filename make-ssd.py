@@ -1,11 +1,12 @@
-"""Build an Acorn DFS single-sided disc image (.ssd, 80 tracks).
+"""Build an Acorn DFS disc image of 80 tracks: single-sided (.ssd) or double-sided (.dsd).
 
-Usage: python3 make-ssd.py out.ssd TITLE [--boot N] NAME=path[,load[,exec]] ...
+Usage: python3 make-ssd.py out.ssd TITLE [--boot N] NAME=path[,load[,exec]] ... [--side2 TITLE NAME=path ...]
 
 Load and exec addresses are hex and default to FF8000 (the ROM area of the
 I/O processor). Names may carry a directory, e.g. R.LISP600; the default is $.
 A path ending in .bas is the text of a BASIC program, stored so that CHAIN runs
-it; its addresses default to 1900,8023.
+it; its addresses default to 1900,8023.  DFS sees side 2 as another disc, in drive 2,
+and a .dsd has the tracks of the two sides in turn.
 """
 import sys
 
@@ -13,6 +14,7 @@ from basic import tokenise
 
 SECTOR = 256
 SECTORS = 800  # 80 tracks x 10 sectors
+TRACK = 10 * SECTOR
 MAX_FILES = 31
 
 
@@ -66,6 +68,12 @@ def build(title, files, boot):
     return bytes(disc[:sector * SECTOR])
 
 
+def interleave(sides):
+    """The two sides as a .dsd: track 0 of side 1, track 0 of side 2, track 1 of side 1 ..."""
+    sides = [side.ljust(SECTOR * SECTORS, b"\0") for side in sides]
+    return b"".join(side[i:i + TRACK] for i in range(0, SECTOR * SECTORS, TRACK) for side in sides)
+
+
 def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
@@ -74,8 +82,17 @@ def main(argv):
     if rest[:1] == ["--boot"]:
         boot = int(rest[1])
         rest = rest[2:]
+    side2 = None
+    if "--side2" in rest:
+        i = rest.index("--side2")
+        rest, side2 = rest[:i], rest[i + 1:]
+    if (side2 is not None) != out.endswith(".dsd"):
+        sys.exit("a .dsd needs --side2, and only a .dsd can have it")
+    data = build(title, [parse_file(s) for s in rest], boot)
+    if side2 is not None:
+        data = interleave([data, build(side2[0], [parse_file(s) for s in side2[1:]], 0)])
     with open(out, "wb") as f:
-        f.write(build(title, [parse_file(s) for s in rest], boot))
+        f.write(data)
 
 
 if __name__ == "__main__":

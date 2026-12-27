@@ -180,7 +180,7 @@ Dot products are added up with 40-bit mantissas and rounded to 32 bits at the en
 
 The LISP file `MATHS`, on the same disc, has functions that make the calls. On a Master:
 
-1. Load LISP, from the disc [LISP600BOOK.ssd](../doc/LISP600BOOK.ssd), and `MATHRAM` into two different sideways RAM banks:
+1. Load LISP, from the disc [LISP600BOOK.dsd](../doc/LISP600BOOK.dsd), and `MATHRAM` into two different sideways RAM banks:
    ```
    *SRLOAD R.LISP600 8000 4
    *SRLOAD R.MATHRAM 8000 5

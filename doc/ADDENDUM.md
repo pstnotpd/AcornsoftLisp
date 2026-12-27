@@ -4,7 +4,7 @@ This is an addendum to *LISP on the BBC Microcomputer* by Arthur Norman and Gill
 
 Chapter 23 of the book, *Sample LISP applications*, develops a series of example programs. This addendum continues that chapter with sections 23.13 to 23.19, about what LISP 6.00 has added since. It also adds a chapter 24, about the compiler, a chapter 25, which explains how the game `MUNCH` works, and a chapter 26, about the bouncing ball of `BOING`. Before these comes a description of what is new in LISP 6.00 itself, and at the end an Appendix D, which describes every name on the `OBLIST`. The book's own chapter ends with section 23.12. Sections up to that one, and Appendices A to C, are therefore to be found in the book, and later sections here.
 
-The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in the folder [`lisp/lispsrc`](../lisp/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
+The LISP sources of the book's programs, on the disc `LISP600BOOK.dsd` and in the folder [`lisp/lispsrc`](../lisp/lispsrc), are the originals from the book with annotations: comments have been added to explain how they work, and the code itself is unchanged. There are two exceptions. `UTILS`, from Appendix B, has been [changed for LISP 6.00](../README.md#utils-compared-with-the-book), and `ROUTE`, from section 23.7, has a correction that lets a search be repeated from the same place. `ARITH` can also divide, which the program printed in section 23.2 cannot; it is like that on the book's own disc.
 
 - [What is new in LISP 6.00](#what-is-new-in-lisp-600)
   - [Comments](#comments)
@@ -2425,7 +2425,13 @@ Four files belong to this chapter:
 | `OPTIMIZ` | `OPTIMIZE`, which makes the machine code shorter and faster |
 | `COMPDEM` | the examples `GCD`, `CROSS-OUT`, `COUNT` and `PERFECT`, and `TIMING` |
 
-They are on the disc `COMPILER.ssd`, together with LISP, `MACROS`, `SHAPES` and `BENCH`. `LISP600BOOK.ssd` has them too, except `OPTIMIZ`, as that disc is full.
+They are on side 2 of the disc `LISP600BOOK.dsd`. DFS sees the second side as another disc, in drive 2. This goes to side 2, and all files are then loaded from there and saved there:
+
+```lisp
+(* 'DRIVE! 2)
+```
+
+The other programs, such as `MACROS`, `SHAPES` and `BENCH`, are on side 1, so go back with `(* 'DRIVE! 0)` before you load them. BREAK alone doesn't change the side.
 
 ## 24.1 Compiling a function
 
@@ -2455,6 +2461,7 @@ This is for a computer without a second processor. With one, use 192 instead of 
 ```lisp
 (POKE 1048 120)
 (MODE 7)
+(* 'DRIVE! 2)
 (* 'EXEC! COMPILE)
 (* 'EXEC! COMPDEM)
 (GCD 1071 462)
@@ -2566,7 +2573,7 @@ The compiler expands a macro first, and then compiles the expansion. `PERFECT` i
    (EQ S N))
 ```
 
-Load `MACROS` as well. On a Model B there is no room for all three files, so leave out `COMPDEM` and type in `PERFECT`. Then:
+Load `MACROS` as well, from side 1. On a Model B there is no room for all three files, so leave out `COMPDEM` and type in `PERFECT`. Then:
 
 ```lisp
 (COMPILE 'PERFECT)
@@ -2588,7 +2595,9 @@ There is room for the compiler and the program together:
 ```lisp
 (POKE 1048 192)
 (MODE 4)
+(* 'DRIVE! 2)
 (* 'EXEC! COMPILE)
+(* 'DRIVE! 0)
 (* 'EXEC! SHAPES)
 (COMPILE 'SMUL)
 (ROSETTE ARROW 45)
@@ -2601,6 +2610,7 @@ The compiler takes about 16,000 bytes of LISP's memory, and does not fit togethe
 ```lisp
 (POKE 1048 120)
 (MODE 129)
+(* 'DRIVE! 2)
 (* 'EXEC! COMPILE)
 ```
 
@@ -2623,6 +2633,7 @@ Type in the one function that is needed, and compile it:
 ```lisp
 (* 'EXEC! CODE)
 (FORGET-COMPILER)
+(* 'DRIVE! 0)
 (* 'EXEC! SHAPES)
 (SETQ SMUL FAST)
 (ROSETTE ARROW 45)
@@ -2659,11 +2670,12 @@ The pictures take half the time. It is not more, because the rest of the work is
 ```lisp
 (POKE 1048 120)
 (MODE 7)
+(* 'DRIVE! 2)
 (LOAD 'PROGRAM)
 (LOAD-CODE 'MCODE)
 ```
 
-The compiler isn't needed for this. Save on `COMPILER.ssd` or on a disc of your own: DFS allows 31 files on a disc, and `LISP600BOOK.ssd` has 31 already. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
+The compiler isn't needed for this. Side 2 has plenty of room for your own files. Side 1 hasn't: DFS allows 31 files on each side, and there are already 28. The two files belong together: after compiling something, save both again. Between `LOAD` and `LOAD-CODE`, don't call a compiled function, because its code isn't there yet.
 
 ## 24.7 How much faster?
 
@@ -2679,7 +2691,7 @@ The compiler isn't needed for this. Save on `COMPILER.ssd` or on a disc of your 
 | `(FIB 15)`, Model B | 9.9 s | 0.66 s |
 | `(FIB 15)`, second processor | 5.3 s | 0.42 s |
 
-The first two become about 70 to 90 times faster. `PERFECT` gains more, about 130 times, because it uses macros, and LISP expands those again each time round. `FIB` is in the file `BENCH`. It calls itself 1,972 times and does little else, so it becomes about 12 to 15 times faster.
+The first two become about 70 to 90 times faster. `PERFECT` gains more, about 130 times, because it uses macros, and LISP expands those again each time round. `FIB` is in the file `BENCH`, on side 1. It calls itself 1,972 times and does little else, so it becomes about 12 to 15 times faster.
 
 To try it with a second processor, where the table can go at page 196:
 
@@ -3794,7 +3806,7 @@ Load `MUNCH` in MODE 7, with nothing else loaded, which takes more than a minute
 
 On a Master, use `(MODE 133)` instead of `(MODE 5)`. The cursor keys move the muncher, and ESCAPE stops the game. A dot is worth 10 points, a large dot 50, and a ghost 200. There are three lives, and when the maze is empty a new one starts, in which the ghosts are frightened less long. Start LISP again after playing, as the file throws away some parts of LISP to make room.
 
-There are two versions, both on the disc `LISP600BOOK.ssd`:
+There are two versions, both on the disc `LISP600BOOK.dsd`:
 
 | Program | For | Ghosts | Steps a second | Pieces in a step |
 |---|---|---|---|---|
@@ -4602,7 +4614,7 @@ Both need only a few bytes to be sent for each step, and `VDU` can send them. Th
 
 ## 26.1 Running it
 
-Both versions are on the disc `LISP600BOOK.ssd`. After `*LISP`, in MODE 7:
+Both versions are on the disc `LISP600BOOK.dsd`. After `*LISP`, in MODE 7:
 
 | Machine | Type |
 |---|---|

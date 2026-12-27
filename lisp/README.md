@@ -22,7 +22,7 @@ The [addendum](../doc/ADDENDUM.md) to the book describes what is new and every b
 
 Part of the ROM, the image, is saved by LISP itself after it has read [`init.lsp`](init.lsp), so the build has to run LISP on an emulator. It uses the program `run-bbc` for that. If you don't have it, use another emulator with `make MAKEIMAGE=command`, or do that step by hand; the [Makefile](Makefile) explains both.
 
-`make doc/LISP600BOOK.ssd` in the [main folder](..) builds the ROM and puts it on a disc with the programs.
+`make doc/LISP600BOOK.dsd` in the [main folder](..) builds the ROM and puts it on a disc with the programs.
 
 The programs in [lispsrc](lispsrc) need only this LISP. Those that use a program in sideways RAM are with its source, in [mathram](../mathram) and [gameram](../gameram).
 
