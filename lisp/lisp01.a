@@ -45,15 +45,12 @@ CRYON
 COLD
     lda #osbyte_read_oshwm                         ; Find PAGE
     jsr	OSBYTE                                     ; Read top of operating system RAM address (OSHWM)
-    sty VECBOT
-    cpx #0
-    beq PBOUND
-    inc VECBOT                                     ; Put on page boundary
-PBOUND
-    ldy VECBOT
-    iny
-    iny
-    sty IMBOT
+    cpx #1                                         ; Put on page boundary
+    tya
+    adc #0
+    sta VECBOT
+    adc #2                                         ; C is clear
+    sta IMBOT
 
     ; ******************************
     ; Now copy down into RAM
@@ -76,6 +73,7 @@ PBOUND
     sta MODEF
     lda #$f0
     sta LSBUFF                                     ; Fudge first reads
+    sta HEAPLM                                     ; No limit to the heap
     lda #$0d
     sta LSCHAR
     ldx #3
@@ -224,25 +222,14 @@ OKCALL
     pha
     txa
     pha
+    ldx #4
+NXTLET
     lda (CLISTR),y
-    cmp #'L'
+    cmp LSPCMD,x
     bne NOTLSP
     iny
-    lda (CLISTR),y
-    cmp #'I'
-    bne NOTLSP
-    iny
-    lda (CLISTR),y
-    cmp #'S'
-    bne NOTLSP
-    iny
-    lda (CLISTR),y
-    cmp #'P'
-    bne NOTLSP
-    iny
-    lda (CLISTR),y
-    cmp #$0d
-    bne NOTLSP
+    dex
+    bpl NXTLET
     lda #osbyte_read_tube_presence
     ldx #0
     ldy #$ff
@@ -264,3 +251,7 @@ NOTLSP
     tay
     pla
     rts
+
+LSPCMD
+    !byte $0d                                      ; "LISP" backwards
+    !text "PSIL"

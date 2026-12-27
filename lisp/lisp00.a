@@ -122,6 +122,8 @@ LISP
 ;	IODCB no longer used, see note at KBCHK
 ;	IODCB	=	$0416
 	SEED	=	$0416	; For RANDOM: 2 bytes
+	HEAPLM	=	$0418	; Page the heap must stay below: see SETTOP
+				; $0419 is used by the program RESERVE
 	PWORD	=	$041b
 	GCTIME	=	$0420
 	TIMEW	=	$0425

@@ -35,6 +35,7 @@
     ;; (OSWORD n list) 23/12/26
     ;; (RANDOM n) 23/12/26
     ;; Speed: MATCH, finding a name 23/12/26
+    ;; HEAPLM, a limit to the heap 27/12/26
     
     ;; *******************************
 

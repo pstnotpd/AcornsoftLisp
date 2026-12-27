@@ -16,6 +16,7 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.ssd` and in th
   - [The editor](#the-editor)
   - [Screen modes](#screen-modes)
   - [Memory](#memory)
+  - [Reserving memory](#reserving-memory)
   - [Speed and corrections](#speed-and-corrections)
 - [Chapter 23, continued: Sample LISP applications](#chapter-23-continued-sample-lisp-applications)
   - [23.13 New control structures with macros](#2313-new-control-structures-with-macros)
@@ -61,6 +62,7 @@ The book describes the LISP of 1983. This part describes how the ROM of LISP 6.0
 | [New functions](#new-functions) | `OSWORD`, `OSBYTE`, `BYTES`, `RANDOM` and `APPEND` |
 | [The editor](#the-editor) | `EDIT` is loaded from the disc when it is needed |
 | [Screen modes](#screen-modes) | shadow modes on a Master leave more memory for LISP |
+| [Reserving memory](#reserving-memory) | LISP can leave a part of the memory free for something else |
 | [Speed and corrections](#speed-and-corrections) | programs run faster, and some old faults are gone |
 
 `*HELP LISP` shows `LISP 6.00`, `*ROMS` shows `LISP 06`, and `VERSION` is 6. The [README](../README.md#running-lisp-600) explains how to load and start LISP. [Appendix D](#appendix-d-the-oblist-of-lisp-600) describes every built-in name, and [Changes](../lisp/Changes) explains how the changes were made.
@@ -233,6 +235,178 @@ After `(RECLAIM)`, with nothing else loaded, LISP 6.00 has this much memory free
 | Second processor | 48,147 |
 
 On a Master, the shadow modes 128 to 135 leave a lot more than the ordinary modes: 20K more in MODE 128 than in MODE 0.
+
+## Reserving memory
+
+Sometimes a part of the main memory is needed for something else than LISP, such as machine code, a table, or the workspace of a service ROM. LISP can be told to stay below a certain address. Everything from there up to the screen is then left alone.
+
+### How to do it
+
+Store the number of the first *page* that LISP must not use at address 1048, and then choose a mode. A page is 256 bytes, so the page is the address divided by 256. This keeps LISP below &5000, which is page 80:
+
+```lisp
+(POKE 1048 80)
+(MODE 7)
+```
+
+`POKE` only makes a note of the page. `MODE` moves the top of LISP's memory, so it is needed even if the mode is already the right one. If you do this often, define a function for it, and give it the page and the mode:
+
+```lisp
+(DEFUN HEAPTOP (P M)
+   (POKE 1048 P)
+   (MODE M))
+```
+
+`(HEAPTOP 80 7)` then does the same as above. To check it, `(PEEK 121)` gives the page where LISP's memory now ends. To give all the memory back to LISP, use page 240, which is higher than any screen: `(HEAPTOP 240 7)`.
+
+Reserve the memory before anything is stored there, as LISP may have used it already.
+
+### How long it lasts
+
+| Event | What happens to the limit |
+|---|---|
+| `MODE` | is kept |
+| `LOAD` | is kept, and it is not part of the file that `SAVE` makes |
+| an error, or ESCAPE | is kept |
+| BREAK, answered with `W` | is kept |
+| BREAK, answered with `C` | is gone: LISP starts afresh with all the memory |
+| CTRL-BREAK, or switching off | is gone |
+
+If BREAK is pressed during a garbage collection, LISP starts afresh without asking, and then the limit is gone as well. The file `RESERVE`, described below, prevents that.
+
+### Choosing the page
+
+The limit is a fixed address, and does not move with the screen. LISP uses the memory up to the limit or up to the screen, whichever is lower. The reserved memory therefore ends where the screen begins, and a mode with a larger screen can overwrite it:
+
+| Mode | Screen begins at | Highest page to reserve from |
+|---|---|---|
+| 0, 1, 2 | &3000 | 47 |
+| 3 | &4000 | 63 |
+| 4, 5 | &5800 | 87 |
+| 6 | &6000 | 95 |
+| 7 | &7C00 | 123 |
+| 128 to 135, on a Master | &8000 | 127 |
+
+To be safe, choose the page for the largest screen that the program uses. In MODE 4 and MODE 7, for example, `(POKE 1048 86)` reserves the two pages from &5600 to &57FF, and in MODE 7 nothing above that is used by LISP either.
+
+If LISP has more in its memory than fits below the limit, `MODE` gives error 27, "No room for MODE", and LISP keeps the memory that it has. The page is still noted: use `(RECLAIM)`, which may make enough room, and then `MODE` again, or note another page. The same error after `LOAD`, or after BREAK and `W`, means that LISP does not fit below the limit and has taken all the memory. **The reserved memory is then no longer safe.** `LOAD` reads the whole file before LISP looks at the limit, so a large file can overwrite the reserved memory too.
+
+### The file RESERVE
+
+The commands above leave it to you to choose a safe page, and not to load too much. The file `RESERVE` on the disc has functions that check this. They take about 2,000 bytes of LISP's memory:
+
+```lisp
+(* 'EXEC! RESERVE)
+(RESERVE 80 7)
+```
+
+| Call | What it does |
+|---|---|
+| `(RESERVE p m)` | keeps LISP below page `p`, and chooses mode `m`. The memory from page `p` up to the screen of that mode is then reserved. It stops with an error, and changes nothing, if LISP doesn't fit below the page or the screen begins below it |
+| `(SAFE-MODE m)` | is `MODE`, but refuses a mode whose screen would cover the reserved memory |
+| `(SAFE-LOAD name)` | is `LOAD`, but looks at the length of the file first, and refuses one that is too large |
+| `(UNRESERVE m)` | gives all the memory back to LISP, and chooses mode `m` |
+
+`RESERVE` also defines what the BREAK key does. The computer then answers `W` by itself, and sets the limit again. That makes a difference if BREAK is pressed during a garbage collection, when LISP starts afresh: `W` is then printed as `UNDEFINED`, which does no harm, and the limit is back. The definitions in LISP are gone in that case, so load `RESERVE` again. While memory is reserved there is no choice of `C` after BREAK. Use `UNRESERVE` first.
+
+Four things to remember:
+
+- The checks are only in these functions. `MODE` and `LOAD` themselves work as before.
+- After `SAFE-LOAD` the functions are gone, unless they were in the workspace when it was saved. The limit stays.
+- BREAK always selects the computer's own mode, which is normally MODE 7, with its screen from &7C00 on. Don't reserve memory above that on a Master, even if a shadow mode would allow it. For a moment after BREAK, LISP can also use a few bytes just below the screen, so don't put anything important in the last page before it.
+- In a second processor, use page 192 or higher. When LISP starts afresh there, it is copied to &8000 to &BFFF first.
+
+This is the complete listing:
+
+```lisp
+; RESERVE - keep a part of the memory free, for LISP 6.00
+; See "Reserving memory" in the addendum.
+
+; Keep LISP below page P, and choose mode M.  The memory from page P
+; up to the screen of mode M is then reserved.
+(DEFUN RESERVE (P M)
+   (RECLAIM)
+   (COND
+      ((NOT (LESSP (PEEK 1070) P))
+         (ERROR '(NO ROOM FOR LISP BELOW THAT PAGE)))
+      ((NOT (LESSP P (SCREEN-PAGE M)))
+         (ERROR '(THE SCREEN BEGINS BELOW THAT PAGE))))
+   (POKE 1048 P)
+   (POKE 1049 (SCREEN-PAGE M))
+   (BREAK-KEY P)
+   (MODE M))
+
+; Give all the memory back
+(DEFUN UNRESERVE (M)
+   (POKE 1048 240)
+   (* 'KEY! 10)
+   (MODE M))
+
+; MODE, but not if the screen would cover reserved memory
+(DEFUN SAFE-MODE (M)
+   (COND
+      ((EQ (PEEK 1048) 240) (MODE M))
+      ((LESSP (SCREEN-PAGE M) (PEEK 1049))
+         (ERROR '(THE SCREEN WOULD COVER RESERVED MEMORY)))
+      (T (MODE M))))
+
+; LOAD, but not if the file would reach reserved memory
+(DEFUN SAFE-LOAD (F)
+   (COND
+      ((LESSP (PLUS (PEEK 1068) (FILE-PAGES F)) (PEEK 1048))
+         (LOAD F))
+      (T (ERROR '(FILE TOO LARGE)))))
+
+; The page where the screen of mode M begins.  A second processor has
+; no screen in its memory, so there it is the end of LISP's memory.
+(DEFUN SCREEN-PAGE (M)
+   (COND
+      ((EQ (CADDR (OSBYTE 130)) 255) (CADDR (OSBYTE 133 M)))
+      (T (CADDR (OSBYTE 132)))))
+
+; The length of file F in pages, rounded up, or 0 if there is no such
+; file.  OSFILE 5 reads it.  The block for OSFILE is at 1636, and the
+; name of the file at 1660.
+(DEFUN FILE-PAGES (F (A . 1660))
+   (MAPC
+      '(LAMBDA (C) (POKE A (ORDINAL C)) (SETQ A (ADD1 A)))
+      (EXPLODE F))
+   (POKE A 13)
+   (POKE 1636 124)
+   (POKE 1637 6)
+   (COND
+      ((ZEROP (CAR (USR -35 5 100 6 0))) 0)
+      (T (ADD1 (PEEK 1647)))))
+
+; Let the BREAK key answer W, and then set the limit again
+(DEFUN BREAK-KEY (P)
+   (* (IMPLODE
+      (APPEND (EXPLODE 'KEY! 10! W|M!(POKE! 1048! )
+         (APPEND (DIGITS P) (EXPLODE '!)|M!(MODE! 7!)|M))))))
+
+; The three digits of N as a list of characters
+(DEFUN DIGITS (N)
+   (LIST
+      (CHARACTER (PLUS 48 (QUOTIENT N 100)))
+      (CHARACTER (PLUS 48 (REMAINDER (QUOTIENT N 10) 10)))
+      (CHARACTER (PLUS 48 (REMAINDER N 10)))))
+```
+
+### Don't change ARETOP itself
+
+The page that `PEEK` finds at 121 is called `ARETOP` in the source of LISP. `(POKE 121 80)` seems a shorter way, but it has two faults:
+
+- `MODE`, `LOAD` and BREAK set it again from the size of the screen.
+- LISP's stack begins there, and grows down. In the middle of a program the stack is still at the old place, and the garbage collector no longer finds what is on it. A garbage collection before the next `Evaluate :` can then make LISP hang.
+
+`MODE` doesn't have the second problem, because it waits until the stack is empty. That is why the limit has an address of its own.
+
+### For the workspace of a service ROM
+
+- **A ROM that can claim its workspace at BREAK needs none of this.** The operating system offers every ROM memory at the bottom, with service calls 1 and 2, and raises `PAGE` by what they take. LISP begins at `PAGE`, so it stays clear of that workspace by itself, in every mode and after every kind of BREAK.
+- **For a ROM that uses a fixed address higher up,** or that is loaded without a BREAK, set the limit from LISP before the ROM is first called.
+- **The ROM can't ask LISP whether the limit is still there** after BREAK. If LISP is started afresh, it must be set again before the ROM uses its workspace.
+- **With a second processor** LISP's memory is there, while ROMs work in the BBC Micro. They can't get in each other's way, and there is nothing to reserve. The limit does work, for machine code in the second processor itself. LISP's memory there ends at &D600, and pages 192 to 213 are the best ones to reserve.
 
 ## Speed and corrections
 
@@ -3753,7 +3927,7 @@ To time a function `TEDIUM`:
 | `(LOAD name)` | Subr | Replaces the whole workspace with one saved by `SAVE`. Everything defined since is lost. |
 | `(* command)` | Subr | Runs an operating-system `*` command, given as an identifier: `(* 'CAT)`, or `(* 'EXEC! UTILS)` to read a file as if it were typed. Escape a space with `!`. `(* 'BASIC)` leaves LISP. |
 | `(PEEK addr)` | Subr | Byte at a memory address. |
-| `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. |
+| `(POKE addr n)` | Subr | Stores the byte `n` at a memory address. A wrong address can break LISP. `(POKE 1048 p)` followed by `MODE` keeps LISP below page `p`: see [Reserving memory](#reserving-memory). |
 | `(CALL addr a)` | Subr | Calls machine code at `addr` with `a` (optional) in the accumulator, and returns the accumulator afterwards. `(CALL -32)` calls OSRDCH and waits for a key. |
 | `(USR addr a x y p)` | Subr | Calls machine code with the A, X and Y registers and the flags P set, and returns the four registers afterwards as a list. For OSBYTE calls, `OSBYTE` is easier. |
 | `(OSBYTE a x y)` | Expr, image **(6.00)** | Makes OSBYTE call `a` and returns the list (A X Y flags). `x` and `y` are 0 if left out. `(CADR (OSBYTE 0 1))` is 1 on a Model B and 3 on a Master; `(CADDR (OSBYTE 135))` is the screen mode; `(OSBYTE 4 1)` is `*FX 4,1`. |

@@ -208,3 +208,22 @@ Faster search for names
  takes less code than before, so all this costs 3 bytes, which leaves
  8.  EXPLODE, and so SORT and FILTER, take about 40% less time, and
  loading a file with *EXEC up to 30% less.
+
+A limit to the heap
+ HEAPLM ($0418, 1048) is the page that the heap and the stack must stay
+ below, so that memory above it can be used for something else.  It is
+ $F0, no limit, after a cold start.  LISP sets ARETOP to the lower of
+ HIMEM and HEAPLM in MODE, LOAD and a warm start, all with the new
+ routine SETTOP, so (POKE 1048 80) (MODE 7) keeps LISP below $5000.
+ MODE now also does this on a second processor, with the HIMEM there.
+ Changing ARETOP itself from LISP is not safe: SUPER, the garbage
+ collector and the error handler all take it to be the start of the
+ stack, and the GC doesn't mark a stack above it.
+ SETTOP gives error 27 if the heap doesn't fit.  INIT first sets ARETOP
+ to HIMEM, so after LOAD or a warm start LISP goes on with all the
+ memory.  A heap that ends exactly at the start of a page now also
+ needs that page.  Shorter code for PAGE at the cold start and for
+ recognising *LISP makes up for the size, so 8 bytes are still left.
+ The program RESERVE on the disc has functions that check the screen
+ and the length of a file, and that restore the limit after BREAK.  It
+ keeps the end of the reserved memory in $0419.

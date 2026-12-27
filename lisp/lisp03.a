@@ -508,13 +508,15 @@ INIT
     sta BRKVEC+1
     lda #osbyte_read_himem                         ; Find end of memory
     jsr OSBYTE                                     ; Read top of user memory (HIMEM)
-    sty ARETOP
+    sty ARETOP                                     ; All of it, in case SETTOP
+    sty SP+1                                       ; gives an error
 
     ; **** Set up various values
     lda #$fc                                       ; Messages except GC
     sta LEVEL
     ldx #0
     stx HANDLE                                     ; Output to screen
+    stx SP
     stx GCNO                                       ; Zero collections
     stx GCNO+1
     stx ERRCNT                                     ; Zero error count
@@ -536,6 +538,8 @@ ZLP
     ;    lda #0
     ;    sta IODCB+2
     ;    sta IODCB+3
+    lda #osbyte_read_himem
+    jsr SETTOP                                     ; Keep below HEAPLM
     jmp SUPER                                      ; Enter supervisor
 
 

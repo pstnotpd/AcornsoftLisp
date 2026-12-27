@@ -30,33 +30,43 @@ MODCHN
     pha
     lda #osbyte_read_high_order_address
     jsr OSBYTE                                     ; M/c HO addr.; Read the filing system 'machine high order address'
-    cpy #$ff
-    bne CHANGE                                     ; In 2nd processor?
     pla
     pha
     tax                                            ; X=MODE number
+    lda #osbyte_read_himem
+    cpy #$ff
+    bne INTUB2                                     ; In 2nd processor?
     lda #osbyte_read_himem_for_mode
-    jsr OSBYTE                                     ; Get new aretop; Read top of user memory for a given screen mode X
+INTUB2
+    jsr SETTOP                                     ; Get new ARETOP
+CHANGE
+    lda #$16                                       ; Change mode
+    jsr OSWRCH                                     ; Write character 22
+    pla
+    jmp OSWRCH                                     ; Write character
+
+
+    ; **** Set ARETOP and the software stack.  Memory ends at the
+    ; **** address OSBYTE A gives, or at page HEAPLM if that is lower
+SETTOP
+    jsr OSBYTE
+    cpy HEAPLM
+    bcc BELOW
+    ldy HEAPLM
+BELOW
     cpy AREVAL+1                                   ; Room for OBLIST?
     bcc MODERR
-    bne CHARE
-    cpx AREVAL
-    bcs CHARE
+    beq MODERR
+    sty ARETOP                                     ; New ARETOP
+    sty SP+1                                       ; Reset software stack
+    rts
+
 MODERR
     brk                                            ; No room
 
     !byte $1b
     !text "No room for MODE "
     !byte 0
-
-CHARE
-    sty ARETOP                                     ; New ARETOP
-    sty SP+1                                       ; Reset software stack
-CHANGE
-    lda #$16                                       ; Change mode
-    jsr OSWRCH                                     ; Write character 22
-    pla
-    jmp OSWRCH                                     ; Write character
 
 
     ; **** USR
