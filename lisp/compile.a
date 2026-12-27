@@ -1,13 +1,29 @@
 ; The routines that all functions made by COMPILE share.  They aren't
 ; part of the ROM: C-START in lispsrc/COMPILE holds these bytes as
-; letters, and knows where ov, return and escape are.
+; letters.  Only the two JSR jump need the real address; the other
+; jumps are branches.
 ;
-; On entry: first number in $2A/$2B, second in A (low) and X (high),
-; Y = 0 for TIMES, 1 for QUOTIENT, 2 for REMAINDER.
-; On exit: the number in A (low) and X (high).
-; return goes back to the last instruction of CALL in lisp07.a.
+; Three entries:
+; - times at 0.  First number in $2A/$2B, second in A (low) and X
+;   (high), Y = 0 for TIMES, 1 for QUOTIENT, 2 for REMAINDER.  The
+;   answer is in A (low) and X (high).
+; - start: JSR start is the beginning of each function.  After it come
+;   the length of the variables and a byte for each variable, the last
+;   one first: the address of the pointer to its value, or 0.  Then
+;   comes the body, which ends with RTS, and then this goes back to LISP, to the last
+;   instruction of CALL in lisp07.a.
+; - call: calls a compiled function from another one.  After the JSR
+;   come 4 bytes: how many bytes of variables the caller uses, how many
+;   bytes of arguments are on the stack, and the address of the body.
+;
+; Variables are at 62 and up.  Between LISP's memory and its stack is
+; free memory: call keeps the caller's variables, and all that is on
+; the 6502's stack, there.  So a function can call itself many times.
  !cpu 6502
- * = $7000                      ; any address: there are only branches
+ * = $7000
+ vars = 62
+ frame = 110                    ; the frames: 110 and 111
+ base = 112                     ; stack pointer of the 6502 in LISP
  sta $28
  stx $29
  sty $2f
@@ -98,6 +114,52 @@ s dey
 rem ldx $2d
  lda $2c
  rts
+start pla                       ; the bytes after the JSR
+ sta $2e
+ pla
+ sta $2f
+ ldy #1
+ lda ($2e),y
+ tax
+s1 beq s4                       ; get the arguments, the last one first
+ iny
+ lda ($2e),y                    ; where is the pointer?
+ beq s2                         ; a local variable begins as 0
+ sty $2c
+ tay
+ lda $0000,y
+ sta $2a
+ lda $0001,y
+ sta $2b
+ ldy #2
+ lda ($2a),y
+ pha
+ iny
+ lda ($2a),y
+ ldy $2c
+ bne s3
+s2 pha
+s3 sta vars-1,x
+ pla
+ dex
+ sta vars-1,x
+ dex
+ bpl s1
+s4 tya                          ; the body comes after these bytes
+ sec
+ adc $2e
+ sta $2e
+ bcc s5
+ inc $2f
+s5 tsx
+ stx base
+ lda $7e                        ; LISP's stack pointer
+ sta frame
+ lda $7f
+ sta frame+1
+ lda #10                        ; TVSEXT: the pointers to the arguments
+ sta $33                        ; are gone, as the variables are there
+ jsr jump
 return sta $72
  stx $73
  pla
@@ -110,7 +172,121 @@ return sta $72
  tya
  pha
  rts
+jump jmp ($2e)
+noroom brk
+ !byte 0
+ !text "No room"
+ !byte 0
 escape brk
  !byte 4
  !text "Escape"
  !byte 0
+call bit $ff
+ bmi escape
+ lda frame                      ; at least a page left?
+ cmp $042d
+ lda frame+1
+ sbc $042e
+ bcc noroom
+ beq noroom
+ pla
+ sta $2c
+ pla
+ sta $2d
+ ldy #4
+c1 lda ($2c),y                  ; $28 variables, $29 arguments,
+ sta $2b,y                      ; $2E/$2F address
+ dey
+ cpy #3
+ bcs c1
+ lda ($2c),y
+ sta $29
+ dey
+ lda ($2c),y
+ sta $28
+ dec frame+1
+ ldy #0
+ ldx #0
+c2 cpx $28
+ beq c3
+ lda vars,x
+ dey
+ sta (frame),y
+ inx
+ bne c2
+c3 ldx $29                      ; the arguments become variables
+ beq c5
+c4 pla
+ sta vars-1,x
+ dex
+ bne c4
+c5 tsx
+ stx $29
+c6 cpx base                     ; the rest of the 6502's stack
+ beq c7
+ pla
+ dey
+ sta (frame),y
+ inx
+ bne c6
+c7 txa
+ sec
+ sbc $29
+ dey
+ sta (frame),y
+ lda $28
+ dey
+ sta (frame),y
+ lda $2c
+ dey
+ sta (frame),y
+ lda $2d
+ dey
+ sta (frame),y
+ tya
+ clc
+ adc frame
+ sta frame
+ bcc c8
+ inc frame+1
+c8 jsr jump
+ sta $28                        ; put all back
+ stx $29
+ ldy #3
+b1 lda (frame),y                ; $2A return address, high byte first,
+ sta $2a,y                      ; $2C variables, $2D stack
+ dey
+ bpl b1
+ ldy #3
+ ldx $2d
+ beq b3
+b2 iny
+ lda (frame),y
+ pha
+ dex
+ bne b2
+b3 ldx $2c
+ beq b5
+b4 iny
+ lda (frame),y
+ sta vars-1,x
+ dex
+ bne b4
+b5 tya
+ sec
+ adc frame
+ sta frame
+ bcc b6
+ inc frame+1
+b6 lda $2b                      ; go on after the 4 bytes
+ clc
+ adc #4
+ tay
+ lda $2a
+ adc #0
+ pha
+ tya
+ pha
+ lda $28
+ ldx $29
+ rts

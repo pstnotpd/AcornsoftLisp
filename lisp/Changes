@@ -232,3 +232,4 @@ A limit to the heap
  The program COMPILE turns functions that work with whole numbers and
  memory into machine code, in the reserved memory.  It uses the
  instructions after BACALL in CALL (lisp07.a), so these must stay.
+ CODE saves and loads that machine code, and removes the compiler.
