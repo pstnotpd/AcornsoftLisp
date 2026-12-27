@@ -2482,6 +2482,8 @@ The answer is 21 both times. `GCD` works out the greatest common divisor of two 
 
 After `COMPILE`, type `GCD` to see what has happened to it. Its value is now `(LAMBDA (A B) (CALL 31206 0 A B))`, or another address with a second processor. LISP still sees an ordinary function, but all it does is to call the machine code.
 
+To get the LISP definition back, use `(UNCOMPILE 'GCD)`. `FORGET-COMPILER` removes this function together with the compiler, so use it before that.
+
 Compiling takes a while: a few seconds for `GCD`, and for the longer `CROSS-OUT` 12 seconds on a Model B and 7 with a second processor.
 
 ### The functions
@@ -2489,7 +2491,7 @@ Compiling takes a while: a few seconds for `GCD`, and for the longer `CROSS-OUT`
 | Call | File | What it does |
 |---|---|---|
 | `(COMPILE 'name)` | `COMPILE` | compiles the function. If it can't, it stops with an error, and the function stays as it was |
-| `(UNCOMPILE 'name)` | `CODE` | brings the LISP definition back |
+| `(UNCOMPILE 'name)` | `COMPILE` | brings the LISP definition back |
 | `(RECOMPILE)` | `CODE` | compiles all compiled functions again, with their present definitions |
 | `(SAVE-CODE 'file)` | `CODE` | saves the machine code |
 | `(LOAD-CODE 'file)` | `CODE` | loads it again |
@@ -2583,6 +2585,52 @@ Load `MACROS` as well, from side 1. On a Model B there is no room for all three 
 The answer is T, as 496 is the sum of its divisors. The machine code doesn't need the macros any more. If you change a macro, compile the functions that use it again, with `RECOMPILE`.
 
 `FOR` as the last expression of a function can't be compiled, because its value isn't a number. Put a number after it.
+
+### Macros of your own
+
+Your own macros can be compiled in the same way. `DEFMACRO` is part of LISP, so this doesn't need the file `MACROS`:
+
+```lisp
+(DEFMACRO SQUARED (X) (LIST 'TIMES X X))
+(DEFUN HYP (A B) (PLUS (SQUARED A) (SQUARED B)))
+(COMPILE 'HYP)
+(HYP 3 4)
+```
+
+The answer is 25. You compile the function that uses the macro, not the macro itself. The machine code is that of `(PLUS (TIMES A A) (TIMES B B))`, and the macro takes no time when the function runs.
+
+What if a macro uses functions that can't be compiled? It depends on where:
+
+- **To work out the expansion**, a macro may use any function. `SQUARED` uses `LIST`, which can't be compiled. That doesn't matter, because the macro runs in LISP, while `COMPILE` is working.
+- **In the expansion itself**, only the things in [section 24.2](#242-what-can-be-compiled) are allowed, as that is what becomes machine code.
+
+This is an example of the second kind:
+
+```lisp
+(DEFMACRO SHOW (X) (LIST 'PRINT X))
+(DEFUN TEST (A) (SHOW A) (PLUS A 1))
+(COMPILE 'TEST)
+```
+
+The error is `(CANNOT COMPILE (PRINT A))`. It shows the expansion, not the `(SHOW A)` in the function. A long list of what the compiler was doing follows. In MODE 7 it waits for SHIFT when the screen is full, and ESCAPE ends it. `TEST` stays as it was, so `(TEST 5)` still works in LISP.
+
+There are two ways round this:
+
+- If the expansion calls a function of your own that can be compiled, compile that function first.
+- If it prints or works with lists, put the sums in a function of their own and compile that. Leave the rest in LISP.
+
+This shows the first way:
+
+```lisp
+(DEFUN HALF (N) (QUOTIENT N 2))
+(DEFMACRO QUARTER (X) (LIST 'HALF (LIST 'HALF X)))
+(DEFUN Q (N) (QUARTER N))
+(COMPILE 'HALF)
+(COMPILE 'Q)
+(Q 100)
+```
+
+The answer is 25.
 
 ## 24.5 Using it in a program: SHAPES
 
@@ -2972,6 +3020,16 @@ This is the complete listing of `COMPILE`:
    (PUT C-NAME 'SOURCE (EVAL C-NAME))
    (SET C-NAME (PUT C-NAME 'CODE C-NEW))
    (SETQ COMPILED (CONS C-NAME (C-WITHOUT C-NAME COMPILED)))
+   C-NAME)
+
+; Go back to the LISP definition
+(DEFUN UNCOMPILE (C-NAME)
+   (COND
+      ((NOT (C-DONE C-NAME))
+         (ERROR (LIST C-NAME 'IS 'NOT 'COMPILED))))
+   (REMPROP C-NAME 'CODE)
+   (SETQ COMPILED (C-WITHOUT C-NAME COMPILED))
+   (SET C-NAME (GET C-NAME 'SOURCE))
    C-NAME)
 
 ; Is the value of N what COMPILE made of it?
@@ -3437,16 +3495,6 @@ And this is `CODE`:
 ; CODE - for functions that COMPILE has compiled, for LISP 6.00
 ; See chapter 24 of the addendum.
 
-; Go back to the LISP definition
-(DEFUN UNCOMPILE (C-NAME)
-   (COND
-      ((NOT (C-DONE C-NAME))
-         (ERROR (LIST C-NAME 'IS 'NOT 'COMPILED))))
-   (REMPROP C-NAME 'CODE)
-   (SETQ COMPILED (C-WITHOUT C-NAME COMPILED))
-   (SET C-NAME (GET C-NAME 'SOURCE))
-   C-NAME)
-
 ; Compile all functions in COMPILED again, from the start of the
 ; reserved memory.  A function comes after the ones that it calls.
 (DEFUN RECOMPILE ((C-LIST))
@@ -3498,12 +3546,12 @@ And this is `CODE`:
 (DEFUN FORGET-COMPILER ()
    (MAPC '(LAMBDA (N) (SET N NIL))
       '(C-ADDRESS C-EMIT C-BYTE C-BYTES C-SHARED C-FINISH C-READY COMPILE
-        C-DONE C-WITHOUT C-FUNCTION C-NEW-SLOT C-STORE C-KIND C-START
-        C-LAMBDA C-SCOPE C-PASSED C-DEFAULT C-NAME-OF C-NO C-LABEL C-PUT
-        C-JMP C-BRANCH C-TURN C-HANDLER C-EXPAND C-STRUCTURE C-CALLED
-        C-CALL C-VALUE C-EFFECT C-JUMP C-BODY C-TOP C-ALONE C-VARIABLE
-        C-BOTH C-TWO C-OP C-SUM C-MULTIPLY C-REST C-LESS C-ALL C-LEAVE
-        C-AGAIN RECOMPILE UNCOMPILE))
+        UNCOMPILE C-DONE C-WITHOUT C-FUNCTION C-NEW-SLOT C-STORE C-KIND
+        C-START C-LAMBDA C-SCOPE C-PASSED C-DEFAULT C-NAME-OF C-NO C-LABEL
+        C-PUT C-JMP C-BRANCH C-TURN C-HANDLER C-EXPAND C-STRUCTURE
+        C-CALLED C-CALL C-VALUE C-EFFECT C-JUMP C-BODY C-TOP C-ALONE
+        C-VARIABLE C-BOTH C-TWO C-OP C-SUM C-MULTIPLY C-REST C-LESS C-ALL
+        C-LEAVE C-AGAIN RECOMPILE))
    (MAPC
       '(LAMBDA (N)
          (MAPC '(LAMBDA (K) (REMPROP N K))
