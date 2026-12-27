@@ -1,0 +1,116 @@
+; The routines that all functions made by COMPILE share.  They aren't
+; part of the ROM: C-START in lispsrc/COMPILE holds these bytes as
+; letters, and knows where ov, return and escape are.
+;
+; On entry: first number in $2A/$2B, second in A (low) and X (high),
+; Y = 0 for TIMES, 1 for QUOTIENT, 2 for REMAINDER.
+; On exit: the number in A (low) and X (high).
+; return goes back to the last instruction of CALL in lisp07.a.
+ !cpu 6502
+ * = $7000                      ; any address: there are only branches
+ sta $28
+ stx $29
+ sty $2f
+ txa
+ eor $2b
+ sta $2e
+ ldx #2
+ab lda $29,x
+ bpl p
+ sec
+ lda #0
+ sbc $28,x
+ sta $28,x
+ lda #0
+ sbc $29,x
+ sta $29,x
+p dex
+ dex
+ bpl ab
+ lda #0
+ sta $2c
+ sta $2d
+ tya
+ bne div
+ bit $29
+ bmi ov
+m lsr $29
+ ror $28
+ bcc n
+ clc
+ lda $2c
+ adc $2a
+ sta $2c
+ lda $2d
+ adc $2b
+ sta $2d
+ bcs ov
+n lda $28
+ ora $29
+ beq md
+ asl $2a
+ rol $2b
+ bcc m
+ov brk
+ !byte 18
+ !text "Arithmetic overflow"
+ !byte 0
+md ldx $2d
+ bmi ov
+ lda $2c
+sign bit $2e
+ bpl ret
+ eor #$ff
+ clc
+ adc #1
+ tay
+ txa
+ eor #$ff
+ adc #0
+ tax
+ tya
+ret rts
+div lda $28
+ ora $29
+ beq ov
+ ldy #16
+d asl $2a
+ rol $2b
+ rol $2c
+ rol $2d
+ sec
+ lda $2c
+ sbc $28
+ tax
+ lda $2d
+ sbc $29
+ bcc s
+ stx $2c
+ sta $2d
+ inc $2a
+s dey
+ bne d
+ lsr $2f
+ bcc rem
+ ldx $2b
+ lda $2a
+ bcs sign
+rem ldx $2d
+ lda $2c
+ rts
+return sta $72
+ stx $73
+ pla
+ clc
+ adc #6
+ tay
+ pla
+ adc #0
+ pha
+ tya
+ pha
+ rts
+escape brk
+ !byte 4
+ !text "Escape"
+ !byte 0

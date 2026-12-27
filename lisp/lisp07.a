@@ -513,8 +513,8 @@ PEEK
     ldy #0
 BACALL
     lda (ACL),y
-BECALM
-    sta ACL
+BECALM                                             ; COMPILE needs these 4 as
+    sta ACL                                        ; they are
     lda #0
     sta ACL+1
     jmp ACLRET
