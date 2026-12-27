@@ -776,9 +776,11 @@ This is the complete listing of `COMPILE`:
       ((NOT (LESSP (CODE-PAGE A) (CADDR (OSBYTE 132))))
          (ERROR '(NO ROOM FOR THE CODE)))))
 
-; The address where page P begins
+; The address where page P begins.  TIMES can't give -32768, for page
+; 128, but PLUS can.
 (DEFUN C-ADDRESS (P)
-   (TIMES 256 (DIFFERENCE P (COND ((LESSP P 128) 0) (T 256)))))
+   (COND ((NOT (LESSP P 128)) (SETQ P (DIFFERENCE P 256))))
+   (PLUS (TIMES 255 P) P))
 
 ; Instructions and labels.  A label is a list with its address, which
 ; C-PUT fills in.  In the list for C-EMIT, a number is a byte, and a
