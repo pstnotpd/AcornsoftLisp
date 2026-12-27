@@ -37,8 +37,9 @@ The LISP sources of the book's programs, on the disc `LISP600BOOK.dsd` and in th
   - [24.8 Making the code better: OPTIMIZE](#248-making-the-code-better-optimize)
   - [24.9 When something goes wrong](#249-when-something-goes-wrong)
   - [24.10 How the compiler works](#2410-how-the-compiler-works)
-  - [24.11 Points to remember](#2411-points-to-remember)
-  - [24.12 The listings](#2412-the-listings)
+  - [24.11 A bigger example: a faster cube](#2411-a-bigger-example-a-faster-cube)
+  - [24.12 Points to remember](#2412-points-to-remember)
+  - [24.13 The listings](#2413-the-listings)
 - [Chapter 25: How MUNCH works](#chapter-25-how-munch-works)
   - [25.1 Playing the game](#251-playing-the-game)
   - [25.2 The maze](#252-the-maze)
@@ -2416,7 +2417,7 @@ LISP normally looks at a function's definition again each time the function is c
 
 A compiled function keeps its name, and other functions call it as before. So a program can be written and tested in LISP first, and its slowest part compiled when it works.
 
-Four files belong to this chapter:
+Five files belong to this chapter:
 
 | File | What is in it |
 |---|---|
@@ -2424,6 +2425,7 @@ Four files belong to this chapter:
 | `CODE` | functions to compile again, to save machine code and to remove the compiler |
 | `OPTIMIZ` | `OPTIMIZE`, which makes the machine code shorter and faster |
 | `COMPDEM` | the examples `GCD`, `CROSS-OUT`, `COUNT` and `PERFECT`, and `TIMING` |
+| `CUBEC` | a faster version of the spinning cube: see [section 24.11](#2411-a-bigger-example-a-faster-cube) |
 
 They are on side 2 of the disc `LISP600BOOK.dsd`. DFS sees the second side as another disc, in drive 2. This goes to side 2, and all files are then loaded from there and saved there:
 
@@ -2857,7 +2859,104 @@ JSR &7800             the library
 
 The assembler source of the library is in [`lisp/compile.a`](../lisp/compile.a).
 
-## 24.11 Points to remember
+## 24.11 A bigger example: a faster cube
+
+`CUBE`, of [section 23.17](#2317-a-spinning-cube-cube), spins a wire cube. Almost nothing in it can be compiled as it is: its functions build lists, use `VDU`, or read variables from outside. `CUBEC` is a new version that was written for the compiler. It spins the same cube, up to 2.4 times as fast.
+
+### Using it
+
+`CUBEC` compiles its own functions while it loads, so load `COMPILE` first. With a second processor:
+
+```lisp
+(POKE 1048 192)
+(MODE 4)
+(* 'DRIVE! 2)
+(* 'EXEC! COMPILE)
+(* 'EXEC! CUBEC)
+(FAST-CUBE 60)
+```
+
+On a Master without one, also remove the compiler afterwards. That leaves LISP more memory, so it needs fewer garbage collections:
+
+```lisp
+(POKE 1048 120)
+(MODE 129)
+(* 'DRIVE! 2)
+(* 'EXEC! COMPILE)
+(* 'EXEC! CODE)
+(* 'EXEC! CUBEC)
+(FORGET-COMPILER)
+(FAST-CUBE 60)
+```
+
+`(FAST-CUBE 60)` turns the cube once round, and `(FAST-CUBE 30 2)` does so in half as many pictures, as with `SPIN-CUBE`. On a Model B without a second processor there isn't enough memory for the screen, LISP and the compiler together.
+
+### Where the time goes
+
+It seems natural to compile the sums that `CUBE` does most, a multiplication followed by a division by 100. That was tried first, and it gains almost nothing. The sums aren't what takes the time. For each picture, LISP also makes lists for the corners, takes them apart again, and calls `VDU` 32 times, with six numbers each time.
+
+So all of that had to go. `FAST-CUBE` makes no lists at all while the cube is spinning. For each picture it does three things:
+
+| Step | Done by |
+|---|---|
+| work out the 8 corners, and store them in memory | `CUBE-CORNERS`, compiled |
+| copy them to a buffer, in the order in which the lines are drawn | `CUBE-PLOTS`, compiled |
+| send the buffer to the screen: the old picture, to rub it out, and then the new one | 14 bytes of machine code |
+
+LISP itself only looks up the sine and cosine, and makes these four calls.
+
+### Memory instead of lists
+
+The compiler knows numbers, `PEEK` and `POKE`, but no lists. So where `CUBE` has a list of points, `CUBEC` has a piece of memory. It is in the reserved memory, after the machine code, from the address in `CODE-AT`:
+
+| Byte | What is there |
+|---|---|
+| 0 | the buffer for one picture: 16 plots of 6 bytes |
+| 96 | the buffer for the other picture |
+| 192 | the path: for each plot, which corner it goes to |
+| 208 | the 8 corners, 4 bytes each |
+| 240 | the machine code that sends a buffer |
+
+`CUBE-POINT` stores one corner: the low and high byte of `x`, and then those of `y`. That is how the screen wants them, as a plot is the six bytes 25, the kind of plot, and these four. The 25 and the kind of plot are always the same, so `CUBE-SETUP` stores them once, and `CUBE-PLOTS` fills in only the other four.
+
+There are two buffers because the old picture must be drawn again to rub it out. `FAST-CUBE` uses them in turn, so the old picture is still there when the new one is ready, and nothing has to be worked out twice.
+
+### The last step
+
+The compiler can't call the operating system, and from LISP each `VDU` takes time. So the third step is a small routine, written by hand. `CUBE-SETUP` stores it with `POKE`, as a list of numbers:
+
+```
+     TAY            A says which buffer: 0 or 96
+     LDX #96        96 bytes to send
+loop LDA data,Y
+     JSR &FFEE      OSWRCH, which does what VDU does with one number
+     INY
+     DEX
+     BNE loop
+     RTS
+```
+
+`(CALL SEND NEW)` calls it, with `NEW` in A. This works with a second processor too, as OSWRCH sends the bytes to the other side.
+
+### What it gains
+
+These are the times for one whole turn, in 60 pictures:
+
+| | Master | Model B with second processor |
+|---|---|---|
+| `(SPIN-CUBE 60)` | 33.2 s | 16.2 s |
+| `(FAST-CUBE 60)` | 13.7 s | 10.7 s |
+| only sending the buffers | 10.3 s | 9.4 s |
+
+The last row is the time that the computer needs to draw and rub out the lines. No compiler can make that shorter, and `FAST-CUBE` is not far from it. This is also why the gain is smaller with a second processor: LISP is faster there to begin with, so the lines are a larger part of the time.
+
+The same steps can help with other programs that draw:
+
+1. Find out first what takes the time. Here it was the lists, not the sums.
+2. Replace the lists by numbers in memory, so that the work can be compiled.
+3. Collect everything for the screen, and send it in one go.
+
+## 24.12 Points to remember
 
 - Reserve the memory first, and then load `COMPILE`.
 - **Don't give the memory back** while there are compiled functions: LISP would overwrite their code.
@@ -2873,7 +2972,7 @@ The assembler source of the library is in [`lisp/compile.a`](../lisp/compile.a).
 3. Teach the compiler a new function: give `TWICE` the property `C-SAME`, so that `(TWICE X)` becomes `(TIMES X 2)`. Look first at how `ADD1` does it.
 4. Compile a function for a program of your own. How much time does the program gain, and why isn't it more?
 
-## 24.12 The listings
+## 24.13 The listings
 
 This is the complete listing of `COMPILE`:
 
@@ -3862,6 +3961,149 @@ And this is `CODE`:
       ((ATOM X) (POKE TO X) (SETQ TO (ADD1 TO)))
       ((EQ (CAR X) T) (O-EMIT (DIFFERENCE (CDDR X) (ADD1 TO))))
       (T (O-EMIT (CDR X)) (O-EMIT (CODE-PAGE (CDR X))))))
+```
+
+The last one is `CUBEC`:
+
+```lisp
+; CUBEC - the spinning cube of CUBE, with compiled functions
+; Load COMPILE first.  This file then compiles what it needs.
+;
+;   (FAST-CUBE 60)     60 pictures, 6 degrees apart: one whole turn
+;   (FAST-CUBE 30 2)   30 pictures, 12 degrees apart
+;
+; See chapter 24 of the addendum.
+
+; ---- To be compiled: only numbers, PEEK and POKE ----
+
+; Store a point at address A, as VDU 25 needs it: the low and high
+; byte of X, then those of Y.  The value is the address after it.
+(DEFUN CUBE-POINT (A X Y)
+   (POKE A X)
+   (POKE (PLUS A 1) (QUOTIENT X 256))
+   (POKE (PLUS A 2) Y)
+   (POKE (PLUS A 3) (QUOTIENT Y 256))
+   (PLUS A 4))
+
+; Store the 8 corners of a cube of half-width S at A.  SA and CA are
+; the sine and cosine of its turn, 34 and 94 those of its tip, all as
+; percentages.  X and Y are where corner 0 is.  From there it is
+; HX, HY to the next corner along the cube's x axis, 0, VY along its
+; y axis and ZX, -ZY along its z axis.
+(DEFUN CUBE-CORNERS (A S SA CA (HX) (HY) (VY) (ZX) (ZY) (X) (Y)
+      (I . 0))
+   (SETQ HX (QUOTIENT (TIMES S CA) 100))
+   (SETQ ZX (QUOTIENT (TIMES S SA) 100))
+   (SETQ HY (QUOTIENT (TIMES ZX 34) 100))
+   (SETQ ZY (QUOTIENT (TIMES HX 34) 100))
+   (SETQ VY (QUOTIENT (TIMES S 94) 100))
+   (SETQ X (DIFFERENCE 640 (PLUS HX ZX)))
+   (SETQ Y (DIFFERENCE (PLUS 512 ZY) (PLUS HY VY)))
+   (SETQ HX (PLUS HX HX))
+   (SETQ HY (PLUS HY HY))
+   (SETQ VY (PLUS VY VY))
+   (LOOP
+      (SETQ A (CUBE-POINT A X Y))
+      (SETQ A (CUBE-POINT A (PLUS X HX) (PLUS Y HY)))
+      (SETQ I (ADD1 I))
+      (UNTIL (EQ I 4) 0)
+      (COND
+         ((EQ I 2)
+            (SETQ X (PLUS X (PLUS ZX ZX)))
+            (SETQ Y (DIFFERENCE Y (PLUS VY (PLUS ZY ZY)))))
+         (T (SETQ Y (PLUS Y VY))))))
+
+; Put the corners at C in the 16 plots at A, in the order of the
+; path at P, which ends where the corners begin.  VDU 25 and the kind
+; of plot are there already.
+(DEFUN CUBE-PLOTS (A P C (Q))
+   (LOOP
+      (UNTIL (EQ P C) 0)
+      (SETQ Q (PLUS C (PEEK P)))
+      (POKE (PLUS A 2) (PEEK Q))
+      (POKE (PLUS A 3) (PEEK (PLUS Q 1)))
+      (POKE (PLUS A 4) (PEEK (PLUS Q 2)))
+      (POKE (PLUS A 5) (PEEK (PLUS Q 3)))
+      (SETQ A (PLUS A 6))
+      (SETQ P (ADD1 P))))
+
+(COMPILE 'CUBE-POINT)
+(COMPILE 'CUBE-CORNERS)
+(COMPILE 'CUBE-PLOTS)
+
+; ---- The rest stays in LISP ----
+
+; Sines of 0, 6, 12 ... 354 degrees, as whole percentages
+(SETQ SINES '(0 10 21 31 41 50 59 67 74 81 87 91 95 98 99
+   100 99 98 95 91 87 81 74 67 59 50 41 31 21 10
+   0 -10 -21 -31 -41 -50 -59 -67 -74 -81 -87 -91 -95 -98 -99
+   -100 -99 -98 -95 -91 -87 -81 -74 -67 -59 -50 -41 -31 -21 -10))
+
+; N steps on in the table of sines, and round again at the end
+(DEFUN SKIP (L N)
+   (LOOP
+      (UNTIL (ZEROP N) L)
+      (SETQ L (COND ((NULL (CDR L)) SINES) (T (CDR L))))
+      (SETQ N (SUB1 N))))
+
+; Store the numbers in L from address A.  The value is the address
+; after them.
+(DEFUN STORE (A L)
+   (LOOP
+      (WHILE L A)
+      (POKE A (CAR L))
+      (SETQ A (ADD1 A))
+      (SETQ L (CDR L))))
+
+; The start of the 16 plots at A: 4 moves, 13 draws a line
+(DEFUN CUBE-KINDS (A)
+   (MAPC
+      '(LAMBDA (K) (STORE A (LIST 25 K)) (SETQ A (PLUS A 6)))
+      '(4 13 13 13 13 13 13 13 13 13 4 13 4 13 4 13)))
+
+; Use 254 bytes after the machine code, from address D:
+;   0 and 96  the plots of two pictures, the old and the new one
+;   192       the path: for each plot, the number of the corner
+;             (see DRAW-CUBE in CUBE) times 4
+;   208       the corners
+;   240       machine code that sends the 96 bytes from D+A to the
+;             screen: TAY, LDX #96, LDA D,Y, JSR OSWRCH, INY, DEX,
+;             BNE back to LDA, RTS
+(DEFUN CUBE-SETUP (D)
+   (CODE-CHECK (PLUS D 254))
+   (CUBE-KINDS D)
+   (CUBE-KINDS (PLUS D 96))
+   (STORE (PLUS D 192) '(0 4 12 8 0 16 20 28 24 16 4 20 12 28 8 24))
+   (STORE (PLUS D 240)
+      (LIST 168 162 96 185 D (CODE-PAGE D) 32 238 255 200 202 208 246
+         96)))
+
+; Spin the cube, as SPIN-CUBE does.  NEW is 0 or 96: which of the two
+; pictures is being made.  VDU 18 3 1 plots in exclusive-or.
+(DEFUN FAST-CUBE (FRAMES (STEP . 1) (SL) (CL) (OLD) (NEW . 0)
+      (D) (P) (C) (SEND))
+   (SETQ D CODE-AT)
+   (SETQ P (PLUS D 192))
+   (SETQ C (PLUS D 208))
+   (SETQ SEND (PLUS D 240))
+   (CUBE-SETUP D)
+   (SETQ SL SINES)
+   (SETQ CL (SKIP SINES 15))
+   (VDU 12)
+   (VDU 18 3 1)
+   (LOOP
+      (UNTIL (ZEROP FRAMES))
+      (CUBE-CORNERS C 200 (CAR SL) (CAR CL))
+      (CUBE-PLOTS (PLUS D NEW) P C)
+      (COND (OLD (CALL SEND OLD)))
+      (CALL SEND NEW)
+      (SETQ OLD NEW)
+      (SETQ NEW (DIFFERENCE 96 NEW))
+      (SETQ SL (SKIP SL STEP))
+      (SETQ CL (SKIP CL STEP))
+      (SETQ FRAMES (SUB1 FRAMES)))
+   (VDU 18 0 1)
+   'DONE)
 ```
 
 # Chapter 25: How MUNCH works
