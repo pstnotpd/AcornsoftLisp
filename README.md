@@ -3,7 +3,7 @@ Files related to Acornsoft Lisp
 
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
 - [lisp](lisp): the source of the ROM, version 6.00. It needs nothing from the other two folders.
-  - [lisp/lispsrc](lisp/lispsrc): the programs that need only LISP: the book's, and `FILTER`, `LETFINAL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `BENCH`, `MUNCH`, `MUNCH2`, `BOING` and `BOING5`.
+  - [lisp/lispsrc](lisp/lispsrc): the programs that need only LISP: the book's, and `FILTER`, `LETFINAL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `COMPDEM`, `BENCH`, `MUNCH`, `MUNCH2`, `BOING` and `BOING5`.
 - [mathram](mathram): the source of `MATHRAM`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM. Any language that can call `OSWORD` can use it.
   - [mathram/basic](mathram/basic): two examples in BASIC, `BSOLVE` and `BSPIN`, and five in BASIC's assembler, `AROOT`, `AMEAN`, `AMATRIX`, `ASINE` and `ACUBE`.
   - [mathram/lispsrc](mathram/lispsrc): the LISP programs that need it: `MATHS`, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES` and `DODECA`.
@@ -17,7 +17,7 @@ Files related to Acornsoft Lisp
   - [doc/LISP600BOOK.ssd](doc/LISP600BOOK.ssd) is a DFS disc image that needs nothing but LISP. It contains:
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
-    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE` and `SIEVE`;
+    - the LISP sources of the addendum's programs: `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE` and `COMPDEM`;
     - `MUNCH`, a maze game in the style of Pac-Man, and `MUNCH2`, a version for a second processor;
     - `BOING` and `BOING5`, the bouncing ball of the Amiga;
     - `BENCH`, the speed tests behind [Speed improvements](#speed-improvements).
@@ -100,6 +100,7 @@ Then try:
 | `CHANCE` | addendum 23.18 | `(TALLY 600)`, `(SENTENCE)` |
 | `RESERVE` | addendum, [Reserving memory](doc/ADDENDUM.md#reserving-memory) | `(RESERVE 80 7)` keeps LISP below &5000, `(UNRESERVE 7)` gives the memory back |
 | `SIEVE` | addendum, [Machine code in reserved memory](doc/ADDENDUM.md#machine-code-in-reserved-memory) | load `RESERVE` too, then `(RESERVE 112 7)`, `(PRIMES 2 60)` |
+| `COMPILE` | addendum, [A small compiler](doc/ADDENDUM.md#a-small-compiler) | load `COMPDEM` too, then `(POKE 1048 120)`, `(MODE 7)`, `(COMPILE 'GCD)`, `(GCD 1071 462)` |
 | `INLINE` | addendum 23.19 | with `ROUTE`: `(FAST-ROUTE)`, then `(FIND-ROUTE 'CAMBRIDGE 'OXFORD)` takes a third less time; with `MACROS`: `(INLINE PRIMES TABLE)` |
 | `MUNCH` | addendum 24 | a maze game in the style of Pac-Man, written in LISP only. Load it with nothing else loaded, then `(MODE 5)` on a Model B or with a second processor, or `(MODE 133)` on a Master, and `(MUNCH)`. The cursor keys move, ESCAPE stops |
 | `MUNCH2` | addendum 24 | the same game for a second processor, with four ghosts: `(MODE 5)`, then `(MUNCH)` |
@@ -118,7 +119,7 @@ These need `MATHRAM` or `GAMERAM` in sideways RAM, and are on the discs `MATHRAM
 
 The book's programs are annotated: read them in [lisp/lispsrc](lisp/lispsrc), or with `*TYPE` on the disc, such as `*TYPE SORT`. The comments need LISP 6.00, and take no memory once a program is loaded.
 
-`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `MUNCH` and `BOING`. [doc/MATHRAM.md](doc/MATHRAM.md) and [doc/GAMERAM.md](doc/GAMERAM.md) describe the programs on the other two discs.
+`*TYPE !INDEX` lists the page of the book that describes each of the book's programs. [doc/ADDENDUM.md](doc/ADDENDUM.md) describes `FILTER`, `LETFINL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `MUNCH` and `BOING`. [doc/MATHRAM.md](doc/MATHRAM.md) and [doc/GAMERAM.md](doc/GAMERAM.md) describe the programs on the other two discs.
 
 To clear everything out and start again, press CTRL-BREAK, type `*LISP`, and answer `C` to the question `Warm or cold start (W/C) ?`.
 

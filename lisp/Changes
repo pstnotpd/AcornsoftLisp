@@ -229,3 +229,5 @@ A limit to the heap
  keeps the end of the reserved memory in $0419.
  The program SIEVE is an example of machine code in the reserved
  memory, called with USR.
+ The program COMPILE turns functions that work with whole numbers and
+ memory into machine code, in the reserved memory.
