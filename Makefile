@@ -1,10 +1,12 @@
 # Build the disc images in doc.  Each needs only its own folder:
 #
-#   make                       makes all three
+#   make                       makes all four
 #   make doc/LISP600BOOK.dsd   LISP, the book's programs and the addendum's, and the
 #                              compiler on side 2
 #   make doc/MATHRAM.ssd       MATHRAM and the programs that need it
 #   make doc/GAMERAM.ssd       GAMERAM and the programs that need it
+#   make doc/HEXAROM.ssd       HEXAROM and the programs that need it.  HEXAROM itself is
+#                              ready-made: its source is not here
 #
 # To build only a program, run make in its folder.  LISP needs an emulator:
 # see lisp/Makefile.  MAKEIMAGE=command is passed on to it.
@@ -15,12 +17,13 @@ BOOK=	ADVENT ANIMALS ARITH BENCH BIG CODEGEN CUBE EDIT FILTER GRAPH \
 COMP=	COMPILE CODE OPTIMIZ COMPDEM CUBEC
 MATHS=	MATHS REALS MFUNCS TRIG LINEFIT MSHAPES DODECA
 GAMES=	GLIDE MUNCHG MUNCHG2
+HEXAS=	HEXFUNS HEXTOUR HEXWAR
 MBASIC=	BSOLVE BSPIN AROOT AMEAN AMATRIX ASINE ACUBE
 GBASIC=	BBALL
 
 SSD=	python3 make-ssd.py
 
-discs:	doc/LISP600BOOK.dsd doc/MATHRAM.ssd doc/GAMERAM.ssd
+discs:	doc/LISP600BOOK.dsd doc/MATHRAM.ssd doc/GAMERAM.ssd doc/HEXAROM.ssd
 
 # On the disc LETFINAL is LETFINL and OPTIMIZE is OPTIMIZ, as DFS names have at
 # most 7 characters.  Side 2, which is drive 2, has the compiler.
@@ -36,6 +39,10 @@ doc/MATHRAM.ssd:	mathram/build/MATHRAM mathram/lispsrc/* mathram/basic/* make-ss
 doc/GAMERAM.ssd:	gameram/build/GAMERAM gameram/lispsrc/* gameram/basic/* make-ssd.py basic.py
 	$(SSD) $@ GAMERAM R.GAMERAM=gameram/build/GAMERAM $(foreach f,$(GBASIC),$(f)=gameram/basic/$(f).bas) \
 	$(foreach f,$(GAMES),$(f)=gameram/lispsrc/$(f),0)
+
+doc/HEXAROM.ssd:	hexarom/HEXAROM hexarom/MAP hexarom/HEXES hexarom/lispsrc/* make-ssd.py basic.py
+	$(SSD) $@ HEXAROM R.HEXAROM=hexarom/HEXAROM,8000 MAP=hexarom/MAP,8000 HEXES=hexarom/HEXES,A000 \
+	$(foreach f,$(HEXAS),$(f)=hexarom/lispsrc/$(f),0)
 
 lisp/build/LISP600:	FORCE
 	$(MAKE) -C lisp

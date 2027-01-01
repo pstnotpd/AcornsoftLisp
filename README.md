@@ -2,7 +2,7 @@
 Files related to Acornsoft Lisp
 
 - [AcornsoftLispNotes.html](AcornsoftLispNotes.html): notes on how the interpreter works.
-- [lisp](lisp): the source of the ROM, version 6.00. It needs nothing from the other two folders.
+- [lisp](lisp): the source of the ROM, version 6.00. It needs nothing from the other folders.
   - [lisp/lispsrc](lisp/lispsrc): the programs that need only LISP: the book's, and `FILTER`, `LETFINAL`, `MACROS`, `SHAPES`, `CUBE`, `CHANCE`, `INLINE`, `RESERVE`, `SIEVE`, `COMPILE`, `CODE`, `OPTIMIZE`, `COMPDEM`, `CUBEC`, `BENCH`, `MUNCH`, `MUNCH2`, `BOING` and `BOING5`.
 - [mathram](mathram): the source of `MATHRAM`, floating-point arithmetic, functions such as sines, matrix calculations and fast turning shapes for sideways RAM. Any language that can call `OSWORD` can use it.
   - [mathram/basic](mathram/basic): two examples in BASIC, `BSOLVE` and `BSPIN`, and five in BASIC's assembler, `AROOT`, `AMEAN`, `AMATRIX`, `ASINE` and `ACUBE`.
@@ -10,10 +10,13 @@ Files related to Acornsoft Lisp
 - [gameram](gameram): the source of `GAMERAM`, gliding shapes for games, also for sideways RAM and for any language that can call `OSWORD`.
   - [gameram/basic](gameram/basic): an example in BASIC, `BBALL`.
   - [gameram/lispsrc](gameram/lispsrc): the LISP programs that need it: `GLIDE`, `MUNCHG` and `MUNCHG2`.
+- [hexarom](hexarom): `HEXAROM`, maps of hexes for the Master, also for sideways RAM and for any language that can call `OSWORD`. It is ready-made: its source is not here.
+  - [hexarom/lispsrc](hexarom/lispsrc): the LISP programs that need it: `HEXFUNS`, `HEXTOUR` and `HEXWAR`.
 - [doc](doc): the guides, and a disc for each part.
   - [doc/ADDENDUM.md](doc/ADDENDUM.md) is an addendum to the book, for LISP alone. It starts with [what is new in LISP 6.00](doc/ADDENDUM.md#what-is-new-in-lisp-600), and ends with [a reference for every built-in name](doc/ADDENDUM.md#appendix-d-the-oblist-of-lisp-600). In between, it adds seven sections to chapter 23 of the book (macros, FILTER, LET, SHAPES, CUBE, `RANDOM` and `INLINE`), a [chapter 24](doc/ADDENDUM.md#chapter-24-the-compiler) on the compiler, a [chapter 25](doc/ADDENDUM.md#chapter-25-how-munch-works) on how the game `MUNCH` works, and a [chapter 26](doc/ADDENDUM.md#chapter-26-how-boing-works) on how the bouncing ball of `BOING` works.
   - [doc/MATHRAM.md](doc/MATHRAM.md) is a book on `MATHRAM`: setting it up and calling it from any language, examples in BASIC and assembler, and then its use from LISP: floating point, matrices, sines and logarithms, and turning shapes.
   - [doc/GAMERAM.md](doc/GAMERAM.md) is a book on `GAMERAM`: setting it up and calling it from any language, an example in BASIC, and then its use from LISP, and how the game `MUNCHG` works.
+  - [doc/HEXAROM.md](doc/HEXAROM.md) is a book on using `HEXAROM` from LISP: a function for every call, a tour of all it can do, and how the game `HEXWAR` works.
   - [doc/LISP600BOOK.dsd](doc/LISP600BOOK.dsd) is a double-sided DFS disc image that needs nothing but LISP. Side 1, which is drive 0, contains:
     - `R.LISP600`, the generated LISP 6.00 ROM image;
     - the LISP sources of the book's example programs, with comments added that explain how they work, and the rest of the book's disc (`!INDEX`). The code itself is as on the book's disc, except in `UTILS` and `ROUTE`, where a second search from the same place no longer fails. `UTILS` is a changed version; see [UTILS compared with the book](#utils-compared-with-the-book);
@@ -25,6 +28,7 @@ Files related to Acornsoft Lisp
     Side 2, which is drive 2, has the compiler: `COMPILE`, `CODE`, `OPTIMIZ`, `COMPDEM` and `CUBEC`. It has room for programs and machine code of your own. `(* 'DRIVE! 2)` goes to side 2 and `(* 'DRIVE! 0)` back to side 1.
   - [doc/MATHRAM.ssd](doc/MATHRAM.ssd) has `R.MATHRAM`, the program for sideways RAM, the BASIC examples `BSOLVE` and `BSPIN`, the assembler examples `AROOT`, `AMEAN`, `AMATRIX`, `ASINE` and `ACUBE`, and the LISP programs that need it: `MATHS`, functions for calculating with matrices and fractions, `REALS`, `MFUNCS`, `TRIG`, `LINEFIT`, `MSHAPES`, fast versions of `CUBE` and `SHAPES`, and `DODECA`, a tumbling dodecahedron.
   - [doc/GAMERAM.ssd](doc/GAMERAM.ssd) has `R.GAMERAM`, the program for sideways RAM, the BASIC example `BBALL`, and the LISP programs that need it: `GLIDE`, functions for using it in programs of your own, and `MUNCHG` and `MUNCHG2`, versions of the maze game in which everything glides.
+  - [doc/HEXAROM.ssd](doc/HEXAROM.ssd) has `R.HEXAROM`, the program for sideways RAM, its example map `MAP` and its set of hexes `HEXES`, and the LISP programs that need it: `HEXFUNS`, functions for using it in programs of your own, `HEXTOUR`, which shows everything it can do, and `HEXWAR`, a small war game.
 
     See [Running LISP 6.00](#running-lisp-600) below. LISP itself is only on the first disc.
 
@@ -32,7 +36,7 @@ The book is *LISP on the BBC Microcomputer* by Arthur Norman and Gillian Cattell
 
 ### Building everything
 
-The folders [lisp](lisp), [mathram](mathram) and [gameram](gameram) each have their own `Makefile` and build without the others: run `make` in one, and the result is in its `build` folder. They need the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler; [lisp](lisp/README.md#building-it) also needs a C compiler and an emulator. `make` in the main folder builds all three and puts the discs in [doc](doc), and `make doc/MATHRAM.ssd` builds only that disc.
+The folders [lisp](lisp), [mathram](mathram) and [gameram](gameram) each have their own `Makefile` and build without the others: run `make` in one, and the result is in its `build` folder. They need the [ACME](https://sourceforge.net/projects/acme-crossass/) assembler; [lisp](lisp/README.md#building-it) also needs a C compiler and an emulator. [hexarom](hexarom) has nothing to build. `make` in the main folder builds the other three and puts all the discs in [doc](doc), and `make doc/MATHRAM.ssd` builds only that disc.
 
 ## Running LISP 6.00
 
