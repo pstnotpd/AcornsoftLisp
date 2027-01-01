@@ -39,6 +39,8 @@
   - [4.6 Points to remember](#46-points-to-remember)
   - [4.7 The complete listing of HEXWAR](#47-the-complete-listing-of-hexwar)
 
+The `HEXAROM` on this disc is a copy of version 0.14. It might not match the official version, which is developed separately and may have changed since. This book describes the one on the disc, and its programs have been tested with that.
+
 # Chapter 1: Setting up and calling HEXAROM
 
 ## 1.1 Loading it
@@ -132,6 +134,26 @@ A hex is 12 pixels wide and 24 lines high. There can be 64 of them. The set that
 | 6 | production | 13 | cyan unit with rocket and bomb |
 
 Hexes 14 to 63 are black, and are free for your own. Hex 14 is also what is shown outside the map. The cells of the map can hold hexes 0 to 31. All 64 can be put on top of them.
+
+### More colours
+
+Three of the built-in shapes only come in one, two or three colours: the filled unit, the ring of the bases and the source, and the ring with a middle of the production hex. The file `COLOURS` on the disc has them in the colours that are missing. It also has a hex that is completely black. It is made for hexes 15 to 30, which are free, so that the built-in hexes keep their numbers. All of these can also be in the cells of a map.
+
+| Shape | Red | Green | Yellow | Blue | Magenta | Cyan | White |
+|---|---|---|---|---|---|---|---|
+| unit | 15 | 16 | 17 | 18 | 2 | 1 | 19 |
+| base or source | 20 | 21 | 5 | 22 | 4 | 3 | 23 |
+| production | 24 | 25 | 6 | 26 | 27 | 28 | 29 |
+
+Hex 30 is the black one. In a cell of the map it makes a hole, such as a lake or a cell that nobody can enter. Hex 14 looks the same, but is also what is outside the map, so with 30 a program can tell the two apart. On top of a cell (call 7) a black hex shows nothing, because black is transparent there.
+
+Load them with
+
+```
+*HEXLOAD COLOURS 15
+```
+
+They stay until `HEXAROM` or other hexes are loaded in their place. On the whole map on one screen (call 11) they are black, because the colours there belong to the program and do not change with the hexes.
 
 ## 1.5 The map
 
@@ -347,12 +369,19 @@ The second line takes the white lines away again, by making them black. If there
    WWWWWWWW BBBBBBBB BBBBBBBB BBBBBBBB))
 ```
 
-`(DRAW-HEX h rows)` makes a new hex in the same way, of 24 rows of 12 pixels. Outside the shape of the hex the pixels must be `_`. `TREE` in [HEXTOUR](#33-the-complete-listing-of-hextour) is an example. LISP needs about 13 seconds for this, or 5 with a second processor. `HEXAROM` has the hexes in its own bank, so a new one stays there, also after BREAK, and shows wherever that hex is drawn from then on. Use numbers from 15 on, to keep the built-in hexes.
+`(DRAW-HEX h rows)` makes a new hex in the same way, of 24 rows of 12 pixels. Outside the shape of the hex the pixels must be `_`. `TREE` in [HEXTOUR](#33-the-complete-listing-of-hextour) is an example. LISP needs about 13 seconds for this, or 5 with a second processor. `HEXAROM` has the hexes in its own bank, so a new one stays there, also after BREAK, and shows wherever that hex is drawn from then on. Use numbers from 15 on, to keep the built-in hexes, or from 31 on if you also use `COLOURS`.
 
-`*HEXLOAD` loads hexes from a file instead, which is much faster. A number after the name says which is the first hex that it replaces. The file `HEXES` on the disc has all 64 hexes of the built-in set, so this brings them back:
+`*HEXLOAD` loads hexes from a file instead, which is much faster. A number after the name says which is the first hex that it replaces. The file `HEXES` on the disc has all 64 hexes of the built-in set, so this brings them back, and takes away all others:
 
 ```lisp
 (* 'HEXLOAD! HEXES)
+```
+
+The file `COLOURS` has the units, bases and production hexes in all other colours, as the table in section 1.4 shows. This loads them and puts a red unit with the number 50 on the map:
+
+```lisp
+(* 'HEXLOAD! COLOURS! 15)
+(PLACE 24 11 15 50)
 ```
 
 ### How it works
@@ -613,11 +642,12 @@ A hex is divided into six bands of four lines, and in each of them the bytes als
 (HEXTOUR)
 ```
 
-Loading takes about 30 seconds. The text at the bottom says what you see, and any key goes on to the next part. Leave the disc in the drive, as the tour loads the example map again at the end.
+Loading takes about 34 seconds. The text at the bottom says what you see, and any key goes on to the next part. Leave the disc in the drive, as the tour loads the hexes of `COLOURS` from it, and at the end the example map.
 
 | Part | What you see | Calls |
 |---|---|---|
 | `TOUR-HEXES` | the 14 built-in hexes, a second row where cyan shows through the black, and one that blinks | 2, 1, 0 |
+| `TOUR-COLOURS` | the units, bases and production hexes in all seven colours | `*HEXLOAD`, 2 |
 | `TOUR-MAP` | the example map | 13, 10, 3 |
 | `TOUR-SCROLL` | the map scrolls | 4 |
 | `TOUR-CELLS` | reading a cell, and turning it into a source | 6, 5, 16 |
@@ -627,13 +657,15 @@ Loading takes about 30 seconds. The text at the bottom says what you see, and an
 | `TOUR-PICTURE` | a flag, which disappears again | 8, 9 |
 | `TOUR-WHOLE` | the whole map, with a spot that flashes | 11, 12 |
 | `TOUR-OWN-HEX` | a new hex: a tree | 15 |
-| `TOUR-NEW-MAP` | an empty map with some trees | 14 |
+| `TOUR-NEW-MAP` | an empty map with some trees, a blue lake and a black hole | 14, 5 |
 
-After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LINES)`. `TOUR-NEW-MAP` uses the tree of `TOUR-OWN-HEX`. Making the tree takes about 13 seconds. It stays in hex 20 until you load `HEXES`, as in section 2.8.
+After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LINES)`. `TOUR-NEW-MAP` uses the tree of `TOUR-OWN-HEX`, and the hexes of `TOUR-COLOURS`. Making the tree takes about 13 seconds. It stays in hex 31 until you load `HEXES`, as in section 2.8.
 
 ## 3.2 How it works
 
 `SAY` prints a list of words in the four lines at the bottom. The lines have only 20 characters in this mode, so it starts a new line before a word that would not fit.
+
+`TOUR-COLOURS` loads 16 hexes with one command, and `ROW-OF` puts a list of hexes next to each other. The lists mix old and new numbers, as some of the colours are in the built-in set.
 
 `TOUR-CELLS` puts back the hex that it changed, and then uses `REDRAW` to take away the lines that it drew around it. The `28` keeps the four lines of text out of the way.
 
@@ -654,7 +686,8 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
 ; See chapter 3 of the HEXAROM book.
 ;
 ; Load HEXFUNS first, and then this, in MODE 7.  The example map must
-; be in bank 7.  Then type (MODE 130), and on a new line:
+; be in bank 7, and the HEXAROM disc in the drive.  Then type
+; (MODE 130), and on a new line:
 ;   (HEXTOUR)
 ; A key goes on to the next part.  Each part also works by itself,
 ; after (TOUR-MAP), such as (TOUR-LINES).
@@ -662,6 +695,7 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
 (DEFUN HEXTOUR ()
    (VDU 23 1 0 0 0 0 0 0 0 0)
    (TOUR-HEXES)
+   (TOUR-COLOURS)
    (TOUR-MAP)
    (TOUR-SCROLL)
    (TOUR-CELLS)
@@ -733,6 +767,26 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
 (DEFUN PLACE-OF (H ROW)
    (PLUS ROW (TIMES 2 (QUOTIENT H 7))
       (TIMES 20 (REMAINDER H 7))))
+
+; ---- The command *HEXLOAD: more colours from the disc ----
+
+(DEFUN TOUR-COLOURS ()
+   (VDU 26 12 28 0 31 19 28)
+   (SAY '(LOADING MORE HEXES FROM THE DISC))
+   (* 'HEXLOAD! COLOURS! 15)
+   (ROW-OF '(15 16 17 18 2 1 19) 0)
+   (ROW-OF '(20 21 5 22 4 3 23) 2)
+   (ROW-OF '(24 25 6 26 27 28 29) 4)
+   (SAY '(UNITS!, BASES AND PRODUCTION IN ALL COLOURS))
+   (NEXT-KEY))
+
+; Put the hexes of list L next to each other in row R
+(DEFUN ROW-OF (L R (N . 0))
+   (LOOP
+      (WHILE L)
+      (HEX-FULL (CAR L) (PLACE-OF N R))
+      (SETQ N (ADD1 N))
+      (SETQ L (CDR L))))
 
 ; ---- Calls 13, 3 and 4: the map ----
 
@@ -909,10 +963,10 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
 
 (DEFUN TOUR-OWN-HEX ()
    (SAY '(A HEX OF YOUR OWN!. WAIT A MOMENT!.!.!.))
-   (DRAW-HEX 20 TREE)
-   (MAP '(LAMBDA (P) (PLACE (CAR P) (CADR P) 20))
+   (DRAW-HEX 31 TREE)
+   (MAP '(LAMBDA (P) (PLACE (CAR P) (CADR P) 31))
       '((22 11) (23 11) (23 12) (24 13)))
-   (SAY '(HEX 20 IS NOW A TREE))
+   (SAY '(HEX 31 IS NOW A TREE))
    (NEXT-KEY))
 
 ; ---- Call 14: an empty map ----
@@ -923,9 +977,13 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
    (SAY '(AN EMPTY MAP!. WAIT A MOMENT!.!.!.))
    (NEW-MAP 20 14 0)
    (SHOW 1 2)
-   (MAP '(LAMBDA (P) (SET-CELL (CAR P) (CADR P) 20))
+   (MAP '(LAMBDA (P) (SET-CELL (CAR P) (CADR P) 31))
       '((3 3) (4 3) (4 4) (9 5) (10 6) (12 4)))
-   (SAY '(TREES ON A NEW MAP OF 20 BY 14))
+   (MAP '(LAMBDA (P) (SET-CELL (CAR P) (CADR P) 18))
+      '((6 6) (7 6) (7 7) (8 7)))
+   (MAP '(LAMBDA (P) (SET-CELL (CAR P) (CADR P) 30))
+      '((12 7) (13 7)))
+   (SAY '(TREES!, A LAKE AND A HOLE ON A MAP OF 20 BY 14))
    (NEXT-KEY)
    (SAY '(LOADING THE EXAMPLE MAP AGAIN))
    (* 'SRLOAD! MAP! 8000! 7))
@@ -935,7 +993,7 @@ After `(TOUR-MAP)` you can also call most parts by themselves, such as `(TOUR-LI
 
 ## 4.1 Playing the game
 
-Load `HEXWAR` after `HEXFUNS`. It does not need `HEXTOUR` or the example map, as it makes its own map in bank 7.
+Load `HEXWAR` after `HEXFUNS`. It does not need `HEXTOUR` or the example map, as it makes its own map in bank 7. Leave the disc `HEXAROM.ssd` in the drive while it loads, because the file also loads the hexes of `COLOURS`.
 
 ```lisp
 (* 'EXEC! HEXWAR)
@@ -943,14 +1001,14 @@ Load `HEXWAR` after `HEXFUNS`. It does not need `HEXTOUR` or the example map, as
 (HEXWAR)
 ```
 
-Loading takes about 38 seconds. You are the cyan unit with the white lines round it, on your own base. The number is your power. There are four stars on the map. Get them all, and bring them back to a cyan base. Magenta units come after you, and new ones come out of the two magenta bases.
+Loading takes about 45 seconds. You are the cyan unit with the white lines round it, on your own base. The number is your power. There are four stars on the map. Get them all, and bring them back to a cyan base. Three armies come after you: a green, a red and a magenta one. New units come out of their bases, which are rings in the same colour. When your power is less than 25, you turn yellow.
 
 | Key | What it does |
 |---|---|
 | Q W E | moves up to the left, straight up, and up to the right |
 | A S D | moves down to the left, straight down, and down to the right |
 | space bar | fires a rocket at the nearest enemy, if it is at most 5 steps away. This takes 40 from its power |
-| M | shows the whole map: you are the white spot, and the enemies are red. Any key goes back |
+| M | shows the whole map: you are the white spot, and the others have the colour of their army. The largest spots are their bases. Any key goes back |
 | ESCAPE | stops the game |
 
 If an enemy reaches you, it is gone, but you lose as much power as it had. If you attack it first, by moving onto it, you lose only half of that. At 0 you have lost.
@@ -961,15 +1019,15 @@ The hexes on the map do what their pictures say:
 |---|---|
 | star | one of the four that you need |
 | health pack | 40 more power. 100 is the most you can have |
-| source | 10 more power, every time you come there |
+| source (yellow ring) | 20 more power. Then it is empty, and turns white |
 | clone | doubles your power |
 | rocket | two more rockets |
-| production | a new rocket, if you have none |
+| production (yellow ring with a middle) | a new rocket. Then it is empty, and turns white |
 | bombs | take 40 from every enemy at most 4 steps away |
 | nuke | takes 40 from every enemy on the map |
-| magenta base | becomes yours. No more enemies come from it, and you can bring the stars there too |
+| green, red or magenta base | becomes yours. No more enemies come from it, and you can bring the stars there too |
 
-You cannot cross the black water, and neither can your enemies.
+Every 16 turns the source and the production hex are filled again, and turn yellow. You cannot cross the blue lakes and the black holes, and neither can your enemies.
 
 ## 4.2 The board
 
@@ -985,11 +1043,15 @@ You cannot cross the black water, and neither can your enemies.
       BOARD))
 ```
 
-Water is hex 14, which is black, just like what is outside the map. To make another board, you only have to change the list.
+The lakes are hex 18, the blue unit of `COLOURS`. Without a number on it, nobody will take it for a unit. The holes are hex 30, which is black. The corners are hex 14, which is also what is outside the map. `BLOCKED` tells whether a cell is one of these three, or is not on the board at all. To make another board, you only have to change the list.
+
+The source and the production hex show in the map itself whether they are empty: `USE-UP` changes hex 5 into 23 and hex 6 into 29, which are the same shapes in white. `REFILL` changes them back. So the game needs no variables for that, and the player can see it too.
 
 ## 4.3 Units
 
-Each enemy is a list of its column, its row and its power, such as `(12 5 20)`. `FOES` is the list of all of them. When an enemy moves, `RPLACA` changes the numbers in its list, so that no new lists are needed.
+An army is a list of three numbers: the hex of its bases, the hex of its units, and its colour on the whole map. The red one is `(20 15 1)`. Another army only needs another list, and a base on the board.
+
+Each enemy is a list of its column, its row, its power and its army, such as `(14 13 20 (20 15 1))`. `FOES` is the list of all of them. `BASES` has the same kind of lists, with a power of 0, so that the function `ARMY` works for both. All units of an army share one list. When an enemy moves, `RPLACA` changes the numbers in its list, so that no new lists are needed.
 
 The units are not in the map. That is why `GO-TO` can ask `CELL` what the ground is where you arrive, whoever has been there. For the same reason `SHOW-UNITS` must draw all units again after scrolling.
 
@@ -1009,7 +1071,7 @@ The units are not in the map. That is why `GO-TO` can ask `CELL` what the ground
       (T (COND ((MINUSP DY) 1) (T 2)))))
 ```
 
-If there is water or another unit in the way, `MOVE-FOE` tries the direction to the right of that, and then the one to the left. It uses `COND` for this and not `OR`, because in this LISP the value of `OR` is `T`, and not the cell that was found.
+If there is a lake, a hole or another unit in the way, `MOVE-FOE` tries the direction to the right of that, and then the one to the left. It uses `COND` for this and not `OR`, because in this LISP the value of `OR` is `T`, and not the cell that was found.
 
 One in three times an enemy stays where it is, so you can escape from it.
 
@@ -1037,13 +1099,15 @@ One in three times an enemy stays where it is, so you can escape from it.
 
 - Keep what moves in lists, and only the land in the map.
 - Draw the units again after scrolling and after showing the whole map.
+- If you loaded `HEXES` or `HEXAROM` again after `HEXWAR`, load `COLOURS` again too.
+- On the whole map `HEXAROM` shows the new hexes in black, so the game puts spots there for the bases.
 - After the game, `(* 'SRLOAD! MAP! 8000! 7)` brings back the example map.
 - After ESCAPE, type `(MODE 7)`.
 
 ### Suggestions for further work
 
-1. Make a board of your own, with a wall of water that has only one opening.
-2. Let the enemies pick up health packs too.
+1. Make a board of your own, with a long lake that has only one opening.
+2. Add a blue or a white army, with hexes of `COLOURS`. Which colour would be a bad choice on this board?
 3. Give the player two units, and a key to change between them. Use `LINES` to show which one is moving.
 4. Let enemies that are more than 8 steps away wait, instead of coming after you. `STEPS` can tell you how far they are.
 5. Put a border round each base with `FENCE`. What must `SET-CELL` keep when the base changes sides?
@@ -1054,12 +1118,13 @@ One in three times an enemy stays where it is, so you can escape from it.
 ; HEXWAR - a small war on a map of hexes, for LISP 6.00
 ; See chapter 4 of the HEXAROM book.
 ;
-; Load HEXFUNS first, and then this, in MODE 7.  Then type
+; Load HEXFUNS first, and then this, in MODE 7, from the disc that
+; also has the file COLOURS: this loads its hexes.  Then type
 ; (MODE 130), and on a new line:
 ;   (HEXWAR)
 ;
 ; You are the cyan unit.  Get the four stars, and bring them back to
-; the cyan base.  Magenta units come after you.
+; the cyan base.  Green, red and magenta units come after you.
 ;   Q W E    move: up to the left, up, up to the right
 ;   A S D    down to the left, down, down to the right
 ;   SPACE    fire a rocket at the nearest unit
@@ -1068,17 +1133,23 @@ One in three times an enemy stays where it is, so you can escape from it.
 ; The game makes its own map in bank 7.  To have the example map
 ; back, type (* 'SRLOAD! MAP! 8000! 7)
 
+; The hexes in more colours, from hex 15 on
+(* 'HEXLOAD! COLOURS! 15)
+
 ; ---- The board: 24 columns and 18 rows ----
 
 ; Each begins with the number of a hex.  Then come the cells that
-; have it, as columns and rows.  14 is water
+; have it, as columns and rows.  14 is outside the board, 18 is a
+; blue lake, and 30 a black hole
 (SETQ BOARD '(
    (14 (0 0) (0 1) (1 0) (22 0) (23 0) (23 1)
-       (0 17) (0 16) (1 17) (22 17) (23 17) (23 16)
-       (8 5) (9 5) (9 6) (10 6) (14 8) (14 9) (15 8) (15 9)
-       (6 10) (6 11) (7 11) (17 12) (18 12) (18 13))
+       (0 17) (0 16) (1 17) (22 17) (23 17) (23 16))
+   (18 (8 5) (9 5) (9 6) (10 6) (14 8) (14 9) (15 8) (15 9))
+   (30 (6 10) (6 11) (7 11) (17 12) (18 12) (18 13))
    (3 (2 8))
-   (4 (21 4) (20 14))
+   (4 (21 4))
+   (20 (20 14))
+   (21 (12 1))
    (9 (9 2) (12 15) (21 9) (17 6))
    (8 (5 13) (16 10))
    (7 (4 4) (13 3))
@@ -1096,11 +1167,18 @@ One in three times an enemy stays where it is, so you can escape from it.
             (CDR KIND)))
       BOARD))
 
+; The armies that come after me: the hex of their base, the hex of
+; their units, and their colour on the whole map
+(SETQ MAGENTA '(4 2 5))
+(SETQ RED '(20 15 1))
+(SETQ GREEN '(21 16 2))
+(SETQ ARMIES (LIST MAGENTA RED GREEN))
+
 ; ---- The game ----
 
 ; ME is my cell, POWER my strength and ROCKETS what I have of those.
 ; STARS are still to be found.  FOES is a list of (column row
-; strength), and BASES where they come from
+; strength army), and BASES where they come from, with strength 0
 (DEFUN HEXWAR ()
    (VDU 23 1 0 0 0 0 0 0 0 0)
    (VDU 26 12)
@@ -1111,8 +1189,10 @@ One in three times an enemy stays where it is, so you can escape from it.
    (SETQ ROCKETS 1)
    (SETQ STARS 4)
    (SETQ TURN 0)
-   (SETQ BASES (LIST (LIST 21 4) (LIST 20 14)))
-   (SETQ FOES (LIST (LIST 12 5 20) (LIST 14 13 25)))
+   (SETQ BASES (LIST (LIST 21 4 0 MAGENTA) (LIST 20 14 0 RED)
+      (LIST 12 1 0 GREEN)))
+   (SETQ FOES (LIST (LIST 12 5 15 GREEN) (LIST 14 13 20 RED)
+      (LIST 19 7 25 MAGENTA)))
    (SETQ NEWS 'GET! THE! STARS)
    (SHOW-ALL)
    (LOOP
@@ -1145,7 +1225,7 @@ One in three times an enemy stays where it is, so you can escape from it.
    (SETQ NEWS BLANK)
    (SETQ U (FOE-AT P))
    (COND
-      ((WATER P) NIL)
+      ((BLOCKED P) NIL)
       (U (SETQ NEWS 'YOU! ATTACK)
          (FIGHT U (QUOTIENT (ADD1 (CADDR U)) 2)) T)
       (T (GROUND (CAR ME) (CADR ME))
@@ -1156,21 +1236,23 @@ One in three times an enemy stays where it is, so you can escape from it.
          (FOLLOW)
          T)))
 
-; Outside the board, or in the water
-(DEFUN WATER (P)
-   (OR (MINUSP (CAR P)) (MINUSP (CADR P))
-      (GREATERP (CAR P) 23) (GREATERP (CADR P) 17)
-      (EQ (CELL (CAR P) (CADR P)) 14)))
+; Outside the board, in a lake or in a hole
+(DEFUN BLOCKED (P (H))
+   (COND
+      ((OR (MINUSP (CAR P)) (MINUSP (CADR P))
+         (GREATERP (CAR P) 23) (GREATERP (CADR P) 17)))
+      (T (SETQ H (CELL (CAR P) (CADR P)))
+         (OR (EQ H 14) (EQ H 18) (EQ H 30)))))
 
 ; What hex H does for me when I come there
 (DEFUN FIND-HERE (H)
    (COND
-      ((EQ H 4) (SETQ NEWS 'BASE! TAKEN)
+      ((LOOK-UP H ARMIES) (SETQ NEWS 'BASE! TAKEN)
          (SETQ BASES (WITHOUT ME BASES))
          (SET-CELL (CAR ME) (CADR ME) 3))
-      ((EQ H 5) (SETQ NEWS 'POWER! +10) (STRONGER 10))
-      ((EQ H 6) (COND ((ZEROP ROCKETS)
-         (SETQ NEWS 'A! NEW! ROCKET) (SETQ ROCKETS 1))))
+      ((EQ H 5) (USE-UP 'POWER! +20 23) (STRONGER 20))
+      ((EQ H 6) (USE-UP 'A! NEW! ROCKET 29)
+         (SETQ ROCKETS (ADD1 ROCKETS)))
       ((EQ H 7) (USE-UP 'TWO! ROCKETS)
          (SETQ ROCKETS (PLUS ROCKETS 2)))
       ((EQ H 8) (USE-UP 'POWER! +40) (STRONGER 40))
@@ -1182,10 +1264,18 @@ One in three times an enemy stays where it is, so you can escape from it.
             (LESSP (STEPS (CAR ME) (CADR ME) (CAR U) (CADR U)) 5))))
       ((EQ H 12) (USE-UP 'NUKE!!) (HIT-ALL '(LAMBDA (U) T)))))
 
-(DEFUN USE-UP (TEXT)
+; What was here is used up, and hex V is left
+(DEFUN USE-UP (TEXT (V . 0))
    (SETQ NEWS TEXT)
    (SOUND 1 -10 150 3)
-   (SET-CELL (CAR ME) (CADR ME) 0))
+   (SET-CELL (CAR ME) (CADR ME) V))
+
+; The source and the production hex turned white when I used them.
+; Make them yellow again, but not under a unit
+(DEFUN REFILL (C R EMPTY FULL)
+   (COND ((AND (EQ (CELL C R) EMPTY) (NOT (FOE-AT (LIST C R)))
+            (NOT (AND (EQ C (CAR ME)) (EQ R (CADR ME)))))
+      (SET-CELL C R FULL))))
 
 (DEFUN STRONGER (N)
    (SETQ POWER (PLUS POWER N))
@@ -1246,15 +1336,17 @@ One in three times an enemy stays where it is, so you can escape from it.
 ; new one, if there are fewer than five
 (DEFUN THEIR-TURN ((B))
    (SETQ TURN (ADD1 TURN))
+   (COND ((ZEROP (BAND TURN 15))
+      (REFILL 11 8 23 5)
+      (REFILL 8 15 29 6)))
    (MAP '(LAMBDA (U) (COND ((RANDOM-MOVE) (MOVE-FOE U)))) FOES)
    (COND ((AND BASES (ZEROP (BAND TURN 7))
             (LESSP (HOW-MANY FOES) 5))
       (SETQ B (CAR BASES))
-      (COND ((CDR BASES)
-         (SETQ BASES (LIST (CADR BASES) B))))
+      (SETQ BASES (APPEND (CDR BASES) (LIST B)))
       (COND ((NOT (FOE-AT B))
          (SETQ B (LIST (CAR B) (CADR B)
-            (PLUS 10 (RANDOM 30))))
+            (PLUS 10 (RANDOM 30)) (ARMY B)))
          (SETQ FOES (CONS B FOES))
          (SHOW-FOE B))))))
 
@@ -1279,7 +1371,7 @@ One in three times an enemy stays where it is, so you can escape from it.
 ; The cell next to U in direction D, or NIL if U cannot go there
 (DEFUN FREE (U D (P))
    (SETQ P (NEXT-TO (CAR U) (CADR U) (REMAINDER D 6)))
-   (COND ((OR (WATER P) (FOE-AT P)) NIL) (T P)))
+   (COND ((OR (BLOCKED P) (FOE-AT P)) NIL) (T P)))
 
 ; The direction from U to me.  DY counts in half hexes
 (DEFUN TOWARDS (U (DX) (DY))
@@ -1311,13 +1403,17 @@ One in three times an enemy stays where it is, so you can escape from it.
 
 ; ---- On the screen ----
 
-; I look different when I have rockets
+; The army of a unit or a base
+(DEFUN ARMY (U) (CAR (CDDDR U)))
+
+; I am yellow when I am weak, and look different with rockets
 (DEFUN SHOW-ME ()
    (PLACE (CAR ME) (CADR ME)
-      (COND ((ZEROP ROCKETS) 1) (T 13)) POWER)
+      (COND ((LESSP POWER 25) 17) ((ZEROP ROCKETS) 1) (T 13))
+      POWER)
    (LINES (CAR ME) (CADR ME) 63 7))
 (DEFUN SHOW-FOE (U)
-   (PLACE (CAR U) (CADR U) 2 (CADDR U)))
+   (PLACE (CAR U) (CADR U) (CADR (ARMY U)) (CADDR U)))
 
 (DEFUN SHOW-ALL ()
    (VDU 26)
@@ -1357,12 +1453,16 @@ One in three times an enemy stays where it is, so you can escape from it.
    (PRINTC)
    (PRINC NEWS))
 
-; The whole map, with a spot for everybody
+; The whole map, with a spot for everybody, and a larger one for
+; the bases.  HEXAROM itself shows the new hexes there in black
 (DEFUN OVERVIEW ()
    (VDU 26)
    (WHOLE-MAP)
-   (MAP '(LAMBDA (U) (SPOT (CAR U) (CADR U) 1 3)) FOES)
-   (SPOT (CAR ME) (CADR ME) 7 3)
+   (MAP '(LAMBDA (U) (ARMY-SPOT U 3)) BASES)
+   (MAP '(LAMBDA (U) (ARMY-SPOT U 1)) FOES)
+   (SPOT (CAR ME) (CADR ME) 7 2)
    (GETCHAR)
    (SHOW-ALL))
+(DEFUN ARMY-SPOT (U W)
+   (SPOT (CAR U) (CADR U) (CADDR (ARMY U)) W))
 ```

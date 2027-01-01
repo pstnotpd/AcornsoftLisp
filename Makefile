@@ -40,8 +40,8 @@ doc/GAMERAM.ssd:	gameram/build/GAMERAM gameram/lispsrc/* gameram/basic/* make-ss
 	$(SSD) $@ GAMERAM R.GAMERAM=gameram/build/GAMERAM $(foreach f,$(GBASIC),$(f)=gameram/basic/$(f).bas) \
 	$(foreach f,$(GAMES),$(f)=gameram/lispsrc/$(f),0)
 
-doc/HEXAROM.ssd:	hexarom/HEXAROM hexarom/MAP hexarom/HEXES hexarom/lispsrc/* make-ssd.py basic.py
-	$(SSD) $@ HEXAROM R.HEXAROM=hexarom/HEXAROM,8000 MAP=hexarom/MAP,8000 HEXES=hexarom/HEXES,A000 \
+doc/HEXAROM.ssd:	hexarom/HEXAROM hexarom/MAP hexarom/HEXES hexarom/COLOURS hexarom/lispsrc/* make-ssd.py basic.py
+	$(SSD) $@ HEXAROM R.HEXAROM=hexarom/HEXAROM,8000 MAP=hexarom/MAP,8000 HEXES=hexarom/HEXES,A000 COLOURS=hexarom/COLOURS,A780 \
 	$(foreach f,$(HEXAS),$(f)=hexarom/lispsrc/$(f),0)
 
 lisp/build/LISP600:	FORCE
